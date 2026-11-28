@@ -6,7 +6,7 @@ import { getPublication } from "../lib/publications.mjs";
 
 // Legacy ISO 14001 product page does not pass a publication prop.
 // Defaulting to its existing product code preserves that checkout.
-export default function PublicationPurchaseButton({ publication = "ISO14001-2026-GUIDE" }) {
+export default function PublicationPurchaseButton({ publication = "ISO14001-2026-GUIDE", label }) {
   const [loading, setLoading] = useState(false);
 
   async function buy() {
@@ -47,7 +47,7 @@ export default function PublicationPurchaseButton({ publication = "ISO14001-2026
 
   return (
     <button className="button" type="button" disabled={loading} onClick={buy}>
-      {loading ? "Opening secure checkout…" : `Buy ${publication === "ISO9001-2026-INSIGHTS" ? "collection" : "PDF"} — £${((getPublication(publication)?.unitAmount ?? 0) / 100).toFixed(2)}`}
+      {loading ? "Opening secure checkout…" : `${label || (publication === "ISO9001-2026-INSIGHTS" ? "Buy collection" : "Buy PDF")} — £${((getPublication(publication)?.unitAmount ?? 0) / 100).toFixed(2)}`}
     </button>
   );
 }
