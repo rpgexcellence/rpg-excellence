@@ -1,6 +1,9 @@
 import Stripe from "stripe";
 import { EIGHT_D_CODE } from "../../../../lib/eight-d-publication.mjs";
 import { eightDFilesAreReady } from "../../../../lib/eight-d-publication-storage";
+import { GLOBAL_ISO9001_CODE } from "../../../../lib/global-iso9001-publication.mjs";
+import { globalIso9001FilesAreReady } from "../../../../lib/global-iso9001-publication-storage";
+import { isPlatformOwner } from "../../../../lib/portal-admin-access";
 import { getPublication } from "../../../../lib/publications.mjs";
 import { createClient } from "../../../../lib/supabase/server";
 function getStripe() {
@@ -120,6 +123,14 @@ export async function POST(request) {
         { error: "This publication is temporarily unavailable." },
         { status: 503 },
       );
+    }
+    if (purchaseType === "digital_publication" && publicationCode === GLOBAL_ISO9001_CODE) {
+      if (!(await globalIso9001FilesAreReady())) {
+        return Response.json({ error: "This publication is temporarily unavailable." }, { status: 503 });
+      }
+      if (isPlatformOwner(user)) {
+        return Response.json({ error: "Your account already has complimentary access to this publication." }, { status: 409 });
+      }
     }
     const plan = typeof body?.plan === "string" ? body.plan.trim().toLowerCase() : "";
     const priceId = getSubscriptionPriceId(plan);

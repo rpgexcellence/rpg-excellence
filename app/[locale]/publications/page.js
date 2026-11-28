@@ -1,3 +1,4 @@
+import { GLOBAL_ISO9001_PUBLICATION as globalGuide } from "../../../lib/global-iso9001-publication.mjs";
 import { CLAUSE_PUBLICATIONS } from "../../../lib/iso9001-clause-publications.mjs";
 import QualityPerformancePublicationCard from "../../../components/QualityPerformancePublicationCard";
 import Link from "next/link";
@@ -21,6 +22,7 @@ const books = [
 ];
 
 const categories = [
+  { id: "global-iso-9001-guide", title: "Global ISO 9001:2026 Guide and Toolkit" },
   { id: "quality-improvement", title: "Quality improvement", description: "Workbooks for problem solving, corrective action and performance improvement." },
   { id: "clause-guides", title: "ISO 9001:2026 clause guides", description: "Seven standalone guides at £4.99 each, with scenarios, worksheets and two poster annexes per guide." },
   { id: "iso-quality-management", title: "ISO 9001 guides and collections", books: ["decoding-iso-9001-2026", "iso-9001-2026-technical-insights"] },
@@ -56,7 +58,17 @@ export default async function Page({ params }) {
       {categories.map(({ id, title, description, books: slugs }) => <section key={id} className={styles.section} aria-labelledby={id}>
         <h2 id={id}>{title}</h2>
         {description && <p>{description}</p>}
-        <div className={styles.grid}>
+        {id === "global-iso-9001-guide" ? <article className={styles.globalGuideHero}>
+          <div>
+            <p className={styles.globalGuideEyebrow}>RPG Excellence · Practitioner series</p>
+            <h3>{globalGuide.name}</h3>
+            <p className={styles.globalGuideSubtitle}>{globalGuide.subtitle}</p>
+            <p>{globalGuide.description}</p>
+            <p><strong>£{(globalGuide.unitAmount / 100).toFixed(2)}</strong> · PDF and editable Excel toolkit</p>
+            <Link className="button" href={`/${locale}/publications/${globalGuide.slug}`}>View &amp; purchase</Link>
+          </div>
+          <img src={globalGuide.image} alt="Front cover of the Global ISO 9001:2026 Guide" width="252" height="326" />
+        </article> : <div className={styles.grid}>
           {id === "quality-improvement" && <>
             <BookCard locale={locale} book={{
               ...workbook, title: workbook.name, desc: workbook.description, pages: 32, portrait: true,
@@ -70,7 +82,7 @@ export default async function Page({ params }) {
             price: "£" + (publication.unitAmount / 100).toFixed(2), format: "PDF and printable posters",
           }} />)}
           {slugs?.map(slug => <BookCard key={slug} locale={locale} book={books.find(book => book.slug === slug)} />)}
-        </div>
+        </div>}
       </section>)}
       <p style={{fontSize:13}}>The ISO guides are independent commentary. Use an authorised copy of the relevant standard.</p>
     </div>
