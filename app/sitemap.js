@@ -18,6 +18,7 @@ export default function sitemap() {
     "/pricing",
     "/publications",
     "/publications/iso-9001-2026-technical-insights",
+    "/publications/global-iso-9001-2026-guide",
     "/ai-tools",
     "/hs-hub",
     "/hs-hub/training",

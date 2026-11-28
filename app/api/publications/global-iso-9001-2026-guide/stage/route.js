@@ -31,13 +31,13 @@ export async function POST(request) {
     if (bytes.length !== file.size || hash(bytes).digest("hex") !== sha256[asset]) {
       return reply({ error: "Unexpected asset." }, 400);
     }
-    const bucket = await getPrivateGlobalIso9001Storage();
+    const bucket = await getPrivateGlobalIso9001Storage(file, { provisionToolkit: true });
     if (!bucket) return reply({ error: "Private publication storage is unavailable." }, 503);
     const path = globalIso9001Path(file);
-    await bucket.upload(path, bytes, { contentType: file.type, upsert: false });
+    const { error: uploadError } = await bucket.upload(path, bytes, { contentType: file.type, upsert: false });
     const { data, error } = await bucket.download(path);
     if (error || !data || hash(Buffer.from(await data.arrayBuffer())).digest("hex") !== sha256[asset]) {
-      return reply({ error: "Private asset verification failed." }, 503);
+      return reply({ error: "Private asset verification failed.", uploadStatus: uploadError?.statusCode ?? null, downloadStatus: error?.statusCode ?? null }, 503);
     }
     return reply({ stored: asset, verified: true, liveCheckout: /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "") }, 200);
   } catch {
