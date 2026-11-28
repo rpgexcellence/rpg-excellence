@@ -45,7 +45,7 @@ export async function GET(request) {
       }
     }
     const file = GLOBAL_ISO9001_FILES[asset];
-    const storage = await getPrivateGlobalIso9001Storage();
+    const storage = await getPrivateGlobalIso9001Storage(file);
     if (!storage) return failure("Download is temporarily unavailable.", 503);
     const { data, error: downloadError } = await storage.download(globalIso9001Path(file));
     if (downloadError || !data || data.size !== file.size) return failure("Download is temporarily unavailable.", 503);
