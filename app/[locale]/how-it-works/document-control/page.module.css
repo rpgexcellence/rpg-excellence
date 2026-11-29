@@ -1,0 +1,29 @@
+.page { background: #edf4f8; color: #0b2540; }
+.inner { max-width: 1224px; margin-inline: auto; padding: 24px 24px 56px; }
+.back { display: inline-block; margin-bottom: 16px; font-weight: 700; color: #00655d; }
+.hero { display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; gap: clamp(20px, 4vw, 42px); padding: clamp(20px, 4vw, 44px); border-radius: 20px; background: #102d4b; color: white; }
+.hero h1 { margin: 0 0 .5em; font-size: clamp(2.2rem, 5vw, 4.1rem); line-height: 1.04; letter-spacing: -.045em; color: white; }
+.hero p:not(.eyebrow), .hero figcaption { color: #d1e5f2; }
+.eyebrow { margin: 0 0 .55rem; color: #00665d; font-weight: 800; font-size: .78rem; letter-spacing: .07em; text-transform: uppercase; }
+.hero .eyebrow { color: #7fe3d4; }
+.primary { display: inline-block; padding: 10px 15px; border-radius: 8px; background: #b8eee1; color: #063933; font-weight: 750; text-decoration: none; }
+.figure { margin: 0; }
+.figure a { display: block; }
+.figure img { display: block; width: 100%; height: auto; border: 1px solid #cadae7; border-radius: 9px; }
+.figure figcaption { margin-top: 7px; font-size: .86rem; color: #496477; }
+.figure figcaption span { display: inline-block; }
+.jump { display: flex; flex-wrap: wrap; gap: 18px; padding: 14px 0; border-bottom: 1px solid #d5e0ea; margin-bottom: 28px; }
+.jump a, .footer a { color: #00655d; font-weight: 700; }
+.scenario, .grid article { background: white; padding: clamp(16px, 3vw, 23px); border: 1px solid #d2e0ea; border-radius: 12px; }
+.scenario h2 { margin: 0 0 .4rem; font-size: 1.35rem; }
+.scenario p:last-child { margin-bottom: 0; }
+.section { margin-top: 36px; scroll-margin-top: 125px; }
+.section h2 { letter-spacing: -.025em; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid h3 { margin-top: 0; line-height: 1.25; }
+.footer { margin-top: 32px; padding-top: 15px; border-top: 1px solid #cddae5; }
+.footer p { margin: 8px 0 0; color: #456075; font-size: .9rem; }
+@media (max-width: 750px) {
+  .inner { padding-inline: 16px; }
+  .hero, .grid { grid-template-columns: 1fr; }
+}

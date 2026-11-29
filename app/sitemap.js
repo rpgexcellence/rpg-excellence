@@ -12,6 +12,7 @@ export default function sitemap() {
     "/how-it-works/powra",
     "/how-it-works/permit-to-work",
     "/how-it-works/management-of-change",
+    "/how-it-works/document-control",
     "/contact",
     "/partners",
     "/partners/apply",
