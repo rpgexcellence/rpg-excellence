@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { auditSiteLinksAvailable, loadAuditSiteProfiles, resolveAuditSiteProfile, withAuditSiteProfile } from "../../../lib/audit-programme-sites";
 import { createClient } from "../../../lib/supabase/server";
 
 const clean = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
@@ -185,9 +186,14 @@ export async function updateProgramme(formData) {
 export async function addProgrammeSite(formData) {
   const { supabase, user } = await context();
   const programmeId = clean(formData.get("programme_id"));
-  await ownedProgramme(supabase, user.id, programmeId);
-  const siteCode = clean(formData.get("site_code"));
-  const siteName = clean(formData.get("site_name"));
+  const programme = await ownedProgramme(supabase, user.id, programmeId);
+  const siteType = clean(formData.get("site_type")) || "operational";
+  const profile = await resolveAuditSiteProfile(supabase, programme, clean(formData.get("organization_site_id")));
+  if (!profile && !["central_function", "remote", "temporary"].includes(siteType) && await auditSiteLinksAvailable(supabase)) {
+    throw new Error("Select an Administration Site Profile for this location.");
+  }
+  const siteCode = profile?.site_reference || clean(formData.get("site_code"));
+  const siteName = profile?.site_name || clean(formData.get("site_name"));
   const scopeSummary = clean(formData.get("scope_summary"));
   const standardIds = [...new Set(formData.getAll("standard_ids").map(clean).filter(Boolean))];
   if (!siteCode || !siteName || !scopeSummary || !standardIds.length) {
@@ -201,9 +207,9 @@ export async function addProgrammeSite(formData) {
   const frequency = numberInRange(formData.get("minimum_frequency_months"), 3, 36);
   if (![3, 6, 12, 18, 24, 36].includes(frequency)) throw new Error("Select a controlled audit frequency.");
   const { data: site, error } = await supabase.from("internal_audit_programme_sites").insert({
-    owner_id: user.id, programme_id: programmeId, site_code: siteCode, site_name: siteName,
-    country: clean(formData.get("country")), business_unit: clean(formData.get("business_unit")),
-    scope_summary: scopeSummary, site_type: clean(formData.get("site_type")) || "operational",
+    owner_id: user.id, programme_id: programmeId, ...(profile && { organization_site_id: profile.id }), site_code: siteCode, site_name: siteName,
+    country: profile ? profile.country : clean(formData.get("country")), business_unit: clean(formData.get("business_unit")),
+    scope_summary: scopeSummary, site_type: siteType,
     sampling_status: clean(formData.get("sampling_status")) || "in_scope",
     sampling_rationale: clean(formData.get("sampling_rationale")), minimum_frequency_months: frequency,
   }).select("id").single();
@@ -218,6 +224,7 @@ export async function addProgrammeSite(formData) {
     event_data: { site_id: site.id, standards: standardIds, frequency_months: frequency },
   });
   revalidatePath("/portal/internal-audit-programme");
+  revalidatePath("/portal/internal-audit-fmea-planning");
   redirect(`/portal/internal-audit-programme?programme=${programmeId}&saved=site#sites`);
 }
 
@@ -225,17 +232,19 @@ export async function updateProgrammeSite(formData) {
   const { supabase, user } = await context();
   const programmeId = clean(formData.get("programme_id"));
   const siteId = clean(formData.get("site_id"));
-  await ownedProgramme(supabase, user.id, programmeId);
+  const programme = await ownedProgramme(supabase, user.id, programmeId);
   const { data: existingSite, error: existingError } = await supabase.from("internal_audit_programme_sites")
-    .select("id,site_code,site_name,scope_summary").eq("id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id).maybeSingle();
+    .select("*").eq("id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id).maybeSingle();
   if (existingError) throw new Error(existingError.message);
   if (!existingSite) throw new Error("Controlled programme location not found.");
   const { data: existingStandards, error: existingStandardsError } = await supabase
     .from("internal_audit_programme_site_standards").select("standard_id")
     .eq("site_id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id);
   if (existingStandardsError) throw new Error(existingStandardsError.message);
-  const siteCode = clean(formData.get("site_code")) || existingSite.site_code;
-  const siteName = clean(formData.get("site_name")) || existingSite.site_name;
+  const siteType = clean(formData.get("site_type")) || "operational";
+  const profile = await resolveAuditSiteProfile(supabase, programme, clean(formData.get("organization_site_id")), existingSite.organization_site_id);
+  const siteCode = profile?.site_reference || clean(formData.get("site_code")) || existingSite.site_code;
+  const siteName = profile?.site_name || clean(formData.get("site_name")) || existingSite.site_name;
   const scopeSummary = clean(formData.get("scope_summary")) || existingSite.scope_summary;
   const submittedStandardIds = [...new Set(formData.getAll("standard_ids").map(clean).filter(Boolean))];
   const standardIds = submittedStandardIds.length
@@ -252,9 +261,9 @@ export async function updateProgrammeSite(formData) {
   const frequency = numberInRange(formData.get("minimum_frequency_months"), 3, 36);
   if (![3, 6, 12, 18, 24, 36].includes(frequency)) throw new Error("Select a controlled audit frequency.");
   const { error } = await supabase.from("internal_audit_programme_sites").update({
-    site_code: siteCode, site_name: siteName, country: clean(formData.get("country")),
+    ...(profile && { organization_site_id: profile.id }), site_code: siteCode, site_name: siteName, country: profile ? profile.country : clean(formData.get("country")),
     business_unit: clean(formData.get("business_unit")), scope_summary: scopeSummary,
-    site_type: clean(formData.get("site_type")) || "operational",
+    site_type: siteType,
     sampling_status: clean(formData.get("sampling_status")) || "in_scope",
     sampling_rationale: clean(formData.get("sampling_rationale")),
     minimum_frequency_months: frequency, updated_at: new Date().toISOString(),
@@ -279,6 +288,7 @@ export async function updateProgrammeSite(formData) {
     event_data: { site_id: siteId, previous_name: existingSite.site_name, standards: standardIds, frequency_months: frequency },
   });
   revalidatePath("/portal/internal-audit-programme");
+  revalidatePath("/portal/internal-audit-fmea-planning");
   redirect(`/portal/internal-audit-programme?programme=${programmeId}&saved=site-updated#sites`);
 }
 
@@ -437,7 +447,7 @@ export async function launchProgrammeAudit(formData) {
       .eq("programme_audit_id", programmeAuditId).eq("programme_id", programmeId).eq("owner_id", user.id),
     supabase.from("internal_audit_programme_audit_sites").select("site_id")
       .eq("programme_audit_id", programmeAuditId).eq("programme_id", programmeId).eq("owner_id", user.id),
-    supabase.from("internal_audit_programme_sites").select("id,site_code,site_name,country,scope_summary")
+    supabase.from("internal_audit_programme_sites").select("*")
       .eq("programme_id", programmeId).eq("owner_id", user.id),
     plannedAudit.risk_id ? supabase.from("internal_audit_programme_risks").select("source_fmea_reference,failure_mode,rationale,planning_score")
       .eq("id", plannedAudit.risk_id).eq("programme_id", programmeId).eq("owner_id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -447,7 +457,13 @@ export async function launchProgrammeAudit(formData) {
   const standardIds = [...new Set(clauses.map((row) => row.standard_id).filter(Boolean))];
   if (!standardIds.length) throw new Error("Allocate at least one controlled standard clause before launching this audit.");
   const siteIds = new Set((auditSitesResult.data || []).map((row) => row.site_id));
-  const selectedSites = (sitesResult.data || []).filter((site) => siteIds.has(site.id));
+  const programmeSites = (sitesResult.data || []).filter((site) => siteIds.has(site.id));
+  const profiles = programmeSites.some((site) => site.organization_site_id)
+    ? await loadAuditSiteProfiles(supabase, [programme.organization_id]) : [];
+  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
+  const selectedSites = programmeSites.map((site) =>
+    withAuditSiteProfile(site, profilesById.get(site.organization_site_id)),
+  );
   if (!selectedSites.length) throw new Error("Allocate at least one controlled location before launching this audit.");
 
   const reference = liveAuditReference();
