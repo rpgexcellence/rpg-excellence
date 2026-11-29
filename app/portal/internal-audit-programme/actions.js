@@ -40,7 +40,7 @@ async function activeCompanyPerson(supabase, organizationId, personId, label) {
   if (error) throw new Error(error.message);
   if (!data) throw new Error(`${label} must be selected from the active Company User list.`);
   const fullName = [data.first_name, data.last_name].filter(Boolean).join(" ").trim();
-  if (!fullName) throw new Error(`Complete the selected ${label.toLowerCase()}'s name under Administration → People, Roles & Access.`);
+  if (!fullName) throw new Error(`Complete the selected ${label.toLowerCase()}'s name under Administration under People, Roles & Access.`);
   return { ...data, fullName };
 }
 
@@ -69,7 +69,7 @@ export async function createProgramme(formData) {
     throw new Error("Organisation, programme structure, system model, title, cycle start, lead auditor and objectives are required.");
   }
   if (siteStructure === "multisite" && !samplingMethod) throw new Error("Define the multisite sampling and three-year rotation method.");
-  if (standardIds.length < 1 || standardIds.length > 5) throw new Error("Select between one and five controlled programme standards.");
+  if (!standardIds.length) throw new Error("Select at least one controlled programme standard.");
   const programmeOwner = await activeCompanyPerson(supabase, organizationId, programmeOwnerPersonId, "Programme owner");
   const start = new Date(`${cycleStart}T00:00:00Z`);
   if (Number.isNaN(start.getTime())) throw new Error("Enter a valid programme start date.");
@@ -128,20 +128,24 @@ export async function updateProgramme(formData) {
     throw new Error("Complete all required programme-mandate fields.");
   }
   if (siteStructure === "multisite" && !samplingMethod) throw new Error("Define the multisite sampling and three-year rotation method.");
-  if (standardIds.length < 1 || standardIds.length > 5) throw new Error("Select between one and five controlled programme standards.");
+  if (!standardIds.length) throw new Error("Select at least one controlled programme standard.");
   const programmeOwner = await activeCompanyPerson(supabase, existing.organization_id, programmeOwnerPersonId, "Programme owner");
   const start = new Date(`${cycleStart}T00:00:00Z`);
   if (Number.isNaN(start.getTime())) throw new Error("Enter a valid programme start date.");
   const end = new Date(start); end.setUTCFullYear(end.getUTCFullYear() + 3); end.setUTCDate(end.getUTCDate() - 1);
   const cycleEnd = end.toISOString().slice(0, 10);
-  const { data: validStandards, error: validError } = await supabase.from("internal_audit_standard_catalogue")
-    .select("id").in("id", standardIds).eq("active", true);
-  if (validError) throw new Error(validError.message);
-  if ((validStandards || []).length !== standardIds.length) throw new Error("One or more programme standards are unavailable.");
   const { data: currentLinks, error: currentLinksError } = await supabase.from("internal_audit_programme_standards")
     .select("standard_id").eq("programme_id", programmeId).eq("owner_id", user.id);
   if (currentLinksError) throw new Error(currentLinksError.message);
-  const removedStandardIds = (currentLinks || []).map((row) => row.standard_id).filter((id) => !standardIds.includes(id));
+  const currentStandardIds = (currentLinks || []).map((row) => row.standard_id);
+  const addedStandardIds = standardIds.filter((id) => !currentStandardIds.includes(id));
+  if (addedStandardIds.length) {
+    const { data: validStandards, error: validError } = await supabase.from("internal_audit_standard_catalogue")
+      .select("id").in("id", addedStandardIds).eq("active", true);
+    if (validError) throw new Error(validError.message);
+    if ((validStandards || []).length !== addedStandardIds.length) throw new Error("One or more programme standards are unavailable.");
+  }
+  const removedStandardIds = currentStandardIds.filter((id) => !standardIds.includes(id));
   if (removedStandardIds.length) {
     const { count: allocatedClauses, error: clauseCheckError } = await supabase.from("internal_audit_programme_audit_clauses")
       .select("id", { count: "exact", head: true }).eq("programme_id", programmeId).eq("owner_id", user.id).in("standard_id", removedStandardIds);

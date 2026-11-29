@@ -13,27 +13,9 @@ import {
   updateProgramme,
   updateProgrammeSite,
 } from "./actions";
-const FIVE_STANDARDS = [
-  "ISO 9001",
-  "ISO 14001",
-  "ISO 45001",
-  "ISO/IEC 27001",
-  "ISO/IEC 17024",
-  "ISO/IEC 17025",
-];
 const COUNTRIES =
   "Afghanistan|Albania|Algeria|Andorra|Angola|Antigua and Barbuda|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belarus|Belgium|Belize|Benin|Bhutan|Bolivia|Bosnia and Herzegovina|Botswana|Brazil|Brunei|Bulgaria|Burkina Faso|Burundi|Cabo Verde|Cambodia|Cameroon|Canada|Central African Republic|Chad|Chile|China|Colombia|Comoros|Congo|Costa Rica|Croatia|Cuba|Cyprus|Czechia|Democratic Republic of the Congo|Denmark|Djibouti|Dominica|Dominican Republic|Ecuador|Egypt|El Salvador|Equatorial Guinea|Eritrea|Estonia|Eswatini|Ethiopia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Grenada|Guatemala|Guinea|Guinea-Bissau|Guyana|Haiti|Honduras|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Ivory Coast|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kiribati|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Liechtenstein|Lithuania|Luxembourg|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Marshall Islands|Mauritania|Mauritius|Mexico|Micronesia|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nauru|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Korea|North Macedonia|Norway|Oman|Pakistan|Palau|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Romania|Russia|Rwanda|Saint Kitts and Nevis|Saint Lucia|Saint Vincent and the Grenadines|Samoa|San Marino|Sao Tome and Principe|Saudi Arabia|Senegal|Serbia|Seychelles|Sierra Leone|Singapore|Slovakia|Slovenia|Solomon Islands|Somalia|South Africa|South Korea|South Sudan|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|Taiwan|Tajikistan|Tanzania|Thailand|Timor-Leste|Togo|Tonga|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Tuvalu|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Vanuatu|Vatican City|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe".split(
     "|",
-  );
-const norm = (value) =>
-  String(value || "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-const isProgrammeStandard = (standard) =>
-  FIVE_STANDARDS.some(
-    (code) =>
-      norm(standard.standard_code).startsWith(norm(code)) ||
-      norm(standard.display_name).startsWith(norm(code)),
   );
 const date = (value) =>
   value
@@ -42,7 +24,7 @@ const date = (value) =>
         month: "short",
         year: "numeric",
       }).format(new Date("" + value + "T00:00:00Z"))
-    : "—";
+    : "Not recorded";
 const label = (value) =>
   String(value || "")
     .replaceAll("_", " ")
@@ -89,8 +71,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
       .order("name"),
     supabase
       .from("internal_audit_standard_catalogue")
-      .select("id,standard_code,display_name,edition_label")
-      .eq("active", true)
+      .select("id,standard_code,display_name,edition_label,active")
       .order("display_name"),
     supabase
       .from("internal_audit_programmes")
@@ -119,15 +100,8 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
       };
   if (peopleResult.error) throw new Error(peopleResult.error.message);
   const companyPeople = peopleResult.data || [];
-  const standards = (catalogueResult.data || [])
-    .filter(isProgrammeStandard)
-    .filter(
-      (item, index, list) =>
-        index ===
-        list.findIndex(
-          (other) => norm(other.standard_code) === norm(item.standard_code),
-        ),
-    );
+  const catalogue = catalogueResult.data || [];
+  const standards = catalogue.filter((standard) => standard.active);
   const programmes = (programmesResult.data || []).map((item) => ({
     ...item,
     cycle_start: item.cycle_start || item.start_date,
@@ -392,7 +366,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
               <section className="iapHero">
                 <div>
                   <span>CONTROLLED THREE-YEAR CYCLE</span>
-                  <h2>Build assurance around risk—not calendar habit.</h2>
+                  <h2>Plan audit coverage around risk</h2>
                   <p>
                     The lead auditor selects the applicable standards and uses process
                     FMEA to determine audit priority, frequency, timing and clause
@@ -480,7 +454,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                         ))}
                       </select>
                       <small>
-                        The selected person is controlled through Administration →
+                        The selected person is controlled through Administration, under
                         People, Roles &amp; Access.
                       </small>
                     </label>
@@ -529,6 +503,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                     </label>
                   </div>
                   <h3>Select the applicable programme standards</h3>
+                  <p>Select the editions in scope. During a transition, select both editions when the programme covers both.</p>
                   <div className="iapStandardGrid">
                     {standards.map((standard) => (
                       <label className="iapCheck" key={standard.id}>
@@ -536,7 +511,6 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                           type="checkbox"
                           name="standard_ids"
                           value={standard.id}
-                          defaultChecked
                         />
                         <span>
                           <strong>{standard.display_name}</strong>
@@ -549,7 +523,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                     ))}
                   </div>
                   <div className="iapAction">
-                    <button className="iapSubmit">Create 3-Year Programme →</button>
+                    <button className="iapSubmit">Create 3-Year Programme</button>
                   </div>
                 </form>
               </section>
@@ -569,12 +543,12 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                 </div>
                 <div className="iapCycle">
                   <strong>
-                    {date(programme.cycle_start)} — {date(programme.cycle_end)}
+                    {date(programme.cycle_start)} to {date(programme.cycle_end)}
                   </strong>
                   <small>Three controlled programme years</small>
                 </div>
               </section>
-              <details className="iapPanel" open={selectedStandards.length === 0}>
+              <details className="iapPanel" id="programme-mandate" open={params?.edit_scope === "1" || selectedStandards.length === 0}>
                 <summary
                   className="iapPanelHead"
                   style={{
@@ -705,23 +679,25 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                       />
                     </label>
                   </div>
-                  <h3>Controlled programme-standard scope — select at least one *</h3>
+                  <h3>Controlled programme standards *</h3>
+                  <p>Select at least one applicable edition. Use ISO 19011 for audit planning guidance.</p>
                   <div className="iapStandardGrid">
-                    {standards.map((standard) => (
+                    {catalogue.filter((standard) =>
+                      standard.active || selectedStandards.some((row) => row.standard_id === standard.id),
+                    ).map((standard) => (
                       <label className="iapCheck" key={standard.id}>
                         <input
                           type="checkbox"
                           name="standard_ids"
                           value={standard.id}
                           defaultChecked={
-                            selectedStandards.length === 0 ||
                             selectedStandards.some(
                               (row) => row.standard_id === standard.id,
                             )
                           }
                         />
                         <span>
-                          <strong>{standard.display_name}</strong>
+                          <strong>{standard.display_name}</strong>{!standard.active && " (retired edition)"}
                           <br />
                           <small>
                             {standard.edition_label || standard.standard_code}
@@ -998,7 +974,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                             <td>
                               {label(site.site_type)}
                               <br />
-                              <small>{site.business_unit || "—"}</small>
+                              <small>{site.business_unit || "Not recorded"}</small>
                             </td>
                             <td>
                               {siteStandards
@@ -1468,7 +1444,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                               Year {audit.year_no}
                               <br />
                               <small>
-                                {date(audit.planned_start)} — {date(audit.planned_end)}
+                                {date(audit.planned_start)} to {date(audit.planned_end)}
                               </small>
                             </td>
                             <td>
