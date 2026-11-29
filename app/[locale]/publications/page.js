@@ -64,7 +64,7 @@ export default async function Page({ params }) {
             <h3>{globalGuide.name}</h3>
             <p className={styles.globalGuideSubtitle}>{globalGuide.subtitle}</p>
             <p>{globalGuide.description}</p>
-            <p><strong>£{(globalGuide.unitAmount / 100).toFixed(2)}</strong> · PDF and editable Excel toolkit</p>
+            <p><strong>£{(globalGuide.unitAmount / 100).toFixed(2)}</strong> · PDF guide, editable Excel toolkit and 28 workshop posters</p>
             <Link className="button" href={`/${locale}/publications/${globalGuide.slug}`}>View &amp; purchase</Link>
           </div>
           <img src={globalGuide.image} alt="Front cover of the Global ISO 9001:2026 Guide" width="252" height="326" />
