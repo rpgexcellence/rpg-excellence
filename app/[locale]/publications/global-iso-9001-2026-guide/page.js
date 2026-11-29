@@ -61,11 +61,66 @@ export default async function Page({ params, searchParams }) {
       </section> : sessionId ? <Link className="button" href={"/portal/login?next=" + encodeURIComponent(returnPath + "?session_id=" + sessionId)}>Sign in to access your purchase</Link> :
       <><p>Sign in to buy and access your files.</p><PublicationPurchaseButton publication={GLOBAL_ISO9001_CODE} label="Buy guide and toolkit" /></>}
     {query?.checkout === "cancelled" && <p role="status">Checkout was cancelled. You can return when you are ready.</p>}
-    <div className={styles.globalGuideDetails}>
-      <section><h2>Understand the changes</h2><p>A 2015-to-2026 transition inventory, an accreditation timetable and the RPG Requirement-to-Effectiveness Framework. Entries awaiting licensed-text verification are identified.</p></section>
-      <section><h2>Apply it to the work</h2><p>Service and manufacturing case studies, a 90-day implementation roadmap and reusable worksheets that connect requirements to actual decisions.</p></section>
-      <section><h2>Test the evidence</h2><p>112 audit questions, process and evidence registers, a transition crosswalk and a release tracker in the editable Excel toolkit.</p></section>
-    </div>
-    <p>The guide is independent practitioner commentary. Use an authorised copy of the applicable standard for the requirements.</p>
+    <section className={styles.globalGuideDescription} aria-labelledby="guide-description">
+      <h2 id="guide-description">Go beyond ISO 9001 compliance. Build a quality management system that delivers measurable business results.</h2>
+      <p>The <em>Global ISO 9001:2026 Guide — Implementation, Audit &amp; Improvement</em> is a comprehensive professional practitioner handbook designed to help organisations interpret, implement, audit and improve their quality management systems while preparing for the transition from ISO 9001:2015 to ISO 9001:2026.</p>
+      <p>Developed by RPG Excellence, this 151-page publication bridges the gap between management system requirements and operational reality, connecting leadership decisions, process controls, objective evidence and measurable effectiveness.</p>
+
+      <h3>More than a clause-by-clause guide</h3>
+      <p>Unlike traditional implementation manuals that concentrate primarily on documentation and compliance, this publication focuses on how quality management systems operate in practice, how auditors evaluate their effectiveness and how organisations achieve sustainable improvement.</p>
+
+      <h3>Inside this professional handbook:</h3>
+      <ul>
+        <li>Practical interpretation of ISO 9001:2026 Clauses 4–10.</li>
+        <li>Structured transition guidance from ISO 9001:2015 to ISO 9001:2026.</li>
+        <li>A detailed, 70-entry clause-level transition inventory with transparent verification classifications.</li>
+        <li>Leadership accountability, quality culture and ethical behaviour.</li>
+        <li>Risk and opportunity management.</li>
+        <li>Operational planning, supplier assurance and change management.</li>
+        <li>Performance evaluation, internal auditing and management review.</li>
+        <li>Root cause analysis, corrective action and effectiveness verification.</li>
+        <li>A structured 90-day implementation roadmap.</li>
+        <li>Practical worksheets, worked records and implementation examples.</li>
+        <li>Manufacturing, technical services and multinational case studies.</li>
+        <li>Seven professional workshop posters.</li>
+        <li>An extensive alphabetical index for quick professional reference.</li>
+      </ul>
+
+      <h3>Introducing the RPG Requirement-to-Effectiveness Framework</h3>
+      <p>At the heart of this publication is a five-stage practitioner methodology developed by RPG Excellence:</p>
+      <ol>
+        <li>Establish the requirement.</li>
+        <li>Identify the decision.</li>
+        <li>Trace the evidence.</li>
+        <li>Test effectiveness.</li>
+        <li>Learn and follow through.</li>
+      </ol>
+      <p>Supported by the RPG Quality Culture Maturity Model and a structured approach to design, implementation and effectiveness evidence, this framework helps professionals move beyond procedural compliance towards meaningful operational assurance.</p>
+
+      <h3>Who should read this book?</h3>
+      <ul>
+        <li>Quality directors and quality managers</li>
+        <li>QHSE and integrated management system professionals</li>
+        <li>Internal auditors and lead auditors</li>
+        <li>ISO management system consultants</li>
+        <li>Operational and manufacturing leaders</li>
+        <li>Supplier quality professionals</li>
+        <li>Business owners preparing for certification</li>
+        <li>Organisations transitioning to ISO 9001:2026</li>
+      </ul>
+
+      <h3>Professional companion resources</h3>
+      <p>The £39.99 bundle includes the editable Excel implementation toolkit with 112 audit questions, transition registers and practical implementation tools. The complete 28-poster workshop collection is available separately through RPG Excellence.</p>
+
+      <h3>About the author</h3>
+      <p>Rafal Pereszczako is a global quality and QHSE leader with over 23 years of professional experience across management systems, operational assurance, auditing, certification programmes, governance and continuous improvement.</p>
+      <p>Through RPG Excellence, he develops professional methodologies and practical resources that connect management system requirements with operational performance and sustainable business improvement.</p>
+
+      <h3>An independent professional publication</h3>
+      <p>This handbook provides independent practitioner guidance. It distinguishes implementation recommendations from normative requirements and identifies areas where further licensed-standard comparison is required. It is not a substitute for the official ISO standard.</p>
+
+      <p><strong>Understand the requirements. Strengthen your decisions. Demonstrate effectiveness. Drive sustainable improvement.</strong></p>
+      <p>RPG Excellence — Connecting requirements, decisions, evidence and effectiveness.</p>
+    </section>
   </div></main></PageShell>;
 }
