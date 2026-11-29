@@ -14,9 +14,9 @@ const MODIFIERS = { major: 25, repeat: 20, regulatory: 20, change: 15, new: 15, 
 const CONSEQUENCE_KEYS = ["quality", "legal", "environment", "safety", "security", "continuity", "certification"];
 
 function recommendation(value) {
-  if (value >= 100) return { band: "critical", frequency: "Audit within 3–6 months" };
+  if (value >= 100) return { band: "critical", frequency: "Audit within 3 to 6 months" };
   if (value >= 70) return { band: "high", frequency: "Audit within 12 months" };
-  if (value >= 40) return { band: "medium", frequency: "Audit within 18–24 months" };
+  if (value >= 40) return { band: "medium", frequency: "Audit within 18 to 24 months" };
   return { band: "lower", frequency: "At least once in the three-year cycle" };
 }
 
@@ -32,6 +32,22 @@ export async function saveFmeaPlanningAssessment(formData) {
   const credibleEffects = clean(formData.get("credible_effects"));
   const currentControls = clean(formData.get("current_controls"));
   const evidence = clean(formData.get("evidence"));
+  const planningNotes = (fields) => fields
+    .map(([key, label]) => [label, clean(formData.get(key))])
+    .filter(([, value]) => value)
+    .map(([label, value]) => {
+      if (value.length > 1500) throw new Error(label + " must be 1,500 characters or fewer.");
+      return label + ": " + value;
+    });
+  const evidenceNotes = planningNotes([
+    ["planning_objectives", "Audit objectives"],
+    ["planning_boundaries", "Scope and boundaries"],
+    ["planning_criteria", "Additional audit criteria"],
+  ]);
+  const decisionNotes = planningNotes([
+    ["planning_methods", "Methods, sample and resources"],
+    ["planning_follow_up", "Reporting and follow-up"],
+  ]);
   const leadAuditorPersonId = clean(formData.get("lead_auditor_person_id"));
   const decision = clean(formData.get("decision"));
   const decisionRationale = clean(formData.get("decision_rationale"));
@@ -92,7 +108,7 @@ export async function saveFmeaPlanningAssessment(formData) {
     failure_mode: failureMode,
     credible_effects: credibleEffects,
     current_controls: currentControls,
-    evidence_considered: evidence,
+    evidence_considered: [evidence, ...evidenceNotes].join("\n\n"),
     selected_standards: selectedStandards,
     consequence_scores: consequenceScores,
     highest_consequence: highestConsequence,
@@ -106,7 +122,7 @@ export async function saveFmeaPlanningAssessment(formData) {
     recommended_frequency: result.frequency,
     lead_auditor_name: leadAuditor.name,
     lead_auditor_decision: decision,
-    decision_rationale: decisionRationale,
+    decision_rationale: [decisionRationale, ...decisionNotes].join("\n\n"),
     confirmed_at: new Date().toISOString(),
   }).select("id").single();
   if (error) throw new Error(error.message);
@@ -132,7 +148,7 @@ export async function saveFmeaPlanningAssessment(formData) {
     planning_score: finalScore,
     priority_override: result.band === "lower" ? "low" : result.band,
     required_frequency_months: frequencyMonths,
-    rationale: decisionRationale,
+    rationale: [decisionRationale, ...decisionNotes].join("\n\n"),
     source_fmea_assessment_id: assessment.id,
     source_fmea_reference: reference,
   }).select("id").single();
