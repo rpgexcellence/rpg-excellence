@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
 import FmeaScoreFields from "./FmeaScoreFields";
+import { auditDepartmentFieldsAvailable, loadAuditDepartments } from "../../../lib/audit-departments";
 import ProgrammeSiteIdentity from "./ProgrammeSiteIdentity";
 import { auditSiteLinksAvailable, loadAuditSiteProfiles, withAuditSiteProfile } from "../../../lib/audit-programme-sites";
 import AuditScheduleFields from "./AuditScheduleFields";
@@ -114,10 +115,14 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
   }));
   const programmeId = params?.programme || programmes[0]?.id || null;
   const programme = programmes.find((item) => item.id === programmeId) || null;
-  const [siteProfiles, siteLinksAvailable] = programme ? await Promise.all([
+  const [siteProfiles, siteLinksAvailable, departmentFieldsAvailable] = programme ? await Promise.all([
     loadAuditSiteProfiles(supabase, [programme.organization_id]),
     auditSiteLinksAvailable(supabase),
-  ]) : [[], false];
+    auditDepartmentFieldsAvailable(supabase),
+  ]) : [[], false, false];
+  const departments = departmentFieldsAvailable
+    ? await loadAuditDepartments(supabase, [programme.organization_id]) : [];
+  const departmentNames = new Map(departments.map(({ id, code, name }) => [id, code + " | " + name]));
   const profilesById = new Map(siteProfiles.map((site) => [site.id, site]));
 
   let selectedStandards = [],
@@ -818,14 +823,9 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                       profiles={siteProfiles.filter((site) => site.status === "active" || site.id === editSite?.organization_site_id)}
                       countries={COUNTRIES}
                       linksAvailable={siteLinksAvailable}
+                      departments={departments}
+                      departmentFieldsAvailable={departmentFieldsAvailable}
                     />
-                    <label className="iapField">
-                      <span>Business unit</span>
-                      <input
-                        name="business_unit"
-                        defaultValue={editSite?.business_unit || ""}
-                      />
-                    </label>
                     <label className="iapField">
                       <span>Minimum frequency</span>
                       <select
@@ -947,7 +947,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                             <td>
                               {label(site.site_type)}
                               <br />
-                              <small>{site.business_unit || "Not recorded"}</small>
+                              <small>{(site.department_ids || []).map((id) => departmentNames.get(id)).filter(Boolean).join(", ") || site.business_unit || "Not recorded"}</small>
                             </td>
                             <td>
                               {siteStandards

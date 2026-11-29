@@ -29,7 +29,7 @@ function ScoreSelect({ value, onChange, label, name }) {
   return <label className="rpmField"><span>{label}</span><select name={name} value={value} onChange={(event) => onChange(Number(event.target.value))}>{SCALE.map((score) => <option value={score} key={score}>{score}</option>)}</select></label>;
 }
 
-export default function RiskPlanningModel({ saveAction, programmes = [], companyPeople = [] }) {
+export default function RiskPlanningModel({ saveAction, programmes = [], companyPeople = [], departmentFieldsAvailable = false }) {
   const [leadAuditorId, setLeadAuditorId] = useState("");
   const [programmeId, setProgrammeId] = useState(programmes[0]?.id || "");
   const [siteId, setSiteId] = useState("");
@@ -47,6 +47,7 @@ export default function RiskPlanningModel({ saveAction, programmes = [], company
   const selectedProgramme = programmes.find((programme) => programme.id === programmeId);
   const programmeSites = selectedProgramme?.sites || [];
   const selectedSite = programmeSites.find((site) => site.id === siteId);
+  const departments = (siteId ? selectedSite?.departments : selectedProgramme?.departments) || [];
   const programmeStandards = selectedProgramme?.standards || [];
   const applicableStandards = siteId
     ? programmeStandards.filter((standard) => selectedSite?.standardIds.includes(standard.id))
@@ -64,7 +65,19 @@ export default function RiskPlanningModel({ saveAction, programmes = [], company
         <label className="rpmField"><span>Controlled 3-year programme *</span><select name="programme_id" required value={programmeId} onChange={(event) => { setProgrammeId(event.target.value); setSiteId(""); setConfirmed(false); }}><option value="" disabled>Select programme</option>{programmes.map((programme) => <option value={programme.id} key={programme.id}>{programme.programme_reference} | {programme.title}</option>)}</select></label>
         <label className="rpmField"><span>Controlled location</span><select name="site_id" value={siteId} onChange={(event) => { setSiteId(event.target.value); setConfirmed(false); }}><option value="">Enterprise / all relevant locations</option>{programmeSites.map((site) => <option value={site.id} key={site.id}>{site.site_code} | {site.site_name}</option>)}</select></label>
         <label className="rpmField"><span>Process / activity *</span><input name="process_area" required placeholder="e.g. Supplier approval and monitoring" /></label>
-        <label className="rpmField"><span>Site / central function description</span><input name="site_or_function" placeholder="e.g. Group IT or shared purchasing function" /></label>
+        {departmentFieldsAvailable ? <>
+          <label className="rpmField">
+            <span>Department / central function</span>
+            <select name="department_id" key={programmeId + ":" + siteId} defaultValue="" onChange={() => setConfirmed(false)}>
+              <option value="">No department selected</option>
+              {departments.map(({ id, code, name }) => <option key={id} value={id}>{code} | {name}</option>)}
+            </select>
+            {!departments.length && <small>No departments have been assigned to this scope in the audit programme.</small>}
+          </label>
+          <label className="rpmField rpmWide"><span>Department or location note</span>
+            <input name="site_or_function" placeholder="Optional context, such as a shared service or process handover" />
+          </label>
+        </> : <label className="rpmField"><span>Site / central function description</span><input name="site_or_function" placeholder="e.g. Group IT or shared purchasing function" /></label>}
         <label className="rpmField"><span>Credible failure mode *</span><textarea name="failure_mode" required placeholder="Describe how the process or control could fail." /></label>
         <label className="rpmField"><span>Credible effects *</span><textarea name="credible_effects" required placeholder="Describe potential effects on customers, compliance, people, environment, security, continuity or certification integrity." /></label>
         <label className="rpmField rpmWide"><span>Existing preventive and detective controls *</span><textarea name="current_controls" required placeholder="Identify current controls, their owners, monitoring frequency and the evidence that they operate effectively." /></label>

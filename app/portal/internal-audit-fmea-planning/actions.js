@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { loadFmeaCompanyPeople, selectedFmeaCompanyPerson } from "../../../lib/fmeaCompanyPeople";
+import { loadAuditDepartments, programmeAuditDepartments } from "../../../lib/audit-departments";
 import { loadAuditSiteProfiles } from "../../../lib/audit-programme-sites";
 import { createClient } from "../../../lib/supabase/server";
 
@@ -29,6 +30,7 @@ export async function saveFmeaPlanningAssessment(formData) {
   const processArea = clean(formData.get("process_area"));
   const programmeId = clean(formData.get("programme_id"));
   const siteId = clean(formData.get("site_id"));
+  const departmentId = clean(formData.get("department_id"));
   const failureMode = clean(formData.get("failure_mode"));
   const credibleEffects = clean(formData.get("credible_effects"));
   const currentControls = clean(formData.get("current_controls"));
@@ -70,11 +72,13 @@ export async function saveFmeaPlanningAssessment(formData) {
   if (programmeError) throw new Error(programmeError.message);
   if (!programme) throw new Error("Select a controlled three-year audit programme.");
   let siteStandardIds;
+  let auditSite;
   if (siteId) {
     const { data: site, error: siteError } = await supabase.from("internal_audit_programme_sites")
       .select("*").eq("id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id).eq("active", true).maybeSingle();
     if (siteError) throw new Error(siteError.message);
     if (!site) throw new Error("The selected location does not belong to this programme.");
+    auditSite = site;
     if (site.organization_site_id) {
       const profiles = await loadAuditSiteProfiles(supabase, [programme.organization_id]);
       if (!profiles.some((profile) => profile.id === site.organization_site_id && profile.status === "active")) {
@@ -102,6 +106,24 @@ export async function saveFmeaPlanningAssessment(formData) {
     throw new Error(siteId ? "One or more standards are outside the selected location scope." : "One or more standards are outside the programme scope.");
   }
 
+  let department;
+  if (departmentId) {
+    const departments = await loadAuditDepartments(supabase, [programme.organization_id]);
+    let scopedSites = auditSite ? [auditSite] : [];
+    if (!auditSite) {
+      const { data: sites, error: sitesError } = await supabase.from("internal_audit_programme_sites")
+        .select("*").eq("programme_id", programmeId).eq("owner_id", user.id).eq("active", true);
+      if (sitesError) throw new Error(sitesError.message);
+      const profiles = (sites || []).some((site) => site.organization_site_id)
+        ? await loadAuditSiteProfiles(supabase, [programme.organization_id]) : [];
+      const activeProfileIds = new Set(profiles.filter((profile) => profile.status === "active").map((profile) => profile.id));
+      scopedSites = (sites || []).filter((site) => !site.organization_site_id || activeProfileIds.has(site.organization_site_id));
+    }
+    department = programmeAuditDepartments(departments, scopedSites).find((item) => item.id === departmentId);
+    if (!department) throw new Error("Select a department in the audit scope.");
+  }
+  const locationNote = clean(formData.get("site_or_function"));
+
   const leadAuditor = selectedFmeaCompanyPerson(await loadFmeaCompanyPeople(supabase, user.id), leadAuditorPersonId);
 
   const highestConsequence = Math.max(...Object.values(consequenceScores));
@@ -119,7 +141,8 @@ export async function saveFmeaPlanningAssessment(formData) {
     site_id: siteId,
     assessment_reference: reference,
     process_area: processArea,
-    site_or_function: clean(formData.get("site_or_function")),
+    site_or_function: locationNote,
+    ...(department && { department_id: department.id }),
     failure_mode: failureMode,
     credible_effects: credibleEffects,
     current_controls: currentControls,
@@ -148,7 +171,7 @@ export async function saveFmeaPlanningAssessment(formData) {
     site_id: siteId,
     scope_level: siteId ? "site" : "process",
     process_area: processArea,
-    site_or_function: clean(formData.get("site_or_function")),
+    site_or_function: department ? [department.name, locationNote].filter(Boolean).join(" | ") : locationNote,
     failure_mode: failureMode,
     potential_effect: credibleEffects,
     potential_cause: `Evidence-based FMEA planning assessment ${reference}`,
@@ -181,7 +204,7 @@ export async function saveFmeaPlanningAssessment(formData) {
     event_type: "fmea_assessment_added",
     summary: `${reference} added to the programme risk universe`,
     created_by: user.id,
-    event_data: { lead_auditor_person_id: leadAuditor.id, lead_auditor_name: leadAuditor.name, assessment_id: assessment.id, programme_risk_id: programmeRisk.id, score: finalScore, band: result.band },
+    event_data: { lead_auditor_person_id: leadAuditor.id, lead_auditor_name: leadAuditor.name, assessment_id: assessment.id, programme_risk_id: programmeRisk.id, score: finalScore, band: result.band, ...(department && { department_id: department.id }) },
   });
 
   revalidatePath("/portal/internal-audit-fmea-planning");
