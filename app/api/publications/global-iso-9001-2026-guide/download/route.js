@@ -47,6 +47,13 @@ export async function GET(request) {
     const file = GLOBAL_ISO9001_FILES[asset];
     const storage = await getPrivateGlobalIso9001Storage(file);
     if (!storage) return failure("Download is temporarily unavailable.", 503);
+    if (asset === "posters") {
+      const { data, error: signingError } = await storage.createSignedUrl(
+        globalIso9001Path(file), 120, { download: file.name }
+      );
+      if (signingError || !data?.signedUrl) return failure("Download is temporarily unavailable.", 503);
+      return new Response(null, { status: 303, headers: { ...headers, Location: data.signedUrl } });
+    }
     const { data, error: downloadError } = await storage.download(globalIso9001Path(file));
     if (downloadError || !data || data.size !== file.size) return failure("Download is temporarily unavailable.", 503);
     return new Response(data, {
