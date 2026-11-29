@@ -96,11 +96,34 @@
 .globalGuideHero .globalGuideEyebrow { color: #75d8db; font-weight: 700; }
 .globalGuideSubtitle { font-size: clamp(1.14rem, 2.2vw, 1.45rem); font-weight: 600; }
 .globalGuideHero img { display: block; width: 100%; height: auto; border: 1px solid #5b8392; border-radius: 5px; }
-.globalGuideDetails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 32px 0; }
-.globalGuideDetails section { border-top: 2px solid #167e85; padding-top: 14px; }
-.globalGuideDetails h2 { font-size: 1.15rem; }
+.globalGuideDescription {
+  border-top: 2px solid #167e85;
+  margin: 32px 0 48px;
+  padding-top: clamp(20px, 3vw, 32px);
+  line-height: 1.6;
+}
+
+.globalGuideDescription h2 {
+  max-width: 36ch;
+  margin-top: 0;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.25;
+}
+
+.globalGuideDescription h3 {
+  margin: 1.7rem 0 .6rem;
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+
+.globalGuideDescription p,
+.globalGuideDescription ul,
+.globalGuideDescription ol { max-width: 76ch; }
+.globalGuideDescription ul,
+.globalGuideDescription ol { padding-inline-start: 1.4rem; }
+.globalGuideDescription li + li { margin-top: .3rem; }
 
 @media (max-width: 700px) {
-  .globalGuideHero, .globalGuideDetails { grid-template-columns: 1fr; }
+  .globalGuideHero { grid-template-columns: 1fr; }
   .globalGuideHero img { width: min(100%, 184px); }
 }
