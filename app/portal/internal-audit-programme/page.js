@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
 import FmeaScoreFields from "./FmeaScoreFields";
+import ProgrammeSiteIdentity from "./ProgrammeSiteIdentity";
+import { auditSiteLinksAvailable, loadAuditSiteProfiles, withAuditSiteProfile } from "../../../lib/audit-programme-sites";
 import AuditScheduleFields from "./AuditScheduleFields";
 import {
   addFmeaRisk,
@@ -112,6 +114,12 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
   }));
   const programmeId = params?.programme || programmes[0]?.id || null;
   const programme = programmes.find((item) => item.id === programmeId) || null;
+  const [siteProfiles, siteLinksAvailable] = programme ? await Promise.all([
+    loadAuditSiteProfiles(supabase, [programme.organization_id]),
+    auditSiteLinksAvailable(supabase),
+  ]) : [[], false];
+  const profilesById = new Map(siteProfiles.map((site) => [site.id, site]));
+
   let selectedStandards = [],
     risks = [],
     plannedAudits = [],
@@ -188,7 +196,9 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
     risks = (riskResult.data || []).sort((a, b) => riskScore(b) - riskScore(a));
     plannedAudits = auditResult.data || [];
     plannedClauses = clauseResult.data || [];
-    sites = sitesResult.data || [];
+    sites = (sitesResult.data || []).map((site) =>
+      withAuditSiteProfile(site, profilesById.get(site.organization_site_id)),
+    );
     siteStandards = siteStandardsResult.data || [];
     auditSites = auditSitesResult.data || [];
     const selectedIds = selectedStandards.map((row) => row.standard_id);
@@ -800,59 +810,21 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                       changes below or cancel to keep the current record.
                     </div>
                   )}
+                  {!siteLinksAvailable && <p className="iapNotice">Site Profile linking becomes available after the database update.</p>}
                   <div className="iapGrid3">
-                    <label className="iapField">
-                      <span>Site code *</span>
-                      <input
-                        name="site_code"
-                        required
-                        placeholder="e.g. UK-CAM"
-                        defaultValue={editSite?.site_code || ""}
-                      />
-                    </label>
-                    <label className="iapField">
-                      <span>Site / function name *</span>
-                      <input
-                        name="site_name"
-                        required
-                        defaultValue={editSite?.site_name || ""}
-                      />
-                    </label>
-                    <label className="iapField">
-                      <span>Country</span>
-                      <input
-                        name="country"
-                        list="iap-country-list"
-                        autoComplete="off"
-                        placeholder="Search and select country"
-                        defaultValue={editSite?.country || ""}
-                      />
-                      <datalist id="iap-country-list">
-                        {COUNTRIES.map((country) => (
-                          <option key={country} value={country} />
-                        ))}
-                      </datalist>
-                      <small>Click the field or type to search.</small>
-                    </label>
+                    <ProgrammeSiteIdentity
+                      key={editSite?.id || programme.id}
+                      site={editSite}
+                      profiles={siteProfiles.filter((site) => site.status === "active" || site.id === editSite?.organization_site_id)}
+                      countries={COUNTRIES}
+                      linksAvailable={siteLinksAvailable}
+                    />
                     <label className="iapField">
                       <span>Business unit</span>
                       <input
                         name="business_unit"
                         defaultValue={editSite?.business_unit || ""}
                       />
-                    </label>
-                    <label className="iapField">
-                      <span>Location type</span>
-                      <select
-                        name="site_type"
-                        defaultValue={editSite?.site_type || "operational"}
-                      >
-                        <option value="head_office">Head office</option>
-                        <option value="central_function">Central function</option>
-                        <option value="operational">Operational site</option>
-                        <option value="remote">Remote location</option>
-                        <option value="temporary">Temporary site</option>
-                      </select>
                     </label>
                     <label className="iapField">
                       <span>Minimum frequency</span>
@@ -967,6 +939,7 @@ export default async function ThreeYearAuditProgramme({ searchParams }) {
                             <td>
                               <strong>
                                 {site.site_code} · {site.site_name}
+                                {site.organization_site_id && <small>Site Profile</small>}
                               </strong>
                               <br />
                               <small>{site.country || "Country not recorded"}</small>

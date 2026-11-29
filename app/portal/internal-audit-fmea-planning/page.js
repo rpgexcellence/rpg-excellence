@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { loadAuditSiteProfiles, withAuditSiteProfile } from "../../../lib/audit-programme-sites";
 import { createClient } from "../../../lib/supabase/server";
 import { loadFmeaCompanyPeople } from "../../../lib/fmeaCompanyPeople";
 import RiskPlanningModel from "./RiskPlanningModel";
@@ -13,16 +14,32 @@ export default async function FmeaRiskPlanningPage({ searchParams }) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=/portal/internal-audit-fmea-planning");
 
-  const [programmesResult, sitesResult, programmeStandardsResult, companyPeople] = await Promise.all([
-    supabase.from("internal_audit_programmes").select("id,programme_reference,title,status").eq("owner_id", user.id).order("created_at", { ascending: false }),
-    supabase.from("internal_audit_programme_sites").select("id,programme_id,site_code,site_name").eq("owner_id", user.id).eq("active", true).order("site_name"),
+  const [programmesResult, sitesResult, programmeStandardsResult, siteStandardsResult, companyPeople] = await Promise.all([
+    supabase.from("internal_audit_programmes").select("id,programme_reference,title,status,organization_id").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    supabase.from("internal_audit_programme_sites").select("*").eq("owner_id", user.id).eq("active", true).order("site_name"),
     supabase.from("internal_audit_programme_standards").select("programme_id,standard_id,internal_audit_standard_catalogue(standard_code,display_name)").eq("owner_id", user.id),
+    supabase.from("internal_audit_programme_site_standards").select("programme_id,site_id,standard_id").eq("owner_id", user.id),
     loadFmeaCompanyPeople(supabase, user.id),
   ]);
-  for (const result of [programmesResult, sitesResult, programmeStandardsResult]) if (result.error) throw new Error(result.error.message);
+  for (const result of [programmesResult, sitesResult, programmeStandardsResult, siteStandardsResult]) if (result.error) throw new Error(result.error.message);
+  const organizationIds = [...new Set((programmesResult.data || []).map((programme) => programme.organization_id))];
+  const profiles = (sitesResult.data || []).some((site) => site.organization_site_id)
+    ? await loadAuditSiteProfiles(supabase, organizationIds) : [];
+  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
   const programmes = (programmesResult.data || []).map((programme) => ({
     ...programme,
-    sites: (sitesResult.data || []).filter((site) => site.programme_id === programme.id),
+    sites: (sitesResult.data || []).filter((site) => site.programme_id === programme.id)
+      .flatMap((site) => {
+        const profile = profilesById.get(site.organization_site_id);
+        if (site.organization_site_id && (profile?.status !== "active" || profile.organization_id !== programme.organization_id)) return [];
+        const display = withAuditSiteProfile(site, profile);
+        return [{
+          id: display.id, site_code: display.site_code, site_name: display.site_name,
+          standardIds: (siteStandardsResult.data || [])
+            .filter((row) => row.programme_id === programme.id && row.site_id === site.id)
+            .map((row) => row.standard_id),
+        }];
+      }),
     standards: (programmeStandardsResult.data || []).filter((row) => row.programme_id === programme.id).map((row) => ({
       id: row.standard_id,
       code: row.internal_audit_standard_catalogue?.standard_code,

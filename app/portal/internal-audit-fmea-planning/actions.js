@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { loadFmeaCompanyPeople, selectedFmeaCompanyPerson } from "../../../lib/fmeaCompanyPeople";
+import { loadAuditSiteProfiles } from "../../../lib/audit-programme-sites";
 import { createClient } from "../../../lib/supabase/server";
 
 const clean = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
@@ -65,26 +66,40 @@ export async function saveFmeaPlanningAssessment(formData) {
   if (!["accept", "increase", "decrease"].includes(decision)) throw new Error("Select a valid lead-auditor decision.");
 
   const { data: programme, error: programmeError } = await supabase.from("internal_audit_programmes")
-    .select("id,title").eq("id", programmeId).eq("owner_id", user.id).maybeSingle();
+    .select("id,organization_id").eq("id", programmeId).eq("owner_id", user.id).maybeSingle();
   if (programmeError) throw new Error(programmeError.message);
   if (!programme) throw new Error("Select a controlled three-year audit programme.");
+  let siteStandardIds;
   if (siteId) {
     const { data: site, error: siteError } = await supabase.from("internal_audit_programme_sites")
-      .select("id").eq("id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id).maybeSingle();
+      .select("*").eq("id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id).eq("active", true).maybeSingle();
     if (siteError) throw new Error(siteError.message);
     if (!site) throw new Error("The selected location does not belong to this programme.");
+    if (site.organization_site_id) {
+      const profiles = await loadAuditSiteProfiles(supabase, [programme.organization_id]);
+      if (!profiles.some((profile) => profile.id === site.organization_site_id && profile.status === "active")) {
+        throw new Error("Select a location linked to an active Site Profile.");
+      }
+    }
+    const { data: siteStandards, error: standardsError } = await supabase
+      .from("internal_audit_programme_site_standards").select("standard_id")
+      .eq("site_id", siteId).eq("programme_id", programmeId).eq("owner_id", user.id);
+    if (standardsError) throw new Error(standardsError.message);
+    siteStandardIds = new Set((siteStandards || []).map((row) => row.standard_id));
+
   }
   const { data: programmeStandards, error: programmeStandardsError } = await supabase
     .from("internal_audit_programme_standards")
-    .select("internal_audit_standard_catalogue(standard_code,display_name)")
+    .select("standard_id,internal_audit_standard_catalogue(standard_code,display_name)")
     .eq("programme_id", programmeId).eq("owner_id", user.id);
   if (programmeStandardsError) throw new Error(programmeStandardsError.message);
   const allowedStandards = new Set((programmeStandards || []).flatMap((row) => {
+    if (siteStandardIds && !siteStandardIds.has(row.standard_id)) return [];
     const standard = row.internal_audit_standard_catalogue;
     return standard ? [standard.standard_code, standard.display_name].filter(Boolean) : [];
   }));
   if (selectedStandards.some((standard) => !allowedStandards.has(standard))) {
-    throw new Error("One or more selected standards are outside the chosen programme scope.");
+    throw new Error(siteId ? "One or more standards are outside the selected location scope." : "One or more standards are outside the programme scope.");
   }
 
   const leadAuditor = selectedFmeaCompanyPerson(await loadFmeaCompanyPeople(supabase, user.id), leadAuditorPersonId);

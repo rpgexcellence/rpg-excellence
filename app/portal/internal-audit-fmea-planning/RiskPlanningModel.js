@@ -46,7 +46,11 @@ export default function RiskPlanningModel({ saveAction, programmes = [], company
   const recommendation = useMemo(() => bandFor(finalScore), [finalScore]);
   const selectedProgramme = programmes.find((programme) => programme.id === programmeId);
   const programmeSites = selectedProgramme?.sites || [];
+  const selectedSite = programmeSites.find((site) => site.id === siteId);
   const programmeStandards = selectedProgramme?.standards || [];
+  const applicableStandards = siteId
+    ? programmeStandards.filter((standard) => selectedSite?.standardIds.includes(standard.id))
+    : programmeStandards;
 
   function toggleModifier(key) {
     setModifiers((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
@@ -65,9 +69,13 @@ export default function RiskPlanningModel({ saveAction, programmes = [], company
         <label className="rpmField"><span>Credible effects *</span><textarea name="credible_effects" required placeholder="Describe potential effects on customers, compliance, people, environment, security, continuity or certification integrity." /></label>
         <label className="rpmField rpmWide"><span>Existing preventive and detective controls *</span><textarea name="current_controls" required placeholder="Identify current controls, their owners, monitoring frequency and the evidence that they operate effectively." /></label>
         <fieldset className="rpmField rpmWide rpmCriteria">
-          <legend>Applicable programme standards *</legend>
-          <p>Select relevant editions already linked to this programme. {selectedProgramme && <a href={`/portal/internal-audit-programme?programme=${encodeURIComponent(programmeId)}&edit_scope=1#programme-mandate`}>Edit the programme standards</a>}</p>
-          <div className="rpmChecks" key={programmeId}>{programmeStandards.length ? programmeStandards.map((standard) => <label key={standard.id}><input type="checkbox" name="standard_codes" value={standard.label || standard.code} /> {standard.label || standard.code}</label>) : <small>Select a programme with controlled standards.</small>}</div>
+          <legend>Applicable audit standards *</legend>
+          <p>{selectedSite ? "Select editions assigned to this location." : "Select editions linked to this programme."}{" "}
+            {selectedProgramme && <a href={selectedSite
+              ? `/portal/internal-audit-programme?programme=${encodeURIComponent(programmeId)}&editSite=${encodeURIComponent(siteId)}#sites`
+              : `/portal/internal-audit-programme?programme=${encodeURIComponent(programmeId)}&edit_scope=1#programme-mandate`}>
+              {selectedSite ? "Edit location standards" : "Edit programme standards"}</a>}</p>
+          <div className="rpmChecks" key={programmeId + ":" + siteId}>{applicableStandards.length ? applicableStandards.map((standard) => <label key={standard.id}><input type="checkbox" name="standard_codes" value={standard.label || standard.code} /> {standard.label || standard.code}</label>) : <small>{siteId ? "Assign standards to this location in the audit programme." : "Select a programme with controlled standards."}</small>}</div>
         </fieldset>
         <label className="rpmField"><span>Audit objectives</span><textarea name="planning_objectives" maxLength={1500} placeholder="State the assurance question and the outcome the audit should establish." /></label>
         <label className="rpmField"><span>Scope and boundaries</span><textarea name="planning_boundaries" maxLength={1500} placeholder="List processes, sites, shifts, shared functions, outsourced activities and any exclusions." /></label>
@@ -111,7 +119,7 @@ export default function RiskPlanningModel({ saveAction, programmes = [], company
         <label className="rpmField rpmWide"><span>Decision and override rationale *</span><textarea name="decision_rationale" required value={override} onChange={(event) => { setOverride(event.target.value); setConfirmed(false); }} placeholder="Explain the evidence, assumptions, uncertainty and why the selected audit timing provides appropriate assurance." /></label>
         <label className="rpmConfirm rpmWide"><input type="checkbox" name="lead_auditor_confirmation" value="confirmed" required checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>I confirm that the scoring is evidence-based, overlapping impacts have not been double-counted, and the audit frequency remains a lead-auditor decision.</span></label>
       </div>
-      <div className="rpmActions"><div style={{display:"flex",gap:9}}><button type="submit" className="rpmSave" disabled={!leadAuditorId || !confirmed || !override.trim()}>Save Assessment</button><button type="button" className="rpmGhost" onClick={() => window.print()}>Print / Save PDF</button></div><span className={leadAuditorId && confirmed && override.trim() ? "rpmReady" : "rpmPending"}>{leadAuditorId && confirmed && override.trim() ? "Decision ready to record" : "Company user, rationale and confirmation required"}</span></div>
+      <div className="rpmActions"><div style={{display:"flex",gap:9}}><button type="submit" className="rpmSave" disabled={!applicableStandards.length || !leadAuditorId || !confirmed || !override.trim()}>Save Assessment</button><button type="button" className="rpmGhost" onClick={() => window.print()}>Print / Save PDF</button></div><span className={leadAuditorId && confirmed && override.trim() ? "rpmReady" : "rpmPending"}>{leadAuditorId && confirmed && override.trim() ? "Decision ready to record" : "Company user, rationale and confirmation required"}</span></div>
     </section>
   </form>;
 }
