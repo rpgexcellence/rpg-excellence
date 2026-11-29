@@ -1,0 +1,74 @@
+{
+  "board": {
+    "src": "/how-it-works/document-control/board.jpg",
+    "title": "Document Control Centre management dashboard",
+    "alt": "Document Control Centre management dashboard",
+    "width": 1048,
+    "height": 460,
+    "caption": "Document Control Centre management dashboard."
+  },
+  "create": {
+    "src": "/how-it-works/document-control/create.jpg",
+    "title": "Creation form showing the demonstration title, procedure type and draft numbering",
+    "alt": "Creation form showing the demonstration title, procedure type and draft numbering",
+    "width": 1048,
+    "height": 210,
+    "caption": "Creation form showing the demonstration title, procedure type and draft numbering."
+  },
+  "scope": {
+    "src": "/how-it-works/document-control/scope.jpg",
+    "title": "Applicability controls for company sites and departments",
+    "alt": "Applicability controls for company sites and departments",
+    "width": 1060,
+    "height": 407,
+    "caption": "Applicability controls for company sites and departments."
+  },
+  "record": {
+    "src": "/how-it-works/document-control/record.jpg",
+    "title": "Saved demonstration record with document preview, revision and pending lifecycle gates",
+    "alt": "Saved demonstration record with document preview, revision and pending lifecycle gates",
+    "width": 1021,
+    "height": 610,
+    "caption": "Saved demonstration record with document preview, revision and pending lifecycle gates."
+  },
+  "approval": {
+    "src": "/how-it-works/document-control/approval.jpg",
+    "title": "Review and approval panel showing separate assignments and a locked release",
+    "alt": "Review and approval panel showing separate assignments and a locked release",
+    "width": 1021,
+    "height": 368,
+    "caption": "Review and approval panel showing separate assignments and a locked release."
+  },
+  "distribution": {
+    "src": "/how-it-works/document-control/distribution.jpg",
+    "title": "Distribution controls with audience and recipient filters",
+    "alt": "Distribution controls with audience and recipient filters",
+    "width": 1017,
+    "height": 266,
+    "caption": "Distribution controls with audience and recipient filters."
+  },
+  "revision": {
+    "src": "/how-it-works/document-control/revision.jpg",
+    "title": "Revision history for the saved demonstration draft",
+    "alt": "Revision history for the saved demonstration draft",
+    "width": 1017,
+    "height": 283,
+    "caption": "Revision history for the saved demonstration draft."
+  },
+  "register": {
+    "src": "/how-it-works/document-control/register.jpg",
+    "title": "Document register showing the demonstration draft",
+    "alt": "Document register showing the demonstration draft",
+    "width": 1033,
+    "height": 266,
+    "caption": "Document register showing the demonstration draft."
+  },
+  "reports": {
+    "src": "/how-it-works/document-control/reports.jpg",
+    "title": "Reports & KPIs showing status, review coverage and document attention indicators",
+    "alt": "Reports & KPIs showing status, review coverage and document attention indicators",
+    "width": 1048,
+    "height": 510,
+    "caption": "Reports & KPIs showing status, review coverage and document attention indicators."
+  }
+}
