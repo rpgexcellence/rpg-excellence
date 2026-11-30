@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { scenarioTrainingBucket, SCENARIO_DOCUMENTS, SCENARIO_RELEASE_DIR } from "../../../../lib/scenario-training-storage";
+import { scenarioTrainingBucket, SCENARIO_BUCKET, SCENARIO_DOCUMENTS, SCENARIO_RELEASE_DIR } from "../../../../lib/scenario-training-storage";
+
+import { createAdminClient } from "../../../../lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,13 +37,27 @@ export async function POST(request) {
     return response({ error: "Training documents did not match the release." }, 400);
   }
 
-  const bucket = await scenarioTrainingBucket();
+  const storage = createAdminClient().storage;
+  const existing = await storage.getBucket(SCENARIO_BUCKET);
+  if (!existing.data) {
+    const result = await storage.createBucket(SCENARIO_BUCKET, {
+      public: false,
+      fileSizeLimit: 250000,
+      allowedMimeTypes: ["text/html"],
+    });
+    if (result.error) console.error("Scenario training bucket setup:", result.error.message);
+  }
+  const bucket = await scenarioTrainingBucket(storage);
   if (!bucket) return response({ error: "Private training storage is unavailable." }, 503);
 
   const results = await Promise.all(files.map(async ({ track, bytes }) => {
     const path = SCENARIO_RELEASE_DIR + "/" + track + ".html";
-    await bucket.upload(path, bytes, { contentType: "text/html", upsert: false });
-    const { data } = await bucket.download(path);
+    const upload = await bucket.upload(path, bytes, { contentType: "text/html", upsert: false });
+    const { data, error } = await bucket.download(path);
+    if (error) {
+      console.error("Scenario training file transfer:", track, upload.error?.message, error.message);
+      return [track, upload.error?.message || error.message];
+    }
     const verified = data && sha256(Buffer.from(await data.arrayBuffer())).toString("hex") === digests[track];
     return [track, verified ? "verified" : "verification_failed"];
   }));
