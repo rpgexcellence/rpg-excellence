@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import { EIGHT_D_CODE } from "../../../../lib/eight-d-publication.mjs";
 import { eightDFilesAreReady } from "../../../../lib/eight-d-publication-storage";
 import { GLOBAL_ISO9001_CODE } from "../../../../lib/global-iso9001-publication.mjs";
+import { iso17025BundleIsReady } from "../../../../lib/iso17025-publication-storage";
 import { globalIso9001FilesAreReady } from "../../../../lib/global-iso9001-publication-storage";
 import { isPlatformOwner } from "../../../../lib/portal-admin-access";
 import { getPublication } from "../../../../lib/publications.mjs";
@@ -282,6 +283,10 @@ export async function POST(request) {
       ? getTrainingPaths(trainingCourse.course_code)
       : null;
     const publication = getPublication(publicationCode);
+    const publicationDescription = purchaseType === "digital_publication" &&
+      publicationCode === "ISO17025-2017-GUIDE" && await iso17025BundleIsReady()
+      ? "Revision 2.1: 52-page handbook PDF, editable Excel practitioner toolkit and ten printable A3 workshop posters."
+      : publication?.description;
     const session =
       purchaseType === "digital_publication"
         ? await stripe.checkout.sessions.create({
@@ -306,7 +311,7 @@ export async function POST(request) {
                   unit_amount: publication.unitAmount,
                   product_data: {
                     name: publication.name,
-                    description: publication.description,
+                    description: publicationDescription,
                   },
                 },
                 quantity: 1,
