@@ -8,8 +8,8 @@ const expires = Date.parse("2026-11-30T17:30:00Z");
 const permitDigest = Buffer.from("b20c9d283ae8c2420e203b0a7bacc89666ffd209c6bc18737c46581d592a283d", "hex");
 const digests = {
   lead: "770e411f9e937315386b1c1d918a49bc016cdb0b63a3929217def0a9c5bd9ab5",
-  audit: "80f45724bb1e10d117a5c31bf8bc50a067306a709a945ed6e8be725591c979d1",
-  inspect: "b14d2b44eff0c0035caf698fcbf30c5a3f870e569085df48415b9d89c5ea37a2",
+  audit: "c3cee91da045c1e639d1c34b7d9f114b251d6cef2518fabd7375c5039243cbea",
+  inspect: "0de7fd9390a7082216d09335cb14e6bd647866e225f85fe9c3b46de4eaee8c17",
 };
 const expectedSize = Object.values(SCENARIO_DOCUMENTS).reduce((total, size) => total + size, 0);
 const sha256 = bytes => createHash("sha256").update(bytes).digest();
