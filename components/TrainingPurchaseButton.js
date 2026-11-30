@@ -6,6 +6,8 @@ export default function TrainingPurchaseButton({
   course,
   children,
   className = "",
+  purchaseType = "training_course",
+  returnTo,
 }) {
   const [loading, setLoading] = useState(false);
 
@@ -19,7 +21,7 @@ export default function TrainingPurchaseButton({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          purchaseType: "training_course",
+          purchaseType,
           course,
         }),
       });
@@ -30,9 +32,9 @@ export default function TrainingPurchaseButton({
         const login = new URL("/portal/login", window.location.origin);
         login.searchParams.set(
           "next",
-          `${window.location.pathname}${window.location.search}`
+          returnTo ?? `${window.location.pathname}${window.location.search}`
         );
-        login.searchParams.set("purchase", "training_course");
+        login.searchParams.set("purchase", purchaseType);
         login.searchParams.set("course", course);
         window.location.assign(login.toString());
         return;

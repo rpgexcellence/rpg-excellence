@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadScenarioTracks, SCENARIO_PRODUCTS, scenarioTracks } from '../lib/scenario-training.mjs';
+
+const learner = '00000000-0000-4000-8000-000000000001';
+const otherLearner = '00000000-0000-4000-8000-000000000002';
+const sessionId = 'cs_test_Example';
+const paid = (course, overrides = {}) => ({
+  metadata: { learner_id: learner, purchase_type: 'scenario_training', course },
+  status: 'succeeded',
+  currency: 'gbp',
+  amount_received: SCENARIO_PRODUCTS[course].pence,
+  latest_charge: { paid: true, refunded: false, disputed: false },
+  ...overrides,
+});
+
+test('individual and bundle payments unlock only the purchased pathways', () => {
+  for (const [product, expected] of [
+    ['elevate-leadership', ['lead']],
+    ['internal-auditor-practice', ['audit']],
+    ['workplace-hse-inspector', ['inspect']],
+    ['assurance-academy-bundle', ['audit', 'inspect']],
+  ]) assert.deepEqual(scenarioTracks(paid(product), learner), expected);
+});
+
+test('unpaid, underpaid, refunded, disputed and another account’s payments grant no access', () => {
+  for (const overrides of [
+    { status: 'processing' },
+    { amount_received: 1 },
+    { latest_charge: { paid: true, refunded: true } },
+    { latest_charge: { paid: true, disputed: true } },
+    { currency: 'usd' },
+  ]) assert.deepEqual(scenarioTracks(paid('elevate-leadership', overrides), learner), []);
+  assert.deepEqual(scenarioTracks(paid('elevate-leadership'), otherLearner), []);
+});
+
+test('a paid Checkout session opens the purchased training before search indexes it', async () => {
+  const stripe = {
+    checkout: { sessions: { retrieve: async id => {
+      assert.equal(id, sessionId);
+      return { client_reference_id: learner, payment_status: 'paid', payment_intent: paid('assurance-academy-bundle') };
+    } } },
+    paymentIntents: { search: () => assert.fail('search should not be needed') },
+  };
+  assert.deepEqual([...await loadScenarioTracks(stripe, learner, sessionId)], ['audit', 'inspect']);
+});
+
+test('returning learners recover their purchases without the Checkout link', async () => {
+  const stripe = { paymentIntents: { search: async function* ({ query }) {
+    assert.ok(query.includes(learner));
+    yield paid('elevate-leadership');
+    yield paid('internal-auditor-practice');
+  } } };
+  assert.deepEqual([...await loadScenarioTracks(stripe, learner)], ['lead', 'audit']);
+});
