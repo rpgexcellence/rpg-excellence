@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./training.module.css";
 import { redirect } from "next/navigation";
 import Stripe from "stripe";
 import { resolveScenarioTrainingTracks } from "../../../lib/scenario-training-access.mjs";
@@ -10,6 +11,12 @@ export const metadata = {
   title: "My Scenario Training | RPG Excellence",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
+};
+
+const pathwayImages = {
+  lead: "/pricing/record.webp",
+  audit: "/pricing/review.webp",
+  inspect: "/pricing/inspect.webp",
 };
 
 const catalogue = "/en/pricing?tab=training#scenario-practice";
@@ -29,15 +36,19 @@ export default async function ScenarioTrainingPage({ searchParams }) {
   }
 
   return (
-    <section style={{ maxWidth: 760, margin: "3rem auto", padding: "1.5rem" }}>
+    <section className={styles.training}>
       <h1>My scenario training</h1>
       {tracks?.size ? <>
         <p>Choose your programme. Your progress saves in this browser. Use the programme’s export options to keep a backup.</p>
-        <ul>{Object.entries(SCENARIO_TRACK_NAMES).filter(([track]) => tracks.has(track)).map(([track, name]) => (
-          <li key={track} style={{ marginBlock: "1rem" }}>
-            <a href={`/portal/scenario-training/play/${track}${sessionQuery}`}>Open {name} →</a>
-          </li>
-        ))}</ul>
+        <div className={styles.courses}>{Object.entries(SCENARIO_TRACK_NAMES).filter(([track]) => tracks.has(track)).map(([track, name]) => (
+          <article key={track} className={styles.course}>
+            <img src={pathwayImages[track]} alt="" width="400" height="200" />
+            <div>
+              <h2>{name}</h2>
+              <a href={`/portal/scenario-training/play/${track}${sessionQuery}`} aria-label={`Open ${name}`}>Open course →</a>
+            </div>
+          </article>
+        ))}</div>
       </> : <p>{!tracks
         ? "We couldn’t check your training access. Refresh the page and try again."
         : sessionQuery
