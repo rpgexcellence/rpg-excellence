@@ -1,4 +1,6 @@
 import Stripe from "stripe";
+import { scenarioTrainingIsReady } from "../../../../lib/scenario-training-storage";
+import { loadScenarioTracks, SCENARIO_PURCHASE, scenarioProduct } from "../../../../lib/scenario-training.mjs";
 import { EIGHT_D_CODE } from "../../../../lib/eight-d-publication.mjs";
 import { eightDFilesAreReady } from "../../../../lib/eight-d-publication-storage";
 import { GLOBAL_ISO9001_CODE } from "../../../../lib/global-iso9001-publication.mjs";
@@ -97,9 +99,46 @@ export async function POST(request) {
       "standalone_soa",
       "training_course",
       "digital_publication",
+      SCENARIO_PURCHASE,
     ].includes(body?.purchaseType)
       ? body.purchaseType
       : "subscription";
+    if (purchaseType === SCENARIO_PURCHASE) {
+      const code = typeof body.course === "string" ? body.course : "";
+      const product = scenarioProduct(code);
+      if (!product) return Response.json({ error: "Unknown scenario training product." }, { status: 400 });
+
+      const access = await loadScenarioTracks(stripe, user.id);
+      if (product.tracks.every(track => access.has(track))) {
+        return Response.json({ enrolmentUrl: "/portal/scenario-training" }, { status: 409 });
+      }
+
+      if (!(await scenarioTrainingIsReady())) {
+        return Response.json({ error: "Scenario training checkout is temporarily unavailable." }, { status: 503 });
+      }
+
+      const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rpgexcellence.com";
+      const metadata = { purchase_type: SCENARIO_PURCHASE, course: code, learner_id: user.id };
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        payment_method_types: ["card"],
+        customer_email: user.email ?? undefined,
+        client_reference_id: user.id,
+        success_url: origin + "/portal/scenario-training?session_id={CHECKOUT_SESSION_ID}",
+        cancel_url: origin + "/en/pricing?tab=training#scenario-practice",
+        metadata,
+        payment_intent_data: { metadata },
+        line_items: [{
+          quantity: 1,
+          price_data: {
+            currency: "gbp",
+            unit_amount: product.pence,
+            product_data: { name: product.name },
+          },
+        }],
+      });
+      return Response.json({ url: session.url });
+    }
     const publicationCode =
       typeof body?.publication === "string" ? body.publication.trim() : "";
     if (
