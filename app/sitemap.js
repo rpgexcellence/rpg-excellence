@@ -45,6 +45,7 @@ export default function sitemap() {
     "/privacy",
     "/cookies",
     "/insights",
+    "/insights/scenario-training-launch",
     "/insights/quality-powering-performance",
     "/insights/quality-culture-speaking-up",
     "/insights/iso-9001-2026-technical-insights-publication",

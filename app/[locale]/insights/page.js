@@ -20,6 +20,12 @@ export default async function InsightsPage({ params }) {
 
   const issues = [
     {
+      number: "036",
+      title: "Practise the conversation before it counts",
+      description: "Three new RPG Excellence training programmes for leaders, internal auditors and workplace HSE inspectors. Flip the posters for practical learning outcomes and access.",
+      href: "scenario-training-launch",
+    },
+    {
       number: "035",
       title: "Your Asset Information Where the Work Happens",
       description: "The RPG Excellence Asset Management upgrade brings authorised asset ownership, maintenance, calibration, evidence and linked records to your phone through individual QR labels. Includes two briefing posters.",

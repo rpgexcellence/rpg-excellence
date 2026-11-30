@@ -1,0 +1,42 @@
+.issue{background:#f4f8fa;color:#102a43}
+.wrap{width:min(100% - 3rem,1200px);margin-inline:auto}
+.hero{background:radial-gradient(ellipse at right top,#155e68 0%,#102e48 42%,#081d32 82%);color:#fff;padding:clamp(3rem,7vw,6.5rem) 0}
+.archive{color:#d2f3f1;text-decoration:underline;text-underline-offset:.25em}
+.kicker{margin:2rem 0 .75rem;color:#9ce1d8;letter-spacing:.13em;text-transform:uppercase;font-weight:750;font-size:.8rem}
+.hero h1{font-size:clamp(2.7rem,6.7vw,5.8rem);line-height:.98;letter-spacing:-.065em;max-width:12ch;margin:0 0 1.45rem}
+.hero p:not(.kicker){max-width:62ch;line-height:1.55;color:#e5f2f5}
+.intro{font-size:clamp(1.05rem,2.5vw,1.37rem)}
+.button{display:inline-flex;margin-top:.75rem;padding:.85rem 1.15rem;border-radius:.45rem;background:#006c68;color:#fff;font-weight:750;text-decoration:none}
+.hero .button{background:#b5ede3;color:#092c36}
+.programmes{padding-block:clamp(2.5rem,6vw,4.75rem);scroll-margin-top:6rem}
+.programmes h2,.application h2{font-size:clamp(1.5rem,3vw,2.25rem);line-height:1.1;letter-spacing:-.03em;margin:0}
+.programmes > p,.application p{color:#365368;line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem;margin-top:1.5rem}
+.card{min-width:0;display:flex;flex-direction:column;perspective:1100px}
+.faces{display:grid;min-height:25rem;transform-style:preserve-3d;transition:transform .48s ease}
+.flipped{transform:rotateY(180deg)}
+.front,.back{grid-area:1/1;min-width:0;border-radius:1rem;padding:1.35rem;backface-visibility:hidden}
+.front{display:flex;align-items:flex-end;color:white;background:linear-gradient(0deg,#061b2f 0%,#0a2943da 30%,#09233722 85%),var(--poster) center/cover}
+.front p{font-size:.77rem;text-transform:uppercase;letter-spacing:.1em;color:#b8efe7;font-weight:750}
+.front h3{font-size:clamp(1.7rem,3.4vw,2.65rem);line-height:1.02;letter-spacing:-.045em;margin:.65rem 0 1rem}
+.front span{font-weight:700;color:#e0efef}
+.back{transform:rotateY(180deg);background:#fff;border:1px solid #d2e2e7}
+.back h3{margin:.15rem 0 1rem;font-size:1.35rem;line-height:1.1}
+.back dl{margin:0 0 1rem}
+.back dl div{margin-bottom:.7rem}
+.back dt{font-weight:750;color:#00665f}
+.back dd{margin:0;line-height:1.4;color:#365368}
+.back a,.learnerLink a{color:#00665f;font-weight:750;text-decoration:underline;text-underline-offset:.2em}
+.flip{align-self:flex-start;border:1px solid #b2ccd1;border-radius:.45rem;background:white;color:#123749;padding:.58rem .85rem;margin-top:.75rem;font-weight:750;cursor:pointer}
+.application{display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding-bottom:4rem}
+.application > div{padding:clamp(1.15rem,3vw,2.2rem);background:#e7f2f2;border-radius:1rem}
+.issue :is(a,button):focus-visible{outline:3px solid #e09b24;outline-offset:3px}
+@media(max-width:850px){
+ .cards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(85%,22rem);overflow-x:auto;scroll-snap-type:x mandatory;padding:.35rem .35rem 1rem}
+ .card{scroll-snap-align:start}
+}
+@media(max-width:620px){
+ .wrap{width:calc(100% - 2rem)}
+ .application{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.faces{transition:none}}
