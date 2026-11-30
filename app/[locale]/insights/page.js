@@ -21,7 +21,7 @@ export default async function InsightsPage({ params }) {
   const issues = [
     {
       number: "036",
-      title: "Practise the conversation before it counts",
+      title: "One decision. Three conversations.",
       description: "Three new RPG Excellence training programmes for leaders, internal auditors and workplace HSE inspectors. Flip the posters for practical learning outcomes and access.",
       href: "scenario-training-launch",
     },
