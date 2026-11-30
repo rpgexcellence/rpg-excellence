@@ -1,3 +1,5 @@
+import { ISO14001_CODE } from "../../../../lib/iso14001-publication.mjs";
+import { iso14001BundleIsReady } from "../../../../lib/iso14001-publication-storage";
 import Stripe from "stripe";
 import { resolveScenarioTrainingTracks } from "../../../../lib/scenario-training-access.mjs";
 import { scenarioTrainingIsReady } from "../../../../lib/scenario-training-storage";
@@ -168,6 +170,14 @@ export async function POST(request) {
     }
     if (purchaseType === "digital_publication" && publicationCode === GLOBAL_ISO9001_CODE) {
       if (!(await globalIso9001FilesAreReady())) {
+        return Response.json({ error: "This publication is temporarily unavailable." }, { status: 503 });
+      }
+      if (isPlatformOwner(user)) {
+        return Response.json({ error: "Your account already has complimentary access to this publication." }, { status: 409 });
+      }
+    }
+    if (purchaseType === "digital_publication" && publicationCode === ISO14001_CODE) {
+      if (!(await iso14001BundleIsReady())) {
         return Response.json({ error: "This publication is temporarily unavailable." }, { status: 503 });
       }
       if (isPlatformOwner(user)) {

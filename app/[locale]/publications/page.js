@@ -1,3 +1,4 @@
+import { ISO14001_PUBLICATION as environmentalGuide } from "../../../lib/iso14001-publication.mjs";
 import { GLOBAL_ISO9001_PUBLICATION as globalGuide } from "../../../lib/global-iso9001-publication.mjs";
 import { CLAUSE_PUBLICATIONS } from "../../../lib/iso9001-clause-publications.mjs";
 import QualityPerformancePublicationCard from "../../../components/QualityPerformancePublicationCard";
@@ -18,7 +19,7 @@ const books = [
   { title: "ISO 9001:2026 Technical Insights & Poster Collection", subtitle: "Collected published series · Clauses 4–10", desc: "Seven complete technical articles, seven chapter covers and 21 supporting posters. Reviewed collected edition with all articles and posters inside one PDF.", pages: 53, price: "£9.99", format: "PDF", slug: "iso-9001-2026-technical-insights" },
   { title: "Decoding ISO/IEC 17025:2017", subtitle: "Testing & Calibration Laboratories", desc: "Translate technical laboratory requirements into practical implementation: impartiality, competence, traceability, uncertainty, decision rules, result validity and audit evidence. Includes technical examples, templates and posters.", pages: 52, slug: "decoding-iso-17025-2017" },
   { title: "Decoding ISO 9001:2026", subtitle: "Quality Management", desc: "Understand requirements, test evidence and make stronger quality decisions. Clause-by-clause guidance, practical examples and Annex A interpretation.", pages: 33, slug: "decoding-iso-9001-2026" },
-  { title: "Decoding ISO 14001:2026", subtitle: "Environmental Management", desc: "Translate environmental management requirements into practical controls, audit trails and measurable improvement. Includes seven Pocket Guides.", pages: 24, slug: "decoding-iso-14001-2026" },
+  { ...environmentalGuide, title: environmentalGuide.name, desc: environmentalGuide.description, environmentalCover: true, price: "£" + (environmentalGuide.unitAmount / 100).toFixed(2), format: "PDF, Excel and workshop posters" },
 ];
 
 const categories = [
@@ -32,6 +33,11 @@ const categories = [
 
 function BookCard({ locale, book }) {
   return <article className={styles.card}>
+    {book.environmentalCover && <div className={styles.environmentalCardArt} aria-hidden="true">
+      <span>RPG Excellence · Practitioner series</span>
+      <strong>Decoding ISO 14001:2026</strong>
+      <span>Environmental management in practice</span>
+    </div>}
     {book.image && <img className={book.portrait ? styles.cardCover : styles.cardImage} src={book.image} alt={book.title + " cover"} />}
     <div className={styles.cardText}>
       <h3>{book.title}</h3>
