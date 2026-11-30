@@ -31,6 +31,54 @@ function PlanCover({ id, label }) {
  return <div className={`plan-cover plan-cover-${id}`}><img src={cover.image} alt="" loading="lazy" decoding="async" width="800" height="450" /><div className="plan-cover-copy"><span>{label}</span><p>{cover.headline}</p><small>{cover.detail}</small></div></div>;
 }
 
+const practiceCourses = [
+ { title: "Elevate Leadership", label: "LEADERSHIP PRACTICE", headline: "Make the decision clear.", description: "Practise executive briefings, feedback and difficult conversations. Compare your first response with your revision.", price: "£49", image: "/pricing/record.webp" },
+ { title: "Internal Auditor Practice", label: "ASSURANCE ACADEMY", headline: "Follow the evidence under pressure.", description: "Handle a disputed finding, weigh new evidence and rehearse a clear closing statement.", price: "£79", image: "/pricing/review.webp" },
+ { title: "Workplace HSE Inspector Practice", label: "ASSURANCE ACADEMY", headline: "Challenge unsafe conditions.", description: "Practise raising concerns with supervisors, escalating urgent hazards and following up on corrective actions.", price: "£79", image: "/pricing/inspect.webp" },
+];
+
+function pilotEnquiryHref(title) {
+ return `mailto:info@rpgexcellence.com?subject=${encodeURIComponent(`Pilot access request - ${title}`)}`;
+}
+
+function ScenarioPractice() {
+ return (
+  <section id="scenario-practice" aria-labelledby="scenario-practice-heading" style={{ marginBlock: "2rem" }}>
+   <div className="panel-heading">
+    <div>
+     <h3 id="scenario-practice-heading">Scenario-based practice</h3>
+     <p>Work through realistic situations, make decisions and reflect on how you would respond at work. Pilot access is by request.</p>
+    </div>
+   </div>
+   <div className="course-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}>
+    {practiceCourses.map(course => (
+     <article className="course-card" key={course.title}>
+      <div className="course-cover photo-course" style={{ backgroundImage: `linear-gradient(0deg,rgba(10,32,53,.94),rgba(10,32,53,.38)),url('${course.image}')` }}>
+       <span>{course.label}</span>
+       <h4>{course.headline}</h4>
+      </div>
+      <div className="course-body">
+       <h3>{course.title}</h3>
+       <p>{course.description}</p>
+       <div className="course-price">{course.price} <small>proposed per learner</small></div>
+       <a className="button primary full" href={pilotEnquiryHref(course.title)} aria-label={`Request pilot access to ${course.title}`}>Request pilot access →</a>
+      </div>
+     </article>
+    ))}
+   </div>
+   <div className="enterprise-row">
+    <div className="enterprise-symbol" aria-hidden="true">◎</div>
+    <div>
+     <h3>Both Assurance Academy pathways</h3>
+     <p>£129 proposed for one learner. Includes Internal Auditor Practice and Workplace HSE Inspector Practice.</p>
+    </div>
+    <a className="button navy" href={pilotEnquiryHref("Both Assurance Academy pathways")}>Enquire about the bundle →</a>
+   </div>
+   <p className="commercial-note">These programmes offer scenario practice and self-review. Paid enrolment will open separately.</p>
+  </section>
+ );
+}
+
 export default function PricingExperience({ locale, initialTab = "business" }) {
  const [tab, setTab] = useState(initialTab);
  const [billing, setBilling] = useState("monthly");
@@ -69,7 +117,9 @@ export default function PricingExperience({ locale, initialTab = "business" }) {
    <div className="licence-foot"><p><strong>What counts as a user?</strong> Everyone who signs in, including administrators, action owners, reviewers, document readers and acknowledgers. Public anonymous QR reporters do not need an account.</p><p><strong>Services are scoped separately.</strong> Migration, onsite consultancy and team training are quoted unless expressly included. Your agreement confirms storage, support and onboarding allowances.</p></div>
   </section>
   <section id="panel-individual" role="tabpanel" aria-labelledby="tab-individual" className="tab-panel" hidden={tab !== "individual"}><div className="panel-heading"><div><h3>Your own tools. A clear level of access.</h3><p>Existing self-service subscriptions. Current monthly customer totals are unchanged, with no VAT currently added. For a company-wide licence, discuss your requirements with RPG.</p></div><span className="outline-tag">SELF-SERVICE PLATFORM ACCESS</span></div><div className="business-grid">{individualPlans.map(plan => <article className="plan visual-plan" key={plan.id}><PlanCover id={plan.id} label={`RPG INDIVIDUAL ACCESS / ${plan.name.toUpperCase()}`} /><div className="plan-content"><div className="plan-top"><span className="plan-index">{plan.label}</span><h3>{plan.name}</h3><p>{plan.description}</p></div><div className="price"><strong>{plan.price}</strong><span>/ month</span></div><div className="seat-tag">14-day free trial · current subscription</div><ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul><div className="purchase-action"><SubscribeButton plan={plan.id}>Start 14-day free trial →</SubscribeButton></div></div></article>)}</div><p className="commercial-note">Subscription access remains subject to the plan, company permissions and independent approval rules. Individual training is purchased separately.</p></section>
-  <section id="panel-training" role="tabpanel" aria-labelledby="tab-training" className="tab-panel" hidden={tab !== "training"}><div className="panel-heading"><div><h3>Practical learning. Your own pace.</h3><p>Pay once per course. Displayed prices are the current total payable; no VAT is currently added. Personal learner access, practical exercises, final assessment and a verifiable certificate.</p></div><span className="outline-tag">NO PLATFORM SUBSCRIPTION REQUIRED</span></div><div className="course-grid">{TRAINING_COURSES.map(course => <article className="course-card" key={course.product}><div className="course-cover photo-course" style={{backgroundImage:`linear-gradient(0deg,rgba(10,32,53,.94),rgba(10,32,53,.08)),url('${course.image}')`}}><span>RPG TRAINING ACADEMY / {course.label}</span><h4>{course.cover}</h4><small>LEARN. APPLY. IMPROVE.</small></div><div className="course-body"><h3>{course.title}</h3><p>{course.detail}</p><div className="course-price">{course.price} <small>per learner · one-off</small></div><TrainingPurchaseButton className="button primary full" course={course.product}>Buy course →</TrainingPurchaseButton><Link className="course-details" href={`/${locale}/${course.path}`}>Course details →</Link></div></article>)}</div><div className="enterprise-row"><div className="enterprise-symbol">◎</div><div><span className="eyebrow">DEVELOPING A TEAM?</span><h3>Plan training around your people.</h3><p>Discuss learner numbers, course selection and delivery needs. Team pricing is quoted separately.</p></div><EnquiryLink name="Team training package" className="button navy">Discuss team training →</EnquiryLink></div></section>
+  <section id="panel-training" role="tabpanel" aria-labelledby="tab-training" className="tab-panel" hidden={tab !== "training"}><div className="panel-heading"><div><h3>Practical learning. Your own pace.</h3><p>Pay once per course. Displayed prices are the current total payable; no VAT is currently added. Personal learner access, practical exercises, final assessment and a verifiable certificate.</p></div><span className="outline-tag">NO PLATFORM SUBSCRIPTION REQUIRED</span></div><div className="course-grid">{TRAINING_COURSES.map(course => <article className="course-card" key={course.product}><div className="course-cover photo-course" style={{backgroundImage:`linear-gradient(0deg,rgba(10,32,53,.94),rgba(10,32,53,.08)),url('${course.image}')`}}><span>RPG TRAINING ACADEMY / {course.label}</span><h4>{course.cover}</h4><small>LEARN. APPLY. IMPROVE.</small></div><div className="course-body"><h3>{course.title}</h3><p>{course.detail}</p><div className="course-price">{course.price} <small>per learner · one-off</small></div><TrainingPurchaseButton className="button primary full" course={course.product}>Buy course →</TrainingPurchaseButton><Link className="course-details" href={`/${locale}/${course.path}`}>Course details →</Link></div></article>)}</div>
+  <ScenarioPractice />
+  <div className="enterprise-row"><div className="enterprise-symbol">◎</div><div><span className="eyebrow">DEVELOPING A TEAM?</span><h3>Plan training around your people.</h3><p>Discuss learner numbers, course selection and delivery needs. Team pricing is quoted separately.</p></div><EnquiryLink name="Team training package" className="button navy">Discuss team training →</EnquiryLink></div></section>
   <section id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" className="tab-panel" hidden={tab !== "tools"}><div className="panel-heading"><div><h3>One task. One purchase.</h3><p>Focused tools without a recurring subscription. Displayed prices are the current total payable; no VAT is currently added.</p></div><span className="outline-tag">ONE-OFF ACCESS</span></div><div className="tools-grid"><article className="plan visual-plan"><PlanCover id="gap" label="RPG ASSURANCE TOOLS / GAP ANALYSIS" /><div className="plan-content"><span className="plan-index">ASSESS YOUR POSITION</span><h3>Single ISO Gap Analysis</h3><div className="price"><strong>£129</strong><span>one-off</span></div><p>One organisation, one selected standard and a structured evidence trail.</p><ul><li>30 days to complete your assessment</li><li>90 days for assessment-linked corrective actions</li><li>Executive results and findings</li><li>Retained read-only record</li></ul><SingleAssessmentButton /></div></article><article className="plan visual-plan"><PlanCover id="soa" label="RPG ASSURANCE TOOLS / ISO/IEC 27001" /><div className="plan-content"><span className="plan-index">ISO/IEC 27001</span><h3>Statement of Applicability</h3><div className="price"><strong>£129</strong><span>one-off</span></div><p>Build a controlled SoA without purchasing the full gap assessment.</p><ul><li>All 93 Annex A controls</li><li>Applicability, implementation and evidence</li><li>Risk ownership and controlled PDF</li><li>30-day completion and retained read-only record</li></ul><StandaloneSoaButton /></div></article></div></section>
  </div></section>
  <section className="wrap photo-poster-section" id="posters"><div className="section-intro"><div><div className="eyebrow">HSE HUB IN PRACTICE</div><h2>Make assurance part<br />of everyday work.</h2></div><p>Practical tools. Clear responsibilities.<br />Capture, learn and improve at the point of work.</p></div><div className="photo-poster-grid">
