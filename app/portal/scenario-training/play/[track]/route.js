@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import Stripe from "stripe";
+import { resolveScenarioTrainingTracks } from "../../../../../lib/scenario-training-access.mjs";
 import { downloadScenarioTraining } from "../../../../../lib/scenario-training-storage";
 import { createClient } from "../../../../../lib/supabase/server";
-import { loadScenarioTracks, scenarioLoginPath, scenarioSessionQuery, SCENARIO_TRACK_NAMES } from "../../../../../lib/scenario-training.mjs";
+import { scenarioLoginPath, scenarioSessionQuery, SCENARIO_TRACK_NAMES } from "../../../../../lib/scenario-training.mjs";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,7 +38,7 @@ export async function GET(request, { params }) {
   }
 
   try {
-    const tracks = await loadScenarioTracks(new Stripe(process.env.STRIPE_SECRET_KEY), user.id, sessionQuery ? sessionId : undefined);
+    const tracks = await resolveScenarioTrainingTracks(user, () => new Stripe(process.env.STRIPE_SECRET_KEY), sessionQuery ? sessionId : undefined);
     if (!tracks.has(track)) return new Response(null, { status: 303, headers: {
       ...headers, Location: "/portal/scenario-training" + sessionQuery,
     } });
