@@ -1,6 +1,7 @@
 import Stripe from "stripe";
+import { resolveScenarioTrainingTracks } from "../../../../lib/scenario-training-access.mjs";
 import { scenarioTrainingIsReady } from "../../../../lib/scenario-training-storage";
-import { loadScenarioTracks, SCENARIO_PURCHASE, scenarioProduct } from "../../../../lib/scenario-training.mjs";
+import { SCENARIO_PURCHASE, scenarioProduct } from "../../../../lib/scenario-training.mjs";
 import { EIGHT_D_CODE } from "../../../../lib/eight-d-publication.mjs";
 import { eightDFilesAreReady } from "../../../../lib/eight-d-publication-storage";
 import { GLOBAL_ISO9001_CODE } from "../../../../lib/global-iso9001-publication.mjs";
@@ -108,7 +109,7 @@ export async function POST(request) {
       const product = scenarioProduct(code);
       if (!product) return Response.json({ error: "Unknown scenario training product." }, { status: 400 });
 
-      const access = await loadScenarioTracks(stripe, user.id);
+      const access = await resolveScenarioTrainingTracks(user, () => stripe);
       if (product.tracks.every(track => access.has(track))) {
         return Response.json({ enrolmentUrl: "/portal/scenario-training" }, { status: 409 });
       }

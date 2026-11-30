@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Stripe from "stripe";
+import { resolveScenarioTrainingTracks } from "../../../lib/scenario-training-access.mjs";
 import { createClient } from "../../../lib/supabase/server";
-import { loadScenarioTracks, scenarioLoginPath, scenarioSessionQuery, SCENARIO_TRACK_NAMES } from "../../../lib/scenario-training.mjs";
+import { scenarioLoginPath, scenarioSessionQuery, SCENARIO_TRACK_NAMES } from "../../../lib/scenario-training.mjs";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -22,7 +23,7 @@ export default async function ScenarioTrainingPage({ searchParams }) {
 
   let tracks;
   try {
-    tracks = await loadScenarioTracks(new Stripe(process.env.STRIPE_SECRET_KEY), user.id, sessionQuery ? query.session_id : undefined);
+    tracks = await resolveScenarioTrainingTracks(user, () => new Stripe(process.env.STRIPE_SECRET_KEY), sessionQuery ? query.session_id : undefined);
   } catch (error) {
     console.error("Unable to verify scenario training access:", error.code || error.type || error.name);
   }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolveScenarioTrainingTracks } from '../lib/scenario-training-access.mjs';
 import { loadScenarioTracks, SCENARIO_PRODUCTS, scenarioTracks } from '../lib/scenario-training.mjs';
 
 const learner = '00000000-0000-4000-8000-000000000001';
@@ -52,4 +53,24 @@ test('returning learners recover their purchases without the Checkout link', asy
     yield paid('internal-auditor-practice');
   } } };
   assert.deepEqual([...await loadScenarioTracks(stripe, learner)], ['lead', 'audit']);
+});
+
+
+test('both verified RPG owner accounts can open every pathway without a Stripe purchase', async () => {
+  for (const email of ['r.pereszczako@sky.com', 'info@rpgexcellence.com']) {
+    const user = { id: learner, email, email_confirmed_at: '2026-11-30T00:00:00Z' };
+    const tracks = await resolveScenarioTrainingTracks(user, () => assert.fail('owner access must not call Stripe'));
+    assert.deepEqual([...tracks], ['lead', 'audit', 'inspect']);
+  }
+});
+
+test('unconfirmed owner addresses and regular learners still need a Stripe purchase', async () => {
+  const stripe = { paymentIntents: { search: async function* () {} } };
+  for (const user of [
+    { id: learner, email: 'info@rpgexcellence.com' },
+    { id: learner, email: 'learner@example.com', email_confirmed_at: '2026-11-30T00:00:00Z' },
+  ]) {
+    const tracks = await resolveScenarioTrainingTracks(user, () => stripe);
+    assert.equal(tracks.size, 0);
+  }
 });
