@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveScenarioTrainingTracks } from '../lib/scenario-training-access.mjs';
-import { loadScenarioTracks, SCENARIO_PRODUCTS, scenarioTracks } from '../lib/scenario-training.mjs';
+import { loadScenarioTracks, SCENARIO_PRODUCTS, scenarioProductPath, scenarioTracks } from '../lib/scenario-training.mjs';
 
 const learner = '00000000-0000-4000-8000-000000000001';
 const otherLearner = '00000000-0000-4000-8000-000000000002';
@@ -73,4 +73,13 @@ test('unconfirmed owner addresses and regular learners still need a Stripe purch
     const tracks = await resolveScenarioTrainingTracks(user, () => stripe);
     assert.equal(tracks.size, 0);
   }
+});
+
+
+test('each course destination opens the selected player and the bundle opens the pathway chooser', () => {
+  assert.equal(scenarioProductPath('elevate-leadership'), '/portal/scenario-training/play/lead');
+  assert.equal(scenarioProductPath('internal-auditor-practice'), '/portal/scenario-training/play/audit');
+  assert.equal(scenarioProductPath('workplace-hse-inspector'), '/portal/scenario-training/play/inspect');
+  assert.equal(scenarioProductPath('assurance-academy-bundle'), '/portal/scenario-training');
+  assert.equal(scenarioProductPath('unknown'), null);
 });

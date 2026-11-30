@@ -1,3 +1,5 @@
+import { hasComplimentaryScenarioAccess } from "../../../lib/scenario-training-access.mjs";
+import { createClient } from "../../../lib/supabase/server";
 import { scenarioTrainingIsReady } from "../../../lib/scenario-training-storage";
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
@@ -64,10 +66,21 @@ const courseListSchema = {
 };
 export const dynamic = "force-dynamic";
 
+async function hasOwnerTrainingAccess() {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    return hasComplimentaryScenarioAccess(user);
+  } catch {
+    return false;
+  }
+}
+
 export default async function Pricing({ params, searchParams }) {
   const { locale } = await params;
   const query = await searchParams;
   if (!locales.includes(locale)) notFound();
   const initialTab = query?.tab === "training" ? "training" : query?.upgrade || query?.plan ? "individual" : "business";
-  return <PageShell locale={locale}><JsonLd data={courseListSchema} /><PricingExperience locale={locale} initialTab={initialTab} scenarioTrainingReady={await scenarioTrainingIsReady()} /></PageShell>;
+  const [scenarioTrainingReady, hasOwnerAccess] = await Promise.all([scenarioTrainingIsReady(), hasOwnerTrainingAccess()]);
+  return <PageShell locale={locale}><JsonLd data={courseListSchema} /><PricingExperience locale={locale} initialTab={initialTab} scenarioTrainingReady={scenarioTrainingReady} hasOwnerAccess={hasOwnerAccess} /></PageShell>;
 }

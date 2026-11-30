@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import SubscribeButton from "../../../components/SubscribeButton";
-import { SCENARIO_PRODUCTS, SCENARIO_PURCHASE } from "../../../lib/scenario-training.mjs";
+import { SCENARIO_PRODUCTS, SCENARIO_PURCHASE, scenarioProductPath } from "../../../lib/scenario-training.mjs";
 import TrainingPurchaseButton from "../../../components/TrainingPurchaseButton";
 import SingleAssessmentButton from "../../../components/SingleAssessmentButton";
 import StandaloneSoaButton from "../../../components/StandaloneSoaButton";
@@ -50,13 +50,13 @@ function PilotEnquiry({ name, className, children }) {
  return <a className={className} href={`mailto:info@rpgexcellence.com?subject=${encodeURIComponent("Training enquiry - " + name)}`}>{children}</a>;
 }
 
-function ScenarioPractice({ ready }) {
+function ScenarioPractice({ ready, hasOwnerAccess }) {
  return (
   <section id="scenario-practice" aria-labelledby="scenario-practice-heading" style={{ marginBlock: "2rem" }}>
    <div className="panel-heading">
     <div>
      <h3 id="scenario-practice-heading">Scenario-based practice</h3>
-     <p>Work through realistic situations, make decisions and reflect on how you would respond at work. {ready ? "One-off purchase with personal access through your RPG account." : "Contact us to enquire about access."}</p>
+     <p>Work through realistic situations, make decisions and reflect on how you would respond at work. {ready ? (hasOwnerAccess ? "Your RPG account includes all three programmes." : "One-off purchase with personal access through your RPG account.") : "Contact us to enquire about access."}</p>
     </div>
    </div>
    <div className="course-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}>
@@ -69,26 +69,26 @@ function ScenarioPractice({ ready }) {
       <div className="course-body">
        <h3>{SCENARIO_PRODUCTS[course.code].name}</h3>
        <p>{course.description}</p>
-       <div className="course-price">{scenarioPrice(course.code)} <small>per learner · one-off</small></div>
-       {ready ? <ScenarioPurchaseButton course={course.code} className="button primary full">Buy course →</ScenarioPurchaseButton> : <PilotEnquiry name={SCENARIO_PRODUCTS[course.code].name} className="button primary full">Enquire about training →</PilotEnquiry>}
+       {hasOwnerAccess ? <p>Included with your account</p> : <div className="course-price">{scenarioPrice(course.code)} <small>per learner · one-off</small></div>}
+       {ready && hasOwnerAccess ? <a className="button primary full" href={scenarioProductPath(course.code)}>Open course →</a> : ready ? <ScenarioPurchaseButton course={course.code} className="button primary full">Buy course →</ScenarioPurchaseButton> : <PilotEnquiry name={SCENARIO_PRODUCTS[course.code].name} className="button primary full">Enquire about training →</PilotEnquiry>}
       </div>
      </article>
     ))}
    </div>
-   <div className="enterprise-row">
+   {!hasOwnerAccess && <div className="enterprise-row">
     <div className="enterprise-symbol" aria-hidden="true">◎</div>
     <div>
      <h3>Both Assurance Academy pathways</h3>
      <p>{scenarioPrice("assurance-academy-bundle")} for one learner. Includes Internal Auditor Practice and Workplace HSE Inspector Practice.</p>
     </div>
     {ready ? <ScenarioPurchaseButton course="assurance-academy-bundle" className="button navy">Buy bundle →</ScenarioPurchaseButton> : <PilotEnquiry name="Assurance Academy bundle" className="button navy">Enquire about the bundle →</PilotEnquiry>}
-   </div>
-   <p className="commercial-note">Already purchased? <Link href="/portal/scenario-training">Open my scenario training</Link>. For help, email <a href="mailto:info@rpgexcellence.com">info@rpgexcellence.com</a>.</p>
+   </div>}
+   <p className="commercial-note">{!hasOwnerAccess && "Already purchased?"} <Link href="/portal/scenario-training">Open my scenario training</Link>. For help, email <a href="mailto:info@rpgexcellence.com">info@rpgexcellence.com</a>.</p>
   </section>
  );
 }
 
-export default function PricingExperience({ locale, initialTab = "business", scenarioTrainingReady = false }) {
+export default function PricingExperience({ locale, initialTab = "business", scenarioTrainingReady = false, hasOwnerAccess = false }) {
  const [tab, setTab] = useState(initialTab);
  const [billing, setBilling] = useState("monthly");
  const [band, setBand] = useState("business");
@@ -127,7 +127,7 @@ export default function PricingExperience({ locale, initialTab = "business", sce
   </section>
   <section id="panel-individual" role="tabpanel" aria-labelledby="tab-individual" className="tab-panel" hidden={tab !== "individual"}><div className="panel-heading"><div><h3>Your own tools. A clear level of access.</h3><p>Existing self-service subscriptions. Current monthly customer totals are unchanged, with no VAT currently added. For a company-wide licence, discuss your requirements with RPG.</p></div><span className="outline-tag">SELF-SERVICE PLATFORM ACCESS</span></div><div className="business-grid">{individualPlans.map(plan => <article className="plan visual-plan" key={plan.id}><PlanCover id={plan.id} label={`RPG INDIVIDUAL ACCESS / ${plan.name.toUpperCase()}`} /><div className="plan-content"><div className="plan-top"><span className="plan-index">{plan.label}</span><h3>{plan.name}</h3><p>{plan.description}</p></div><div className="price"><strong>{plan.price}</strong><span>/ month</span></div><div className="seat-tag">14-day free trial · current subscription</div><ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul><div className="purchase-action"><SubscribeButton plan={plan.id}>Start 14-day free trial →</SubscribeButton></div></div></article>)}</div><p className="commercial-note">Subscription access remains subject to the plan, company permissions and independent approval rules. Individual training is purchased separately.</p></section>
   <section id="panel-training" role="tabpanel" aria-labelledby="tab-training" className="tab-panel" hidden={tab !== "training"}><div className="panel-heading"><div><h3>Practical learning. Your own pace.</h3><p>Pay once per course. Displayed prices are the current total payable; no VAT is currently added. Personal learner access, practical exercises, final assessment and a verifiable certificate.</p></div><span className="outline-tag">NO PLATFORM SUBSCRIPTION REQUIRED</span></div><div className="course-grid">{TRAINING_COURSES.map(course => <article className="course-card" key={course.product}><div className="course-cover photo-course" style={{backgroundImage:`linear-gradient(0deg,rgba(10,32,53,.94),rgba(10,32,53,.08)),url('${course.image}')`}}><span>RPG TRAINING ACADEMY / {course.label}</span><h4>{course.cover}</h4><small>LEARN. APPLY. IMPROVE.</small></div><div className="course-body"><h3>{course.title}</h3><p>{course.detail}</p><div className="course-price">{course.price} <small>per learner · one-off</small></div><TrainingPurchaseButton className="button primary full" course={course.product}>Buy course →</TrainingPurchaseButton><Link className="course-details" href={`/${locale}/${course.path}`}>Course details →</Link></div></article>)}</div>
-  <ScenarioPractice ready={scenarioTrainingReady} />
+  <ScenarioPractice ready={scenarioTrainingReady} hasOwnerAccess={hasOwnerAccess} />
   <div className="enterprise-row"><div className="enterprise-symbol">◎</div><div><span className="eyebrow">DEVELOPING A TEAM?</span><h3>Plan training around your people.</h3><p>Discuss learner numbers, course selection and delivery needs. Team pricing is quoted separately.</p></div><EnquiryLink name="Team training package" className="button navy">Discuss team training →</EnquiryLink></div></section>
   <section id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" className="tab-panel" hidden={tab !== "tools"}><div className="panel-heading"><div><h3>One task. One purchase.</h3><p>Focused tools without a recurring subscription. Displayed prices are the current total payable; no VAT is currently added.</p></div><span className="outline-tag">ONE-OFF ACCESS</span></div><div className="tools-grid"><article className="plan visual-plan"><PlanCover id="gap" label="RPG ASSURANCE TOOLS / GAP ANALYSIS" /><div className="plan-content"><span className="plan-index">ASSESS YOUR POSITION</span><h3>Single ISO Gap Analysis</h3><div className="price"><strong>£129</strong><span>one-off</span></div><p>One organisation, one selected standard and a structured evidence trail.</p><ul><li>30 days to complete your assessment</li><li>90 days for assessment-linked corrective actions</li><li>Executive results and findings</li><li>Retained read-only record</li></ul><SingleAssessmentButton /></div></article><article className="plan visual-plan"><PlanCover id="soa" label="RPG ASSURANCE TOOLS / ISO/IEC 27001" /><div className="plan-content"><span className="plan-index">ISO/IEC 27001</span><h3>Statement of Applicability</h3><div className="price"><strong>£129</strong><span>one-off</span></div><p>Build a controlled SoA without purchasing the full gap assessment.</p><ul><li>All 93 Annex A controls</li><li>Applicability, implementation and evidence</li><li>Risk ownership and controlled PDF</li><li>30-day completion and retained read-only record</li></ul><StandaloneSoaButton /></div></article></div></section>
  </div></section>
