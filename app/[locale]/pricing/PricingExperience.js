@@ -110,9 +110,9 @@ export default function PricingExperience({ locale, initialTab = "business", sce
   if (next !== undefined) { event.preventDefault(); setTab(routes[next][0]); tabsRef.current[next]?.focus(); }
  }
  return <main className="rpgPricing" id="top">
- <section className="hero wrap" id="platform" style={{maxWidth:1280}}>
+ <section className="hero wrap" id="platform">
  <style>{`
- .rpgPricing #platform{gap:clamp(24px,4vw,64px);padding-block:48px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .rpgPricing #platform{gap:clamp(24px,4vw,64px);padding-block:48px;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
  .rpgPricing #platform h1{font-size:clamp(34px,3.8vw,58px);margin:18px 0}
  .rpgPricing #platform h1 em{background:#ffd329;color:#102d50;border-radius:5px;padding:0 .12em}
  .rpgPricing #platform .hero-copy>p{max-width:100%;line-height:1.65;margin-bottom:22px}
@@ -134,22 +134,17 @@ export default function PricingExperience({ locale, initialTab = "business", sce
  .rpgPricing #platform .node{background:#16577a;border:0;color:white;width:44px;height:44px;font-size:22px;margin-bottom:8px}
  .rpgPricing #platform .node.green{background:#b9e8d9;color:#102d50}
  .rpgPricing #platform .workflow-line small{font-size:11px;line-height:1.5}
- .rpgPricing #platform .hero-device{width:90%;margin:auto;background:#111d2a;border:2px solid #8394a3;border-radius:12px 12px 4px 4px;padding:9px;box-shadow:0 10px 25px #0005}
- .rpgPricing #platform .hero-screen{background:#eaf0f5;border-radius:4px;overflow:hidden}
- .rpgPricing #platform .hero-screen-head{background:#123c61;color:white;padding:8px 12px;font-weight:800;font-size:12px}
- .rpgPricing #platform .hero-screen-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px}
- .rpgPricing #platform .hero-screen-grid div{background:white;border-radius:4px;text-align:center;padding:10px 3px;font-size:10px;color:#102d50;font-weight:700}
- .rpgPricing #platform .hero-screen-grid svg{display:block;width:25px;height:25px;margin:0 auto 5px;color:#087f79}
- .rpgPricing #platform .hero-screen-grid small{display:block;font-size:9px;font-weight:400}
- .rpgPricing #platform .hero-device-base{height:12px;width:100%;margin:auto;background:linear-gradient(#e6edf3,#77899b);border-radius:2px 2px 50% 50%}
- @media(max-width:800px){.rpgPricing #platform{grid-template-columns:1fr;gap:28px;padding-block:32px}.rpgPricing #platform .hero-art{max-width:none}}
+ .rpgPricing #platform .hero-office-photo{display:block;width:100%;height:auto;object-fit:cover;border-radius:12px;position:relative}
+ .rpgPricing #platform .hero-art{overflow:hidden;max-width:none;align-self:center}
+ .rpgPricing #platform .hero-art:after{display:none}
+  @media(max-width:800px){.rpgPricing #platform{grid-template-columns:1fr;gap:28px;padding-block:32px}.rpgPricing #platform .hero-art{max-width:none}}
  @media(max-width:480px){.rpgPricing #platform .hero-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.rpgPricing #platform .hero-art{padding:18px}.rpgPricing #platform .hero-actions{align-items:stretch}.rpgPricing #platform .workflow-line strong{font-size:11px}.rpgPricing #platform .workflow-line small{font-size:10px}}
  `}</style>
  <div className="hero-copy"><div className="eyebrow">RPG INTELLIGENCE PLATFORM <span className="line" style={{background:"#ffd329"}} /></div><h1>One platform.<br />A licence that fits<br /><em>your team.</em></h1><p>Bring your quality, health, safety, environment, laboratory, certification and business continuity management into one connected workspace — with a flexible licence to suit your organisation.</p>
  <div className="hero-benefits">{[["Multi-standard","M3 7l9-5 9 5-9 5-9-5zm0 5l9 5 9-5M3 17l9 5 9-5"],["Role-based access","M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8-8a4 4 0 0 1 0 8m5 10v-2a4 4 0 0 0-3-4"],["Audit & compliance support","M12 2l9 4v6c0 5-9 10-9 10S3 17 3 12V6l9-4zm-4 10l3 3 5-6"],["Scales with your business","M3 21V12h4v9m3 0V8h4v13m3 0V3h4v18"]].map(([label,d])=><div key={label}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>{label}</div>)}</div>
  <div className="hero-actions"><button type="button" className="button primary" onClick={()=>selectTab("business",true)}>Explore licence options ↓</button><button type="button" className="button secondary" onClick={()=>selectTab("individual",true)}>Explore 14-day free trial</button><button type="button" className="text-link" onClick={()=>selectTab("training",true)}>Find a training course →</button></div><div className="hero-foot"><span>✓ 14-day self-service trial</span><span>✓ Clear user allowances</span><span>✓ Onsite &amp; remote support</span></div></div>
  <div className="hero-art"><div className="art-title">Your licence in <b>3 simple steps</b></div><div className="workflow-line">{[["01","Choose your plan","Pick the right fit for your organisation"],["02","Set up your team","Add users and assign roles"],["✓","Get started","Put your plans into action"]].map(([n,t,d],i)=><div key={t}><span className={i===2?"node green":"node"}>{n}</span><strong>{t}</strong><small>{d}</small></div>)}</div>
- <div className="hero-device" role="img" aria-label="Illustrative RPG platform module overview"><div className="hero-screen"><div className="hero-screen-head">RPG Excellence</div><div className="hero-screen-grid">{[["Quality","ISO 9001","M4 12l5 5L20 6"],["Environment","ISO 14001","M3 21C3 7 12 3 21 3c0 12-6 17-15 15M3 21l12-12"],["H&S","ISO 45001","M3 17h18M5 17v-4a7 7 0 0 1 14 0v4M12 6v7"],["Laboratory","ISO 17025","M9 3h6m-5 0v7L4 20h16l-6-10V3M7 15h10"],["Certification","ISO 17024","M12 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm-4 13-2 7 6-3 6 3-2-7"],["Business Continuity","ISO 22301","M12 2l9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"]].map(([name,standard,d])=><div key={name}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>{name}<small>{standard}</small></div>)}</div></div></div><div className="hero-device-base" aria-hidden="true"/></div></section>
+ <img className="hero-office-photo" src="/pricing/pricing-hero.webp" alt="Illustrative RPG Excellence platform on a laptop in a professional office" fetchPriority="high" /></div></section>
  <section className="access-section" id="subscriptions"><div className="wrap">
   <div className="section-intro"><div><div className="eyebrow">CHOOSE YOUR ROUTE</div><h2>What do you need to do?</h2></div><p>One clear choice for your organisation.<br />Separate access for your own development.</p></div>
   <div className="route-tabs" role="tablist" aria-label="Access type">{routes.map(([id,title,detail], index) => <button type="button" key={id} id={`tab-${id}`} role="tab" aria-selected={tab === id} aria-controls={`panel-${id}`} tabIndex={tab === id ? 0 : -1} ref={el => { tabsRef.current[index] = el; }} onKeyDown={event => tabKeys(event,index)} onClick={() => selectTab(id)}><span>0{index+1}</span>{title}<small>{detail}</small></button>)}</div>
