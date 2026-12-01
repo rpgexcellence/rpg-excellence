@@ -138,25 +138,6 @@
   .globalGuideHero img { width: min(100%, 184px); }
 }
 
-.environmentalCardArt,
-.environmentalGuideArtwork {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: .55rem;
-  padding: 1.4rem;
-  background: linear-gradient(145deg, #0e2e27, #174b3a);
-  color: #f1d499;
-}
-.environmentalCardArt { min-height: 215px; }
-.environmentalGuideArtwork {
-  min-height: 220px;
-  border: 1px solid #4c7f6b;
-  border-radius: 5px;
-}
-.environmentalCardArt strong,
-.environmentalGuideArtwork strong {
-  color: #fff;
-  font-size: 1.4rem;
-  line-height: 1.2;
+@media (max-width: 700px) {
+  .globalGuideHero img.environmentalGuidePoster { width: min(100%, 440px); }
 }
