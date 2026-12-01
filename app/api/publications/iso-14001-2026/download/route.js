@@ -1,45 +1,62 @@
 import Stripe from "stripe";
 import { isPlatformOwner } from "../../../../../lib/portal-admin-access";
 import { createClient } from "../../../../../lib/supabase/server";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { ISO14001_CODE } from "../../../../../lib/iso14001-publication.mjs";
+import { isVerifiedPublicationPurchase } from "../../../../../lib/publications.mjs";
+import { ISO14001_DIRECTORY, ISO14001_FILES, getPrivateIso14001Storage } from "../../../../../lib/iso14001-publication-storage";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const headers = {
+  "Cache-Control": "private, no-store, max-age=0",
+  "CDN-Cache-Control": "no-store",
+  "Vercel-CDN-Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
+};
+
+function failure(error, status) {
+  return Response.json({ error }, { status, headers });
+}
+
 export async function GET(request) {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return new Response("Sign in to access your purchase.", { status: 401 });
-    // Platform owner may access their own publication without Stripe checkout.
-    // Authorization is verified server-side against the authenticated account.
-    const ownerAccess = isPlatformOwner(user);
-    if (ownerAccess) {
-      console.info("Publication owner download", { userId: user.id, publication: "ISO14001-2026-GUIDE" });
-      return await deliverPdf();
-    }
-    const sessionId = new URL(request.url).searchParams.get("session_id");
-    if (!sessionId || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) return new Response("Invalid checkout reference.", { status: 400 });
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (session.payment_status !== "paid" || session.mode !== "payment" ||
-        session.metadata?.purchase_type !== "digital_publication" ||
-        session.metadata?.publication_code !== "ISO14001-2026-GUIDE" ||
-        session.metadata?.owner_id !== user.id || session.amount_total !== 2999 || session.currency !== "gbp") {
-      return new Response("Purchase not verified.", { status: 403 });
-    }
-    return await deliverPdf();
-  } catch (error) {
-    console.error("Publication download verification failed", error);
-    return new Response("Unable to verify this purchase. Please contact support.", { status: 503 });
-  }
-}
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user?.id) return failure("Sign in to access this download.", 401);
 
-async function deliverPdf() {
-  const pdf = await readFile(path.join(process.cwd(), "private-assets", "Decoding_ISO_14001_2026.pdf"));
-  return new Response(pdf, { headers: {
-    "Content-Type": "application/pdf",
-    "Content-Disposition": "attachment; filename=Decoding_ISO_14001_2026_RPG_Excellence.pdf",
-    "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff"
-  }});
+    const query = new URL(request.url).searchParams;
+    const asset = query.get("asset") ?? "guide";
+    if (!Object.hasOwn(ISO14001_FILES, asset)) return failure("Publication file not found.", 404);
+    if (!isPlatformOwner(user)) {
+      const id = query.get("session_id") ?? "";
+      if (!/^cs_(test|live)_[a-zA-Z0-9]+$/.test(id)) {
+        return failure("Open the download link from your checkout confirmation.", 400);
+      }
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      let session;
+      try {
+        session = await stripe.checkout.sessions.retrieve(id);
+      } catch (error) {
+        if (error.code === "resource_missing") return failure("Purchase could not be verified.", 403);
+        throw error;
+      }
+      if (!isVerifiedPublicationPurchase(session, user.id, ISO14001_CODE)) {
+        return failure("A completed purchase for this account is required.", 403);
+      }
+    }
+
+    const file = ISO14001_FILES[asset];
+    const storage = await getPrivateIso14001Storage();
+    if (!storage) return failure("Download is temporarily unavailable.", 503);
+    const { data, error: downloadError } = await storage.download(ISO14001_DIRECTORY + "/" + file.name);
+    if (downloadError || !data || data.size !== file.size) return failure("Download is temporarily unavailable.", 503);
+    return new Response(data, {
+      headers: { ...headers, "Content-Type": file.type, "Content-Disposition": 'attachment; filename="' + file.name + '"' },
+    });
+  } catch {
+    return failure("Download is temporarily unavailable. Please try again or contact info@rpgexcellence.com.", 503);
+  }
 }
