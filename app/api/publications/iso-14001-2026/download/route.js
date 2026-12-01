@@ -49,9 +49,9 @@ export async function GET(request) {
     }
 
     const file = ISO14001_FILES[asset];
-    const storage = await getPrivateIso14001Storage();
+    const storage = await getPrivateIso14001Storage(file.bucket);
     if (!storage) return failure("Download is temporarily unavailable.", 503);
-    const { data, error: downloadError } = await storage.download(ISO14001_DIRECTORY + "/" + file.name);
+    const { data, error: downloadError } = await storage.download(ISO14001_DIRECTORY + "/" + file.objectName);
     if (downloadError || !data || data.size !== file.size) return failure("Download is temporarily unavailable.", 503);
     return new Response(data, {
       headers: { ...headers, "Content-Type": file.type, "Content-Disposition": 'attachment; filename="' + file.name + '"' },
