@@ -14,7 +14,7 @@ export const metadata = {
   title: product.name + " and Excel Toolkit | RPG Excellence",
   description: product.description,
   alternates: { canonical: "/en/publications/decoding-iso-14001-2026" },
-  openGraph: { title: product.name, description: product.description },
+  openGraph: { title: product.name, description: product.description, images: [product.image] },
   referrer: "no-referrer",
 };
 
@@ -56,11 +56,8 @@ export default async function Page({ params, searchParams }) {
         <p>RPG Excellence · Revision {product.revision}</p>
         <p>Follow environmental obligations from the initial decision through operating controls, audit evidence and verified improvement.</p>
       </div>
-      <div className={styles.environmentalGuideArtwork} aria-hidden="true">
-        <span>RPG Excellence</span>
-        <strong>ISO 14001:2026</strong>
-        <span>Environmental management</span>
-      </div>
+      <img className={styles.environmentalGuidePoster} src={product.image}
+        alt="Decoding ISO 14001:2026 launch poster, featuring an environmental auditor at a manufacturing site" width="1150" height="602" />
     </section>
     <h2>Decoding ISO 14001:2026 Guide and Excel Toolkit</h2>
     <p><strong style={{ fontSize: 24 }}>{price}</strong> · One-time purchase · {product.pages}-page PDF and editable Excel workbook · English</p>
