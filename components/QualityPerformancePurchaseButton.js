@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-export default function QualityPerformancePurchaseButton() {
+export default function QualityPerformancePurchaseButton({ price }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   async function buy() {
@@ -17,5 +17,5 @@ export default function QualityPerformancePurchaseButton() {
       window.location.assign(data.url);
     } catch (e) { setError(e.message); setLoading(false); }
   }
-  return <div><button className="button" type="button" onClick={buy} disabled={loading}>{loading ? "Opening checkout…" : "Buy PDF — £4.99"}</button>{error && <p role="alert">{error}</p>}</div>;
+  return <div><button className="button" type="button" onClick={buy} disabled={loading}>{loading ? "Opening checkout…" : `Buy PDF — ${price}`}</button>{error && <p role="alert">{error}</p>}</div>;
 }

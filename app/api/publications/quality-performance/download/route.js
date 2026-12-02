@@ -1,6 +1,5 @@
 import Stripe from "stripe";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { createClient } from "../../../../../lib/supabase/server";
 import { publication, hasPublicationOwnerAccess, isPaidPublicationSession } from "../../../../../lib/quality-performance-publication";
 export const runtime = "nodejs";
@@ -8,8 +7,16 @@ export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 function error(message, status) { return Response.json({ error: message }, { status, headers: privateHeaders }); }
 async function deliverPdf() {
-  const bytes = await readFile(path.join(process.cwd(), "private-assets", publication.filename));
-  return new Response(bytes, { headers: { ...privateHeaders, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${publication.filename}"` } });
+  const storage = createAdminClient().storage;
+  const bucketName = "rpg-paid-publications";
+  const { data: bucket, error: bucketError } = await storage.getBucket(bucketName);
+  if (bucketError || bucket?.public !== false) return error("Download is temporarily unavailable. Please try again.", 503);
+
+  const path = `${publication.slug}/rev-${publication.revision}/${publication.filename}`;
+  const { data, error: downloadError } = await storage.from(bucketName).download(path);
+  if (downloadError || !data) return error("Download is temporarily unavailable. Please try again.", 503);
+
+  return new Response(data, { headers: { ...privateHeaders, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${publication.filename}"` } });
 }
 export async function GET(request) {
   try {
@@ -21,7 +28,7 @@ export async function GET(request) {
     if (!sessionId || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) return error("Open the download link from your checkout confirmation.", 400);
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (!isPaidPublicationSession(session, user)) return error("A completed £4.99 purchase for this account is required.", 403);
+    if (!isPaidPublicationSession(session, user)) return error("A completed purchase of this publication for this account is required.", 403);
     return await deliverPdf();
   } catch { return error("Download is temporarily unavailable. Please try again.", 503); }
 }

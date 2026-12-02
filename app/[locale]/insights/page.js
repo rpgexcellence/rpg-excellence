@@ -1,3 +1,4 @@
+import { publicationPrice } from "../../../lib/quality-performance-publication";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
@@ -34,7 +35,7 @@ export default async function InsightsPage({ params }) {
     {
       number: "034",
       title: "Can you prove quality is powering performance?",
-      description: "World Quality Week 2026: connect quality activity to customer outcomes, reliable measures and credible business value. Includes a downloadable poster and the £4.99 Decoding Quality Performance companion guide.",
+      description: `World Quality Week 2026: connect quality activity to customer outcomes, reliable measures and credible business value. Includes a downloadable poster and the ${publicationPrice} Decoding Quality Performance companion guide.`,
       href: "quality-powering-performance",
     },
     {
