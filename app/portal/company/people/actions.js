@@ -51,7 +51,7 @@ export async function requirePeopleAdmin() {
 
   const { data: owned } = await admin
     .from("organizations")
-    .select("id,name")
+    .select("id,name,owner_id")
     .eq("owner_id", user.id)
     .order("created_at")
     .limit(1)
@@ -103,7 +103,7 @@ export async function requirePeopleAdmin() {
 
   const { data: organization } = await admin
     .from("organizations")
-    .select("id,name")
+    .select("id,name,owner_id")
     .eq("id", person.organization_id)
     .single();
 
