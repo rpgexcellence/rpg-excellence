@@ -308,8 +308,7 @@ export default function PeopleAccessForm({ people, sites = [], departments = [],
           <div>
             <h2>Platform access</h2>
             <p>
-              Set access independently from professional authorisation. Super
-              Administrators receive full access to every module.
+              Set access independently from professional authorisation. Executive Workspace editing is assigned to specific accounts. New System Users receive read-only access when active.
             </p>
           </div>
         </header>

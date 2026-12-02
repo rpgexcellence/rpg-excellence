@@ -1,6 +1,7 @@
 const content = document.getElementById('content');
-const { embedded, initialView = 'overview' } = document.body.dataset;
+const { embedded, canEdit: editMode, initialView = 'overview' } = document.body.dataset;
 const isEmbedded = embedded === 'true';
+const canEdit = !isEmbedded || editMode === 'true';
 const dialog = document.getElementById('detail');
 const notice = document.getElementById('notice');
 const dive = { kind:'horizon', filter:'All', module:'All modules' };
@@ -142,7 +143,12 @@ function focusCard(compact) {
     ${compact?link('focus','Open Management Focus'):''}</section>`;
 }
 function decisionSupport() {
-  return `<section class="card panel">${titleRow('Management decisions required','Intervention and resource allocation')}<div class="decision-links">${decisionTypes.map(([name,detail],i)=>`<button type="button" data-open="decision" data-id="${i}"><strong>${name}</strong><small>${detail}</small></button>`).join('')}</div>${link('review','Open Management Review')}</section>`;
+  const decisions = decisionTypes.map(([name, detail], i) => canEdit
+    ? `<button type="button" data-open="decision" data-id="${i}"><strong>${name}</strong><small>${detail}</small></button>`
+    : `<li><strong>${name}</strong><small>${detail}</small></li>`).join('');
+  return `<section class="card panel">${titleRow('Management decisions required','Intervention and resource allocation')}${canEdit
+    ? `<div class="decision-links">${decisions}</div>`
+    : `<ul class="simple-list">${decisions}</ul>`}${link('review','Open Management Review')}</section>`;
 }
 function compliance() {
   const list = state.compliance==='All disciplines' ? disciplines : disciplines.filter(d=>d[1]<80);
@@ -176,7 +182,7 @@ function previousTable() {
   return `<div class="scroll-table"><table><thead><tr><th>Previous decision</th><th>Owner</th><th>Effectiveness</th></tr></thead><tbody>${previousDecisions.map(([ref,name,owner,result,evidence],i)=>`<tr><th scope="row">${source(ref,name)}<small>${ref}</small></th><td>${owner}</td><td>${pill(result,i===0?'teal':i===1?'amber':'blue')}<small>${evidence}</small></td></tr>`).join('')}</tbody></table></div>`;
 }
 function review() {
-  return `<div class="review-banner"><div><h2>Management Review Mode</h2><p>Capture a dated copy of the evidence presented, including any gaps and the decisions recorded so far.</p></div><button type="button" data-open="capture" class="button primary">Capture review snapshot</button></div>
+  return `<div class="review-banner"><div><h2>Management Review Mode</h2><p>${canEdit ? 'Capture a dated copy of the evidence presented, including any gaps and the decisions recorded so far.' : 'Explore the evidence and previous management decisions.'}</p></div>${canEdit ? '<button type="button" data-open="capture" class="button primary">Capture review snapshot</button>' : ''}</div>
     <div class="chips review-scope">${standards.map(s=>pill(s)).join('')}</div>
     <div class="two-col review-grid"><div><section class="card panel">${titleRow('Review input pack','12 inputs with traceable evidence')}${inputTable(reviewInputs)}</section>
     <section class="card panel">${titleRow('Previous decisions and effectiveness','Follow up earlier commitments')}${previousTable()}</section></div>
@@ -291,6 +297,7 @@ function actionRows(rows,isOpen) {
     }).join('')}</tbody></table></div>`;
 }
 function showDetails(type,id) {
+  if (!canEdit && (type === 'decision' || type === 'capture')) return;
   dialog.classList.toggle('deep-dialog', ['horizon-dive','closure-dive','action-record','return-dive'].includes(type));
   if(type==='horizon-dive'||type==='closure-dive'){
     dive.kind=type==='horizon-dive'?'horizon':'closure';
@@ -314,7 +321,7 @@ function showDetails(type,id) {
     show(item.title,`<p>${item.reason}</p>${item.mandatory?pill('Mandatory escalation · override applied','red'):''}
       ${definitions([['Priority score',item.score+'/100'],['Recommended intervention',item.support],['Accountable lead',item.owner],['Decision category',item.decision]])}
       ${table(['Scoring factor','Weight','Input','Contribution'],factors.map(([name,weight],i)=>[name,weight+'%',item.values[i],(item.values[i]*weight/100).toFixed(1)]))}
-      <div class="modal-actions">${source(item.reference,'Open source record '+item.reference)}<button type="button" class="button primary" data-open="decision" data-id="${decisionTypes.findIndex(d=>d[0]===item.decision)}" data-priority="${item.id}">Record draft decision</button></div>`,item.source+' · '+item.horizon);
+      <div class="modal-actions">${source(item.reference,'Open source record '+item.reference)}${canEdit ? `<button type="button" class="button primary" data-open="decision" data-id="${decisionTypes.findIndex(d=>d[0]===item.decision)}" data-priority="${item.id}">Record draft decision</button>` : ''}</div>`,item.source+' · '+item.horizon);
   } else if(type==='initiative'){
     const [h,i]=id.split('-').map(Number);
     const [name,owner,due,resources,benefit,ref,effectiveness]=forecast[h].list[i];
@@ -363,6 +370,7 @@ function saveOutput(event) {
   const form=event.target;
   if(!['snapshot-form','decision-form'].includes(form.id))return;
   event.preventDefault();
+  if (!canEdit) return;
   const fields=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
   const snapshot=form.id==='snapshot-form';
   const required=snapshot?['title']:['title','owner','due','resources','effectiveness'];

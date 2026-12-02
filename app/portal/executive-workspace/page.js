@@ -5,6 +5,7 @@ import {
   executiveWorkspaceHref,
   executiveWorkspaceView,
 } from "../../../lib/executive-workspace";
+import { executiveWorkspaceMode } from "../../../lib/executive-workspace-access";
 import { executiveWorkspaceDocument } from "./workspace-document";
 import ExecutiveWorkspaceFrame from "./ExecutiveWorkspaceFrame";
 import styles from "./workspace.module.css";
@@ -24,12 +25,15 @@ export default async function ExecutiveWorkspacePage({ searchParams }) {
   if (!canAccessExecutiveWorkspace(context)) {
     redirect("/portal/my-access?error=access");
   }
-  const document = await executiveWorkspaceDocument(selectedView);
+  const mode = await executiveWorkspaceMode(context);
+  const document = await executiveWorkspaceDocument(selectedView, mode === "edit");
   return (
     <main className={styles.workspace}>
       <p className={styles.notice}>
-        <strong>Executive Workspace preview</strong>
-        <span>Illustrative data only. Use sample information when trying the review workflow. Drafts and snapshots are cleared when the preview reloads.</span>
+        <strong>Executive Workspace preview · {mode === "edit" ? "Full edit" : "Read only"}</strong>
+        <span>{mode === "edit"
+          ? "Illustrative data only. Use sample information when trying the review workflow. Drafts and snapshots are cleared when the preview reloads."
+          : "Illustrative data only. You can filter charts and inspect evidence."}</span>
       </p>
       <ExecutiveWorkspaceFrame key={selectedView} document={document} className={styles.frame} />
     </main>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import CompanyPersonLocationFields from "../../../../../../components/CompanyPersonLocationFields";
 import {loadOrganizationSites} from "../../../../../../lib/organization-sites";
 import { redirect } from "next/navigation";
+import { executiveWorkspacePersonMode } from "../../../../../../lib/executive-workspace-access";
 import ProfessionalFunctionIcon from "../../../../../../components/ProfessionalFunctionIcon";
 import {
   ACCESS_LEVELS,
@@ -30,6 +31,8 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
   const {sites,departments} = await loadCompanyStructure(organization.id);
   const person = personResult.data;
   if (!person) redirect("/portal/company/people?error=person");
+  const executiveMode = await executiveWorkspacePersonMode(admin, organization, person);
+  const executiveLabel = { edit: "Full edit", view: "Read only", none: "Active System User required" }[executiveMode];
   const people = peopleResult.data || [];
   const authorizations = functionsResult.data || [];
   const permissions = permissionsResult.data || [];
@@ -111,6 +114,12 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
                 if (key === "asset_management" && person.account_type !== "system") return <label key={key}><span>{label}</span><input type="hidden" name="module_asset_management" value="none" /><select disabled defaultValue="none"><option value="none">System User account required</option></select></label>;
                 return <label key={key}><span>{label}{protectedPermission ? " · protected" : ""}</span>{protectedPermission && <input type="hidden" name={`module_${key}`} value="admin" />}<select name={protectedPermission ? undefined : `module_${key}`} defaultValue={protectedPermission ? "admin" : permissionByKey.get(key)?.access_level || "none"} disabled={protectedPermission}>{ACCESS_LEVELS.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select></label>;
               })}
+              <label>
+                <span>Executive Workspace · protected</span>
+                <select disabled value={executiveMode}>
+                  <option value={executiveMode}>{executiveLabel}</option>
+                </select>
+              </label>
             </div>
           </section>
 
