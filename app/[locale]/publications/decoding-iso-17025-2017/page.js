@@ -85,6 +85,25 @@ export default async function Page({ params, searchParams }) {
       <section><h2>Prepare for assessment</h2><p>Trace evidence across Clauses 1–8 and Annexes A and B, including competence, traceability, proficiency testing and internal audits.</p></section>
     </div>
 
+    <section className={styles.globalGuideDescription} aria-labelledby="iso17025-description">
+      <h2 id="iso17025-description">Can a reviewer trace your laboratory result back to the original data and explain why it was released?</h2>
+      <p><em>Decoding ISO/IEC 17025:2017</em> is a practical handbook for testing and calibration laboratories and teams responsible for associated sampling. It follows the decisions that determine whether a result can be relied on, from confirming the customer’s request and the laboratory’s scope to reviewing technical evidence and authorising the report.</p>
+      <p>In one worked case, a near-limit result prompts a production supervisor to ask the analyst to repeat the test and report the better value. The analyst preserves the original reading and places the job on hold. An authorised reviewer checks the raw data and the agreed conditions for repeating the test. The case shows how impartiality safeguards, technical records and a pre-agreed decision rule work together when there is pressure to release a result.</p>
+      <h3>What you’ll learn to do</h3>
+      <ul>
+        <li><strong>Define the work and demonstrate competence.</strong> Review requests against the laboratory’s capability and accredited scope. Connect staff authorisations, environmental conditions, equipment checks and metrological traceability to the specific method, range and location.</li>
+        <li><strong>Choose methods and retain evidence that can be reconstructed.</strong> Distinguish method verification from validation and see how sampling, item identification, handling, raw data and amendments contribute to a defensible technical record.</li>
+        <li><strong>Evaluate uncertainty and apply decision rules.</strong> Work through a measurement uncertainty example and see how uncertainty affects the risk of an incorrect statement of conformity. Use a completed test report and calibration certificate to see how results and decisions are communicated.</li>
+        <li><strong>Monitor the validity of results and respond to failures.</strong> Use control charts, proficiency testing and interlaboratory comparisons to detect problems. Follow an unsatisfactory comparison through investigation, impact assessment and the decision to resume affected work.</li>
+        <li><strong>Audit a real job from request to release.</strong> Trace the evidence from contract review to the authorised report. Assess how the laboratory protects impartiality, confidentiality and data integrity, and how it handles complaints, nonconforming work and corrective action.</li>
+      </ul>
+      <h3>Inside the handbook</h3>
+      <p>Revision 2.1 includes the <strong>RPG Laboratory Confidence Framework</strong>, clause-to-evidence maps, a <strong>90-day accreditation-readiness plan</strong> and <strong>ten workshop posters</strong>. Worked examples include an impartiality risk register, a measurement uncertainty model, a completed test report and calibration certificate, and a management review input and output matrix. An end-to-end case follows one job from initial request to authorised report. A separate readiness case shows what to check before extending the laboratory’s scope.</p>
+      <h3>Who it’s for</h3>
+      <p>Laboratory directors and technical managers can use it to review capability, authorisation and release controls. Quality managers and internal auditors can use the evidence maps to plan audits and trace reported results back to the original work. Laboratory staff and consultants can use the examples to discuss technical decisions, assess gaps and prepare for accreditation assessments.</p>
+      <p className={styles.globalGuideClosingNote}>Published by <strong>RPG Excellence</strong>, this independent practitioner guide uses fictional examples and is designed for use alongside an authorised copy of ISO/IEC 17025:2017 and the current criteria for your laboratory’s scope.</p>
+    </section>
+
     <section className={styles.globalGuideDescription}>
       <h2>What is included</h2>
       <p>The practitioner handbook is written for testing and calibration laboratories, technical managers, quality teams and auditors.</p>
