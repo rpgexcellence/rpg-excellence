@@ -1,6 +1,6 @@
 .workspace {
-  width: min(1280px, calc(100% - 2rem));
-  margin: 1rem auto 1.5rem;
+  min-width: 0;
+  margin: 1rem var(--rpg-workspace-gutter, 1rem) 1.5rem;
 }
 
 .notice {
@@ -29,6 +29,6 @@
 }
 
 @media (max-width: 700px) {
-  .workspace { width: calc(100% - 1rem); }
+  .workspace { margin-inline: .5rem; }
   .frame { height: calc(100dvh - 12rem); min-height: 25rem; }
 }

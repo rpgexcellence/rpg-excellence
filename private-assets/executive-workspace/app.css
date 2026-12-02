@@ -93,7 +93,8 @@ body[data-embedded="true"] .sidebar,
 body[data-embedded="true"] .topbar,
 body[data-embedded="true"] .footer { display: none; }
 body[data-embedded="true"] .content {
-  width: min(1280px, calc(100% - 1.5rem));
+  width: auto;
+  margin-inline: .75rem;
   padding-block: .9rem 1rem;
   min-height: auto;
 }
