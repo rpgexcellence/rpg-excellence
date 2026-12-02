@@ -41,7 +41,7 @@ export default async function WorkplaceInspectionRecordPage({
 }) {
   const route = await params;
   const inspectionId = route.id;
-  const baseAccess = await requireOrganizationAccess("risk_management", "view", ROOT + "/" + inspectionId);
+  const baseAccess = await requireOrganizationAccess("workplace_inspections", "view", ROOT + "/" + inspectionId);
   await requirePlanAccess(baseAccess.user, "professional", "Health and Safety");
   const admin = createAdminClient();
   const access = await resolveInspectionAccess(admin,baseAccess);

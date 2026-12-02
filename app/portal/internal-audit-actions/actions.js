@@ -173,11 +173,11 @@ async function ncContext(level = 'view') {
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) throw ncFailure('authentication_required', 'Sign in again before accessing or submitting controlled NC records. Your device draft can be retained.');
   const [access, subscription] = await Promise.all([
-    getOrganizationAccess('internal_audit', level), getUserSubscription(user.id),
+    getOrganizationAccess('nonconformity', level), getUserSubscription(user.id),
   ]);
   if (!hasPlanAccess(subscription, 'professional')) throw ncFailure('plan_required', 'NC workspace access requires Professional access or an RPG platform-administrator entitlement.');
   if (!access?.allowed || access.user?.id !== user.id || !access.organization?.id || !access.organization?.owner_id) {
-    throw ncFailure('module_access_required', `Your current account does not have ${level} access to this company’s Internal Audit module.`);
+    throw ncFailure('module_access_required', `Your current account does not have ${level} access to this company’s Nonconformity module.`);
   }
   if (subscription?.access_source === 'organization_subscription' && subscription.organization_id !== access.organization.id) {
     throw ncFailure('organisation_mismatch', 'The subscription and authorised company do not match.');
@@ -187,6 +187,12 @@ async function ncContext(level = 'view') {
     canCreate: ['contribute','review','approve','admin','owner'].includes(access.level),
     canReview: ['review','approve','admin','owner'].includes(access.level),
     canApprove: ['approve','admin','owner'].includes(access.level) };
+}
+async function requireNcAuditAccess(ctx, minimum = 'view') {
+  const audit = await getOrganizationAccess('internal_audit', minimum);
+  if (!audit.allowed || audit.user?.id !== ctx.user.id || audit.organization?.id !== ctx.organization.id) {
+    throw ncFailure('audit_module_access_required', 'Internal Audit access is required to use the source audit register.');
+  }
 }
 async function ncReadAll(makeQuery, source) {
   const rows = []; let offset = 0, previousLast = null;
@@ -285,6 +291,7 @@ export async function getNonconformityWorkspaceSnapshot(includeBoard = false) {
 export async function getNonconformityAuditOptions() {
   try {
     const ctx=await ncContext('view'),admin=createAdminClient();
+    await requireNcAuditAccess(ctx);
     const audits=await ncReadAll(()=>admin.from('internal_audits').select('id,audit_reference,title,audit_type,status,current_gate,planned_start_at').eq('owner_id',ctx.ownerId).eq('organization_id',ctx.organization.id),'audit source register');
     return {ok:true,audits:audits.sort((a,b)=>(b.planned_start_at||'').localeCompare(a.planned_start_at||'')||(a.audit_reference||'').localeCompare(b.audit_reference||''))};
   }catch(error){return ncErrorResponse(error);}
@@ -377,6 +384,7 @@ async function ncAuditQuestionSource(ctx,admin,auditId,questionId,{requireOpen=t
 export async function getNonconformityAuditQuestionSource(input={}) {
   try {
     const ctx=await ncAuditSourceStep('Authorised company access',()=>ncContext('contribute'));
+    await requireNcAuditAccess(ctx);
     if(!ctx.canCreate)throw ncFailure('module_access_required','Contribute access is required to raise an audit finding.');
     const admin=createAdminClient();
     const source=await ncAuditSourceStep('Source audit preparation',()=>ncAuditQuestionSource(ctx,admin,clean(input.audit_id),clean(input.question_id)));
@@ -579,6 +587,7 @@ async function ncProcessSubmission(input,allowCreate) {
     }
     let sourceAudit=null;
     if(submission.payload.source_audit_id){
+      await requireNcAuditAccess(ctx);
       const {data,error}=await admin.from('internal_audits').select('id,audit_reference,title').eq('id',submission.payload.source_audit_id).eq('owner_id',ctx.ownerId).eq('organization_id',ctx.organization.id).maybeSingle();
       if(error)throw ncFailure('audit_source_check_failed','The source audit could not be checked. Keep the draft and retry.',true);
       if(!data)throw ncFailure('invalid_audit_source','The selected audit is no longer available in this company. Review the source before submitting.');

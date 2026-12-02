@@ -18,6 +18,7 @@ jobs:
       - run: npm test
       - run: npm ci --prefix verification
       - run: npm run test:integration:db
+      - run: node verification/independent-module-permissions.test.mjs
       - run: npm run test:inspections --prefix verification
       - run: npm run test:soa --prefix verification
       - run: npm run test:commercial --prefix verification

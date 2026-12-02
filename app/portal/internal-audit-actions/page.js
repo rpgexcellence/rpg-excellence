@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 import { getOrganizationAccess, requireOrganizationAccess } from "../../../lib/organization-access";
-import { requirePlanAccess } from "../../../lib/plan-access";
 import { ASSET_UUID, recordAssetAccess, recordPath, requireAssetRecord } from "../../../lib/asset-record";
 import WorkplaceInspectionsPage from "../health-safety/workplace-inspections/page";
 import { createClient } from "../../../lib/supabase/server";
@@ -22,18 +21,17 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
     redirect(target + (params.size ? "?" + params.toString() : ""));
   }
   if (!pageMode && query?.source === "workplace_inspection") {
-    const access = await requireOrganizationAccess("internal_audit", "view", "/portal/internal-audit-actions?source=workplace_inspection");
-    await requirePlanAccess(access.user, "professional", "Internal Audit Findings and Actions");
     return <WorkplaceInspectionsPage searchParams={query} central/>;
   }
   const client = await createClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user) redirect("/portal/login?next=/portal/internal-audit-actions");
-  // Existing module, company, role and subscription gates are checked here.
+  await requireOrganizationAccess("nonconformity", "view", "/portal/internal-audit-actions");
+  // The snapshot also applies the subscription gate and company scope.
   // Failed reads never produce a misleading empty register or dashboard.
   const snapshot = await getNonconformityWorkspaceSnapshot(!pageMode);
   if (snapshot.currentUserId !== user.id) throw new Error("Your signed-in account changed. Refresh this page before opening a finding draft.");
-  const inspectionAccess = !pageMode ? await getOrganizationAccess("risk_management", "view") : null;
+  const inspectionAccess = !pageMode ? await getOrganizationAccess("workplace_inspections", "view") : null;
   const showInspectionSource = inspectionAccess?.allowed && inspectionAccess.organization?.id === snapshot.organization.id &&
     inspectionAccess.user?.id === snapshot.currentUserId;
   const scope = { userId: snapshot.currentUserId, organizationId: snapshot.organization.id };

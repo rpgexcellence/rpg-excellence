@@ -41,7 +41,7 @@ function secureExternalUrl(value) {
 }
 
 async function context() {
-  const access = await requireOrganizationAccess("risk_management", "contribute", ROOT);
+  const access = await requireOrganizationAccess("workplace_inspections", "contribute", ROOT);
   await requirePlanAccess(access.user, "professional", "Health and Safety");
   return access;
 }

@@ -21,7 +21,7 @@ export default async function EditWorkplaceInspectionProgrammePage({ params }) {
   const route = await params;
   const programmeId = route.id;
   const access = await requireOrganizationAccess(
-    "risk_management",
+    "workplace_inspections",
     "contribute",
     ROOT + "/programmes/" + programmeId + "/edit",
   );

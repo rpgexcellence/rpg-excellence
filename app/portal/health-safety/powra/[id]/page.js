@@ -47,9 +47,10 @@ export default async function PowraRecordPage({params,searchParams}) {
   const supabase = await createClient();
   const {data:{user}} = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=" + href);
-  const {data:item,error} = await supabase.from("hs_powra_assessments").select("*").eq("id",id).eq("owner_id",user.id).maybeSingle();
+  const {data:item,error} = await supabase.from("hs_powra_assessments").select("*").eq("id",id).maybeSingle();
   if (error) throw error;
   if (!item) notFound();
+  const isRecordOwner = item.owner_id === user.id;
   const open = !["closed","cancelled"].includes(item.status);
   const decision = powraDecision(item);
   const checks = Array.isArray(item.prestart_checks) ? item.prestart_checks : [];
@@ -57,7 +58,8 @@ export default async function PowraRecordPage({params,searchParams}) {
   const review = item.end_review || {};
   const work = review.point_of_work ?? {};
   const stop = review.stop_event;
-  const tab = typeof query?.tab === "string" && Object.hasOwn(tabs,query.tab) ? query.tab : "overview";
+  const tab = typeof query?.tab === "string" && Object.hasOwn(tabs,query.tab) &&
+    (query.tab !== "links" || isRecordOwner) ? query.tab : "overview";
   const status = powraStatus(item);
   const outcome = closureLabels[review.outcome] || "Not recorded";
   const [decisionLabel, tone] = decisionDetails[decision];
@@ -78,14 +80,14 @@ export default async function PowraRecordPage({params,searchParams}) {
   return <main className={styles.page}>
     <PowraHero title={item.task} reference={[item.powra_reference,"Point of Work Risk Assessment"].filter(Boolean).join(" · ")} description={workplace || "Workplace not recorded"}>
       <span className={styles.recordStatus}>{status}</span>
-      <Link className={styles.button} href={POWRA_ROOT}>POWRA register</Link>
+      <Link className={styles.button} href={POWRA_ROOT + (isRecordOwner ? "" : "?scope=site")}>POWRA register</Link>
       <a className={styles.button} href={href+"/pdf"}><RecordIcon name="download"/>Download POWRA PDF</a>
       <PrintPowra/>
-      {decision !== "safe_to_start" && <Link className={styles.primary} href={POWRA_ROOT+"/new?reassess="+id}>Start reassessment</Link>}
+      {isRecordOwner && decision !== "safe_to_start" && <Link className={styles.primary} href={POWRA_ROOT+"/new?reassess="+id}>Start reassessment</Link>}
     </PowraHero>
     {!!notices[query?.notice] && Object.hasOwn(notices,query.notice) && <p className={styles.notice} role="alert">{notices[query.notice]}</p>}
     <nav className={styles.tabs+" "+styles.recordTabs} aria-label="POWRA record views">
-      {Object.entries(tabs).map(([key,[label,icon]]) => <Link key={key} href={href+"?tab="+key} aria-current={tab===key ? "page" : undefined}><RecordIcon name={icon}/>{label}</Link>)}
+      {Object.entries(tabs).filter(([key]) => isRecordOwner || key !== "links").map(([key,[label,icon]]) => <Link key={key} href={href+"?tab="+key} aria-current={tab===key ? "page" : undefined}><RecordIcon name={icon}/>{label}</Link>)}
     </nav>
     {tab==="overview" && <div className={styles.recordOverview}>
       <section className={styles.panel}>
@@ -146,7 +148,7 @@ export default async function PowraRecordPage({params,searchParams}) {
     </section>}
     {(tab==="hazards" || tab==="links") && <PowraRecordContext tab={tab} item={item} hazards={hazards} checks={checks} work={work} review={review}/>}
     {tab==="learning" && <section className={styles.panel}><h2><RecordIcon name="checkCircle"/>Verification and end-of-job learning</h2>
-      {!open ? <PowraFacts rows={[...reviewFields.map(([name,label,icon])=>[label,display[review[name]],icon]),
+      {(!open || !isRecordOwner) ? <PowraFacts rows={[...reviewFields.map(([name,label,icon])=>[label,display[review[name]],icon]),
         ...reviewNotes.map(([label,name,icon])=>[label,review[name],icon])]}/>
         : <form action={closePowra.bind(null,id)}>
           <label className={styles.field}><span className={styles.factIcon}><RecordIcon name="checkCircle"/>Closure outcome</span><select name="outcome" required defaultValue=""><option value="" disabled>Select actual outcome</option>
@@ -173,11 +175,11 @@ export default async function PowraRecordPage({params,searchParams}) {
         ["Closure outcome",closureLabels[review.outcome],"checkCircle"],
       ]}/>
     </section>}
-    {open && <div className={styles.dock}>
+    {isRecordOwner && open && <div className={styles.dock}>
       {decision!=="stop_work" ? <a className={styles.stopButton} href="#stop-work">Stop Work</a> : <DecisionBadge decision={decision}/>}
       <Link className={styles.button} href={href+"?tab=learning"}>Close &amp; learn</Link>
     </div>}
-    {open && decision!=="stop_work" && <section id="stop-work" className={styles.panel+" "+styles.noPrint}>
+    {isRecordOwner && open && decision!=="stop_work" && <section id="stop-work" className={styles.panel+" "+styles.noPrint}>
       <h2>Record Stop Work</h2><form action={stopPowra.bind(null,id)}>
         <label className={styles.field}>Reason and escalation<textarea name="reason" required maxLength={3000}/></label>
         <button className={styles.stopButton}>Record Stop Work</button>

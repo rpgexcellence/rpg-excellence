@@ -5,7 +5,9 @@ import CompanyPersonLocationFields from "../../../../components/CompanyPersonLoc
 import { useActionState, useState } from "react";
 import ProfessionalFunctionIcon from "../../../../components/ProfessionalFunctionIcon";
 import {
-  ACCESS_LEVELS,
+  PLATFORM_ACCESS_DETAILS,
+  STANDARD_PLATFORM_ACCESS,
+  platformAccessLevels,
   AUTHORISATION_STATUSES,
   PLATFORM_MODULES,
   PROFESSIONAL_FUNCTIONS,
@@ -314,40 +316,44 @@ export default function PeopleAccessForm({ people, sites = [], departments = [],
         </header>
 
         <div className="paPermissions">
-          {PLATFORM_MODULES.map(([key, label], index) => (
-            <label key={key}>
-              <span>{label}</span>
-              {key === "asset_management" && <small>Professional plan or above. Assigned only by the company Super Administrator; available to System Users.</small>}
+          {PLATFORM_MODULES.map(([key, label]) => {
+            if (Object.hasOwn(STANDARD_PLATFORM_ACCESS, key)) return <label key={key}><span>{label}</span><small>{STANDARD_PLATFORM_ACCESS[key]}</small></label>;
+            const automaticAdmin = superAdministrator && key !== "powra_supervision";
+            return (
+              <label key={key}>
+                <span>{label}</span>
+                {PLATFORM_ACCESS_DETAILS[key] && <small>{PLATFORM_ACCESS_DETAILS[key]}</small>}
+                {key === "asset_management" && <small>Professional plan or above. Assigned only by the company Super Administrator; available to System Users.</small>}
 
-              {superAdministrator && (
-                <input
-                  type="hidden"
-                  name={`module_${key}`}
-                  value="admin"
-                />
-              )}
+                {automaticAdmin && (
+                  <input
+                    type="hidden"
+                    name={`module_${key}`}
+                    value="admin"
+                  />
+                )}
 
-              <select
-                name={superAdministrator ? undefined : `module_${key}`}
-                value={superAdministrator ? "admin" : undefined}
-                defaultValue={
-                  superAdministrator
-                    ? undefined
-                    : index === 0
-                      ? "view"
-                      : "none"
-                }
-                disabled={!systemUser || superAdministrator}
-                readOnly={superAdministrator}
-              >
-                {ACCESS_LEVELS.map(([value, text]) => (
-                  <option value={value} key={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+                <select
+                  name={automaticAdmin ? undefined : `module_${key}`}
+                  value={automaticAdmin ? "admin" : undefined}
+                  defaultValue={
+                    automaticAdmin
+                      ? undefined
+                      : key === "incidents"
+                        ? "view"
+                        : "none"
+                  }
+                  disabled={!systemUser || automaticAdmin}
+                >
+                  {platformAccessLevels(key).map(([value, text]) => (
+                    <option value={value} key={value}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
         </div>
       </section>
 
