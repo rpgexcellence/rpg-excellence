@@ -22,9 +22,6 @@ const nextConfig = {
       "./private-assets/RPG_Decoding_Environmental_Aspects.pdf",
       "./private-assets/RPG_Environmental_Guidance_Posters.pdf",
     ],
-    "/api/publications/quality-performance/download": [
-      "./private-assets/Decoding_Quality_Performance_RPG.pdf",
-    ],
     "/api/publications/iso-9001-2026-insights/download": [
       "./private-assets/RPG_ISO9001_2026_Collected_Technical_Insights.pdf",
     ],

@@ -17,7 +17,7 @@ export async function POST() {
       success_url: `${origin}/en/publications/${publication.slug}?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/en/publications/${publication.slug}?checkout=cancelled`,
       billing_address_collection: "auto",
-      line_items: [{ quantity: 1, price_data: { currency: publication.currency, unit_amount: publication.amount, product_data: { name: publication.title, description: "20-page practical PDF guide with a worked example and four worksheets." } } }],
+      line_items: [{ quantity: 1, price_data: { currency: publication.currency, unit_amount: publication.amount, product_data: { name: publication.title, description: `Revision ${publication.revision} · ${publication.pages}-page PDF with a worked example, four worksheets and four review tools.` } } }],
       metadata: { purchase_type: "digital_publication", publication_code: publication.code, owner_id: user.id },
     });
     return Response.json({ url: session.url });
