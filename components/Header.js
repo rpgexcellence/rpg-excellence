@@ -128,7 +128,7 @@ export default function Header({ locale, nav, variant = "default", hideAccountId
 
           <div className="mobileNavPanel" aria-label="Mobile website navigation">
             <Link href={"/" + locale}>Home</Link>
-            <Link href={"/" + locale + "/ai-tools"}>Platform &amp; Resources</Link>
+            <Link href={"/" + locale + "/ai-tools"}>Platform</Link>
 
             <details className="mobileIso">
               <summary>ISO at a Glance</summary>

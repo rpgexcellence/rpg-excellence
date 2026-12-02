@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
+import PlatformOverview from "./PlatformOverview";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
-  title: "RPG Excellence Platform & Resources | Connected Assurance",
+  title: "RPG Intelligence Platform",
   description:
-    "Explore RPG Excellence assessments, operational hubs, specialist workspaces, practitioner training and controlled assurance resources.",
+    "See how RPG Intelligence connects evidence, findings, corrective actions and management review across six capabilities.",
   alternates: { canonical: "/en/ai-tools" },
 };
 
@@ -600,6 +601,14 @@ export default async function PlatformResources({ params }) {
 
   if (!locales.includes(locale)) {
     notFound();
+  }
+
+  if (locale === "en") {
+    return (
+      <PageShell locale={locale}>
+        <PlatformOverview />
+      </PageShell>
+    );
   }
 
   return (
