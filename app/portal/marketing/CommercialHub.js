@@ -1,10 +1,12 @@
 'use client';
 
 import {useEffect, useState} from 'react';
+import {useRouter} from 'next/navigation';
 import {STAGES,SERVICES,money,draftProposal,proposalEmailHtml} from '../../../lib/commercial-design.mjs';
 import styles from './commercial.module.css';
 import ProspectRegister from './ProspectRegister';
 import MicrosoftConnection from './MicrosoftConnection';
+import PublicationDiscovery from './PublicationDiscovery';
 
 function Icon({name,size=20,...props}) {
  const paths={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',mail:'M3 5h18v14H3z M3 5l9 8 9-8',arrow:'M5 12h14 M12 5l7 7-7 7',plus:'M12 5v14 M5 12h14',search:'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',chart:'M4 20V10 M10 20V4 M16 20v-7 M22 20H2',flag:'M4 22V3 M4 3c5-4 11 4 16 0v11c-5 4-11-4-16 0',book:'M3 3h6a4 4 0 0 1 4 4v15a4 4 0 0 0-4-4H3z M13 7a4 4 0 0 1 4-4h4v15h-4a4 4 0 0 0-4 4',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',check:'M5 12l4 4L19 6',lock:'M6 10h12v11H6z M8 10V6a4 4 0 0 1 8 0v4',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',copy:'M9 9h12v12H9z M15 9V3H3v12h6',clock:'M12 7v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',spark:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',close:'M6 6l12 12 M18 6L6 18',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'};
@@ -13,10 +15,11 @@ function Icon({name,size=20,...props}) {
 function MicrosoftMark(){return <span className={styles.microsoft} aria-hidden="true"><i/><i/><i/><i/></span>;}
 function Badge({children,tone='neutral'}){return <span className={`${styles.badge} ${styles[tone]||''}`}>{children}</span>;}
 function Empty({title,text,action,label}){return <div className={styles.empty}><Icon name="users" size={30}/><h3>{title}</h3><p>{text}</p>{action&&<button className={styles.secondary} onClick={action}>{label}<Icon name="arrow" size={16}/></button>}</div>;}
-const NAV=[['overview','grid','Overview'],['prospects','users','Prospects'],['pipeline','chart','Pipeline'],['campaigns','flag','Campaign briefs'],['studio','mail','Proposal studio'],['library','book','Brand library'],['settings','settings','Microsoft 365']];
+const NAV=[['overview','grid','Overview'],['prospects','users','Prospects'],['pipeline','chart','Pipeline'],['campaigns','flag','Campaign briefs'],['publication-discovery','book','Publication Discovery'],['studio','mail','Proposal studio'],['library','book','Brand library'],['settings','settings','Microsoft 365']];
 
-export default function CommercialHub({initialProspects=[],registerError=''}){
- const [view,setView]=useState('overview'),[prospects,setProspects]=useState(initialProspects),[dataError,setDataError]=useState(registerError),[drafts,setDrafts]=useState([]),[toast,setToast]=useState('');
+export default function CommercialHub({initialProspects=[],registerError='',initialView='overview',accountId}){
+ const router=useRouter();
+ const [view,setView]=useState(initialView),[prospects,setProspects]=useState(initialProspects),[dataError,setDataError]=useState(registerError),[drafts,setDrafts]=useState([]),[toast,setToast]=useState('');
  const [person,setPerson]=useState(''),[company,setCompany]=useState(''),[recipient,setRecipient]=useState(''),[service,setService]=useState('assurance'),[need,setNeed]=useState(''),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[approved,setApproved]=useState(false),[draftId,setDraftId]=useState(null),[preview,setPreview]=useState(false);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),4000);return()=>clearTimeout(t);},[toast]);
  const [connection,setConnection]=useState(null),[outlookBusy,setOutlookBusy]=useState(false),[outlookDraft,setOutlookDraft]=useState(null);
@@ -25,7 +28,13 @@ export default function CommercialHub({initialProspects=[],registerError=''}){
  useEffect(()=>{refreshMicrosoft();const outcome=new URLSearchParams(window.location.search).get('microsoft');if(outcome){setView('settings');setToast(({connected:'Microsoft mailbox connected.',mailbox:'Please connect using info@rpgexcellence.com.',cancelled:'Microsoft sign-in cancelled.',setup:'Complete the Microsoft connection setup first.',failed:'Microsoft connection could not be confirmed. Check the settings and reconnect.'})[outcome]||'Review the Microsoft connection.');window.history.replaceState(null,'','/portal/marketing');}},[]);
  useEffect(()=>{setOutlookRequestId(crypto.randomUUID());setOutlookDraft(null);},[subject,body,recipient,selectedProspectId]);
  async function createOutlookDraft(){if(outlookBusy)return;setOutlookBusy(true);try{const r=await fetch('/api/portal/marketing/microsoft/drafts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:outlookRequestId,prospectId:selectedProspectId,recipient,subject,body,reviewed:approved})}),result=await r.json();if(!r.ok)throw Error(result.error||'Outlook draft could not be created.');setOutlookDraft(result.draft);setToast('Draft saved in Outlook. No email has been sent.');await refreshMicrosoft();}catch(e){setToast(e.message);}finally{setOutlookBusy(false);}}
- const navigate=next=>setView(next);
+ useEffect(()=>{setView(current=>initialView==='publication-discovery'||current==='publication-discovery'?initialView:current);},[initialView]);
+ const discovery=view==='publication-discovery';
+ const navigate=next=>{
+  const opening=next==='publication-discovery';
+  if(opening!==discovery)router.push(opening?'/portal/marketing?view=publication-discovery':'/portal/marketing',{scroll:false});
+  setView(next);
+ };
  const refreshRecords=async()=>{try{const response=await fetch('/api/portal/marketing/prospects',{cache:'no-store'}),result=await response.json();if(!response.ok)throw Error(result.error||'The register could not be loaded.');setProspects(result.prospects);setDataError('');setToast('Private company register refreshed.');}catch(e){setDataError(e.message);setToast(e.message);}};
  const newCompany=()=>window.location.assign('/portal/marketing/prospects/new');
  const persistStage=async(record,nextStage)=>{try{const response=await fetch('/api/portal/marketing/prospects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:'save',prospect:{...record,stage:nextStage},expectedRevision:record.revision})}),result=await response.json();if(!response.ok)throw Error(result.error||'The stage could not be saved.');setProspects(old=>old.map(p=>p.id===record.id?result.prospect:p));setToast('Opportunity stage saved.');}catch(e){setToast(e.message);}};
@@ -36,14 +45,14 @@ export default function CommercialHub({initialProspects=[],registerError=''}){
  const exportHtml=()=>{const blob=new Blob([proposalEmailHtml({body})],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='RPG-proposal-preview.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setToast('Branded HTML downloaded. This does not send an email.');};
  const active=prospects.filter(p=>['Qualified','Contacted','Meeting','Proposal'].includes(p.stage)),pipeline=active.reduce((sum,p)=>sum+Number(p.value||0),0),proposals=prospects.filter(p=>p.stage==='Proposal');
  const toolbar=<div className={styles.toolbar}><button className={styles.secondary} onClick={refreshRecords}>Refresh register</button><button className={styles.primary} onClick={()=>startProposal()}><Icon name="plus" size={17}/>New proposal</button></div>;
- const headings={overview:['Your commercial overview','The right conversations. A clearer path to growth.'],prospects:['Prospect intelligence','Keep company research, relevance and next steps together.'],pipeline:['Opportunity pipeline','Know where each conversation stands and what comes next.'],campaigns:['Campaign briefs','Lead with a relevant business outcome.'],studio:['Proposal studio','A personal introduction, built around the right service.'],library:['The RPG brand library','One clear voice, from first introduction to proposal.'],settings:['Microsoft 365 connection','Bring your commercial conversations into Outlook.']};
+ const headings={overview:['Your commercial overview','The right conversations. A clearer path to growth.'],prospects:['Prospect intelligence','Keep company research, relevance and next steps together.'],pipeline:['Opportunity pipeline','Know where each conversation stands and what comes next.'],campaigns:['Campaign briefs','Lead with a relevant business outcome.'],'publication-discovery':['Publication Discovery','Test who might buy a guide and how they could find it.'],studio:['Proposal studio','A personal introduction, built around the right service.'],library:['The RPG brand library','One clear voice, from first introduction to proposal.'],settings:['Microsoft 365 connection','Bring your commercial conversations into Outlook.']};
  return <main className={styles.hub}>
   <header className={styles.brandbar}><div><img src="/rpg-report-logo.png" alt="RPG Excellence — Management Systems & Business Assurance"/><span className={styles.brandDivider}/><span className={styles.workspaceName}>COMMERCIAL HUB<small>Marketing C-Suite</small></span></div><Badge><Icon name="lock" size={12}/>Private workspace</Badge></header>
   <div className={styles.topline}><span><a href="/portal">Workspace</a><span>/</span>Commercial Hub</span><span className={styles.designLabel}>PRIVATE COMMERCIAL WORKSPACE</span></div>
   <nav className={styles.tabs} aria-label="Commercial Hub">{NAV.map(([id,icon,label])=><button key={id} onClick={()=>navigate(id)} className={view===id?styles.activeTab:''} aria-current={view===id?'page':undefined}><Icon name={icon} size={17}/>{label}{id==='studio'&&drafts.length>0&&<span>{drafts.length}</span>}</button>)}</nav>
   <div className={styles.content}>
-   <div className={styles.heading}><div><span className={styles.eyebrow}>RPG EXCELLENCE · COMMERCIAL INTELLIGENCE</span><h1>{headings[view][0]}</h1><p>{headings[view][1]}</p></div>{toolbar}</div>
-   <div className={styles.previewbar}><span><span className={styles.dot}/>{dataError?'Private register setup pending':'Private company register'}<span className={styles.previewDescription}> · Prospects are saved permanently. Reviewed proposals can be saved to Outlook when connected.</span></span><button onClick={()=>navigate('prospects')}>Open company register <Icon name="arrow" size={14}/></button></div>
+   <div className={styles.heading}><div><span className={styles.eyebrow}>RPG EXCELLENCE · COMMERCIAL INTELLIGENCE</span><h1>{headings[view][0]}</h1><p>{headings[view][1]}</p></div>{!discovery&&toolbar}</div>
+   {!discovery&&<div className={styles.previewbar}><span><span className={styles.dot}/>{dataError?'Private register setup pending':'Private company register'}<span className={styles.previewDescription}> · Prospects are saved permanently. Reviewed proposals can be saved to Outlook when connected.</span></span><button onClick={()=>navigate('prospects')}>Open company register <Icon name="arrow" size={14}/></button></div>}
 
 
    {view==='overview'&&<>
@@ -58,6 +67,8 @@ export default function CommercialHub({initialProspects=[],registerError=''}){
      <section className={styles.panel}><header><div><span className={styles.eyebrow}>MAKE THE NEXT MOVE</span><h2>Your priorities</h2></div><span className={styles.count}>{Math.min(prospects.length,3)}</span></header>{prospects.length?<div className={styles.priorities}>{prospects.slice(0,3).map((p,i)=><button key={p.id} onClick={()=>startProposal(p)}><span className={styles.priorityIcon}><Icon name={['mail','clock','users'][i]} size={18}/></span><span><b>{p.next}</b><small>{p.company}</small></span><Icon name="arrow" size={16}/></button>)}</div>:<Empty title="A fresh start for growth" text="Import researched companies or add a company record." action={()=>newCompany()} label="Add a prospect"/>}<div className={styles.connectionStrip}><MicrosoftMark/><span><b>Outlook, ready for the next step</b><small>{connection?.connected?'info@rpgexcellence.com connected':'Connection not configured'}</small></span><button onClick={()=>navigate('settings')} aria-label="Review Microsoft 365 connection"><Icon name="arrow" size={17}/></button></div></section></div>
     <section className={styles.panel}><header><div><span className={styles.eyebrow}>RELATIONSHIPS IN FOCUS</span><h2>Prospects to move forward</h2></div><button className={styles.textButton} onClick={()=>navigate('prospects')}>All prospects <Icon name="arrow" size={15}/></button></header>{prospects.length?<ProspectTable rows={prospects.slice(0,4)} onProposal={startProposal}/>:<Empty title="Your next customer starts with a good fit" text="Build a focused prospect list around sectors, needs and the RPG services that can help." action={newCompany} label="Add a company"/>}</section>
    </>}
+
+   {discovery&&<PublicationDiscovery accountId={accountId}/>}
 
    {view==='prospects'&&<ProspectRegister records={prospects} error={dataError} onImported={rows=>{setProspects(rows);setDataError('');}}/>}
 

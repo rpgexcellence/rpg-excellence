@@ -1,0 +1,20 @@
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);grid-template-areas:"selector instructions" "workspace instructions";gap:16px;align-items:start;color:#142c43;min-width:0}
+.selector,.card,.instructions{border:1px solid #cfdee8;border-radius:12px;background:#fff;padding:18px;min-width:0}
+.selector{grid-area:selector}.workspace{grid-area:workspace;min-width:0}.instructions{grid-area:instructions}
+.layout h2,.layout h3,.layout p{margin:0}.layout h2{font-size:1.3rem}.layout h3{font-size:1.03rem}.layout p{margin-top:6px;color:#47627a}
+.layout label{display:block;margin-top:10px;font-weight:650;font-size:.92rem}.selector label{margin-top:0}
+.layout select,.layout input,.layout textarea{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #a2b8c9;border-radius:7px;background:#fff;color:#142c43;font:inherit}
+.layout textarea{min-height:205px;resize:vertical}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.workspace>nav{margin-top:0}
+.controls button,.button{border:1px solid #9db4c4;border-radius:7px;background:white;color:#153753;font:inherit;font-size:.92rem;font-weight:680;cursor:pointer;padding:7px 10px;text-decoration:none}
+.controls button[aria-pressed=true],.controls button[type=submit]{color:white;background:#116452;border-color:#116452}
+.layout :focus-visible{outline:3px solid #d78716;outline-offset:3px}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.instructions ol{list-style:none;counter-reset:guide;margin:12px 0 0;padding:0}
+.instructions li{position:relative;counter-increment:guide;padding:8px 8px 8px 36px;border:1px solid transparent;border-radius:7px}
+.instructions li::before{content:counter(guide);position:absolute;top:9px;left:7px;display:grid;place-items:center;width:21px;height:21px;background:#e5f0f4;color:#153753;border-radius:50%;font-size:.8rem;font-weight:700}
+.instructions li[aria-current=step]{background:#eaf6f2;border-color:#b5d7ca}
+.instructions li[aria-current=step]::before{background:#116452;color:white}
+.instructions p,.muted,.status{font-size:.9rem}
+@media(max-width:1050px){.layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"selector" "instructions" "workspace"}.instructions ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}}
+@media(max-width:600px){.columns,.instructions ol{grid-template-columns:minmax(0,1fr)}}

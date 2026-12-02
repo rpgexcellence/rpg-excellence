@@ -8,12 +8,18 @@ import {loadCommercialProspects} from '../../../lib/commercial-store';
 export const dynamic = 'force-dynamic';
 export const metadata = {title: 'Commercial Hub | RPG Excellence', robots: {index: false, follow: false}};
 
-export default async function CommercialHubPage() {
+export default async function CommercialHubPage({ searchParams }) {
+  const query = await searchParams;
+  const discovery = query?.view === "publication-discovery";
   const client = await createClient();
   const {data: {user}} = await client.auth.getUser();
-  if (!user) redirect('/portal/login?next=/portal/marketing');
+  if (!user) {
+    const destination = discovery ? '/portal/marketing?view=publication-discovery' : '/portal/marketing';
+    redirect('/portal/login?next=' + encodeURIComponent(destination));
+  }
   if (!commercialAccess(user)) notFound();
   let prospects=[],registerError='';
   try{prospects=await loadCommercialProspects({user,admin:createAdminClient()});}catch(e){registerError=e.message;}
-  return <CommercialHub initialProspects={prospects} registerError={registerError}/>;
+  return <CommercialHub initialProspects={prospects} registerError={registerError}
+    initialView={discovery ? "publication-discovery" : "overview"} accountId={user.id}/>;
 }
