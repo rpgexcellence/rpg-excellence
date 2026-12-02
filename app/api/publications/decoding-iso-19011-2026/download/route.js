@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { ISO19011_CODE, hasIso19011ComplimentaryAccess } from "../../../../../lib/iso19011-publication.mjs";
-import { getPrivateIso19011Storage, iso19011FileName, iso19011FileSize, iso19011ObjectPath } from "../../../../../lib/iso19011-publication-storage";
+import { iso19011FileName, readIso19011Pdf } from "../../../../../lib/iso19011-publication-storage";
 import { isVerifiedPublicationPurchase } from "../../../../../lib/publications.mjs";
 import { createClient } from "../../../../../lib/supabase/server";
 
@@ -44,13 +44,9 @@ export async function GET(request) {
       }
     }
 
-    const storage = await getPrivateIso19011Storage();
-    if (!storage) return failure("Download is temporarily unavailable.", 503);
-    const { data, error: downloadError } = await storage.download(iso19011ObjectPath);
-    if (downloadError || !data || data.size !== iso19011FileSize) {
-      return failure("Download is temporarily unavailable.", 503);
-    }
-    return new Response(data, {
+    const pdf = await readIso19011Pdf();
+    if (!pdf) return failure("Download is temporarily unavailable.", 503);
+    return new Response(pdf, {
       headers: {
         ...headers,
         "Content-Type": "application/pdf",
