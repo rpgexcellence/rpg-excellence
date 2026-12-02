@@ -78,19 +78,22 @@ export default async function Page({ params, searchParams }) {
       <section><h2>Test the evidence</h2><p>Work through ten integrated cases and trace operating controls to compliance evaluation, internal audit and corrective-action effectiveness.</p></section>
     </div>
     <section className={styles.globalGuideDescription} aria-labelledby="iso14001-description">
-      <h2 id="iso14001-description">Build an environmental management system you can test in practice</h2>
-      <p>Follow Alder Engineering, a fictional manufacturer, as it identifies relevant interested parties and environmental impacts, assigns responsibilities and checks how well its controls work.</p>
-      <h3>Inside the handbook</h3>
+      <h2 id="iso14001-description">Can you show that your environmental controls work when a process changes, a limit is exceeded or an auditor asks for evidence?</h2>
+      <p><em>Decoding ISO 14001:2026</em> is a practical handbook for implementing, auditing and improving an environmental management system. Across 128 pages, it connects the requirements of the standard to the decisions people make every day, the controls they rely on and the evidence they use to judge whether those controls are effective.</p>
+      <p>Follow <strong>Alder Engineering</strong>, a fictional manufacturer, through ten worked cases. In one example, a laboratory result shows suspended solids at 125 mg/L against a fictional discharge limit of 100 mg/L. The shift lead holds the release. The environmental team evaluates the obligation and checks whether notification is required. The investigation traces the failure to a gap in change approval, and the team must decide what evidence is sufficient to close the action. The case shows how a single result can be traced through operational control, compliance evaluation, corrective action and management review.</p>
+      <h3>What you’ll learn to do</h3>
       <ul>
-        <li>Clause-by-clause practitioner guidance and Annex A interpretation.</li>
-        <li>Environmental significance scoring, override rules and separate organisational risk criteria.</li>
-        <li>Compliance evaluation, lifecycle perspective, biodiversity, climate and environmental performance.</li>
-        <li>Operational control, emergency preparedness, internal audit, management review and environmental RCA–8D.</li>
+        <li><strong>Identify environmental aspects and assess significance.</strong> Trace activities to their impacts and affected receptors. Use worked scoring examples and override rules to understand why a low residual score can still require attention.</li>
+        <li><strong>Turn obligations into operating decisions.</strong> Use worked records to assess which legal, contractual and adopted requirements apply, assign responsibility and define the evidence needed to evaluate compliance.</li>
+        <li><strong>Manage change and prevent unintended impacts.</strong> Examine a proposed material substitution for its effects on air emissions, water, waste and upstream or downstream activities. Set criteria for approving the change and checking the outcome after implementation.</li>
+        <li><strong>Measure performance that leadership can act on.</strong> Work through examples involving water, waste, energy and greenhouse gas emissions. See how total electricity use can fall while energy use per unit increases, and what that means for management review.</li>
+        <li><strong>Audit what happens in practice.</strong> Follow evidence from the source requirement to the control in use, the person responsible and the action taken when it fails. Use worked examples to distinguish immediate correction from corrective action and plan a verification period that reflects how the operation actually runs.</li>
       </ul>
-      <h3>Editable and printable companion resources</h3>
-      <p>The Excel toolkit includes assessment and implementation worksheets. The printable poster pack has 15 clause-linked workshop resources.</p>
-      <p className={styles.globalGuideClosingNote}>Independent practitioner guidance. Use an authorised copy of the applicable standard for the requirements.</p>
-      <p><Link href={`/${locale}/iso-14001`}>Explore ISO 14001 at a glance</Link></p>
+      <h3>Inside the handbook</h3>
+      <p>The book covers Clauses 4–10 and includes Annex A commentary, a <strong>2015-to-2026 transition inventory</strong>, a <strong>90-day implementation roadmap</strong> and <strong>15 workshop posters</strong>. Completed examples cover interested parties, aspects and impacts, compliance evaluation, management of change, emergency exercises and environmental incident investigation. Technical chapters explore the life-cycle perspective, climate, biodiversity, water, wastewater and circularity. Guidance for different sectors and jurisdictions helps readers adapt the methods to their own sites and obligations.</p>
+      <h3>Who it’s for</h3>
+      <p>Environmental managers and QHSE professionals can use it to build or strengthen an existing system. Internal and lead auditors can use the cases to plan evidence trails and challenge the effectiveness of controls. Consultants, site leaders and implementation teams can use the roadmap and posters to brief colleagues, assign actions and prepare for the transition.</p>
+      <p className={styles.globalGuideClosingNote}>Published by <strong>RPG Excellence</strong>, this independent practitioner guide is designed for use alongside an authorised copy of the standard. The transition inventory identifies entries that still await comparison against licensed copies of both editions.</p>
     </section>
   </div></main></PageShell>;
 }
