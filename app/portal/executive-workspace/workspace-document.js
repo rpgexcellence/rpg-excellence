@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export async function executiveWorkspaceDocument(view) {
+export async function executiveWorkspaceDocument(view, canEdit = false) {
   const directory = join(process.cwd(), "private-assets", "executive-workspace");
   const [styles, data, script, image] = await Promise.all([
     readFile(join(directory, "app.css"), "utf8"),
@@ -21,7 +21,7 @@ export async function executiveWorkspaceDocument(view) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <style>${inlineStyles}</style>
 </head>
-<body data-embedded="true" data-initial-view="${view}">
+<body data-embedded="true" data-initial-view="${view}" data-can-edit="${canEdit}">
 <a class="skip" href="#content">Skip to dashboard</a>
 <div class="app">
   <aside class="sidebar" id="sidebar">
