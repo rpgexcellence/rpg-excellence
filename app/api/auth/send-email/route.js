@@ -79,7 +79,8 @@ export async function POST(request) {
       console.error("Auth email Microsoft Graph delivery request failed", { status: failure.status });
       return hookError(503, "Authentication email delivery is unavailable.");
     }
-    return new Response(null, { status: 200 });
+    // Supabase validates the content type even when the hook has no output fields.
+    return Response.json({});
   } catch (error) {
     console.error("Auth email Microsoft delivery request did not complete", { errorType: error?.name });
     return hookError(503, "Authentication email delivery is unavailable.");
