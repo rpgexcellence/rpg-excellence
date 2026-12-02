@@ -1,3 +1,4 @@
+import { ISO19011_PUBLICATION as auditGuide } from "../../../lib/iso19011-publication.mjs";
 import { ISO14001_PUBLICATION as environmentalGuide } from "../../../lib/iso14001-publication.mjs";
 import { GLOBAL_ISO9001_PUBLICATION as globalGuide } from "../../../lib/global-iso9001-publication.mjs";
 import { CLAUSE_PUBLICATIONS } from "../../../lib/iso9001-clause-publications.mjs";
@@ -15,6 +16,7 @@ export const metadata = {
 };
 
 const books = [
+  { ...auditGuide, title: auditGuide.name, desc: auditGuide.description, price: "£" + (auditGuide.unitAmount / 100).toFixed(2), portrait: true },
   { title: "Decoding Environmental Aspects", subtitle: "Climate, biodiversity and life cycle decisions", desc: "A practical environmental workbook with five reusable worksheets, a worked water-and-waste case and four guidance posters. Includes a separate printable poster PDF.", pages: 30, price: "£7.99", format: "PDF bundle", image: "/images/publications/environmental-aspects.png", slug: "decoding-environmental-aspects" },
   { title: "ISO 9001:2026 Technical Insights & Poster Collection", subtitle: "Collected published series · Clauses 4–10", desc: "Seven complete technical articles, seven chapter covers and 21 supporting posters. Reviewed collected edition with all articles and posters inside one PDF.", pages: 53, price: "£9.99", format: "PDF", slug: "iso-9001-2026-technical-insights" },
   { title: "Decoding ISO/IEC 17025:2017", subtitle: "Testing & Calibration Laboratories", desc: "Translate technical laboratory requirements into practical implementation: impartiality, competence, traceability, uncertainty, decision rules, result validity and audit evidence. Includes technical examples, templates and posters.", pages: 52, slug: "decoding-iso-17025-2017" },
@@ -24,6 +26,7 @@ const books = [
 
 const categories = [
   { id: "global-iso-9001-guide", title: "Global ISO 9001:2026 Guide and Toolkit" },
+  { id: "internal-auditing", title: "Internal auditing", books: [auditGuide.slug] },
   { id: "quality-improvement", title: "Quality improvement", description: "Workbooks for problem solving, corrective action and performance improvement." },
   { id: "clause-guides", title: "ISO 9001:2026 clause guides", description: "Seven standalone guides at £4.99 each, with scenarios, worksheets and two poster annexes per guide." },
   { id: "iso-quality-management", title: "ISO 9001 guides and collections", books: ["decoding-iso-9001-2026", "iso-9001-2026-technical-insights"] },
@@ -55,7 +58,7 @@ export default async function Page({ params }) {
     <div className={styles.content}>
       <span className="kicker">RPG EXCELLENCE · DIGITAL PUBLICATIONS</span>
       <h1>Practical publications</h1>
-      <p style={{fontSize:19}}>Practitioner workbooks and independent ISO guides for quality, environmental and laboratory teams.</p>
+      <p style={{fontSize:19}}>Practitioner workbooks and independent ISO guides for quality, environmental, laboratory and internal audit teams.</p>
       {categories.map(({ id, title, description, books: slugs }) => <section key={id} className={styles.section} aria-labelledby={id}>
         <h2 id={id}>{title}</h2>
         {description && <p>{description}</p>}
