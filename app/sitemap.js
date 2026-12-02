@@ -20,6 +20,7 @@ export default function sitemap() {
     "/publications",
     "/publications/iso-9001-2026-technical-insights",
     "/publications/global-iso-9001-2026-guide",
+    "/publications/decoding-iso-19011-2026",
     "/ai-tools",
     "/hs-hub",
     "/hs-hub/training",
