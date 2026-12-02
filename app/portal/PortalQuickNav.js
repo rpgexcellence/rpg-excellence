@@ -22,6 +22,7 @@ export default function PortalQuickNav() {
 
   if (
     pathname === "/portal" ||
+    pathname === "/portal/executive-workspace" ||
     pathname.startsWith("/portal/business-continuity")
   ) {
     return null;

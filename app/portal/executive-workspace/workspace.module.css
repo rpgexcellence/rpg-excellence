@@ -1,0 +1,34 @@
+.workspace {
+  width: min(1280px, calc(100% - 2rem));
+  margin: 1rem auto 1.5rem;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .8rem;
+  padding: .55rem .75rem;
+  margin: 0 0 .6rem;
+  border: 1px solid #b9d5dc;
+  border-radius: .55rem;
+  background: #eaf6f7;
+  color: #234955;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  min-height: 32rem;
+  height: calc(100dvh - 9rem);
+  border: 1px solid #d7e4ed;
+  border-radius: .75rem;
+  background: #edf3f8;
+}
+
+@media (max-width: 700px) {
+  .workspace { width: calc(100% - 1rem); }
+  .frame { height: calc(100dvh - 12rem); min-height: 25rem; }
+}

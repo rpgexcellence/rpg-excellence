@@ -13,6 +13,8 @@ const nextConfig = {
     }];
   },
   outputFileTracingIncludes: {
+    "/portal/executive-workspace": ["./private-assets/executive-workspace/*"],
+
     "/api/publications/iso-9001-2026-clauses/*/download": [
       "./private-assets/RPG_ISO9001_2026_Clause_*.pdf",
     ],
