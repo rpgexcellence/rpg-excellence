@@ -16,7 +16,7 @@ const ROOT = "/portal/health-safety/workplace-inspections";
 export default async function WorkplaceInspectionEvidencePage({ params }) {
   const route = await params;
   const inspectionId = route.id;
-  const access = await requireOrganizationAccess("risk_management", "view", ROOT + "/" + inspectionId + "/evidence");
+  const access = await requireOrganizationAccess("workplace_inspections", "view", ROOT + "/" + inspectionId + "/evidence");
   await requirePlanAccess(access.user, "professional", "Health and Safety");
   const admin = createAdminClient();
   const organizationId = access.organization.id;

@@ -77,7 +77,7 @@ function href(view,filters={}){
 
 export default async function WorkplaceInspectionsPage({searchParams, central = false}){
   const params=await searchParams;
-  const base=await requireOrganizationAccess("risk_management","view",central ? CENTRAL + "?source=workplace_inspection" : ROOT);
+  const base=await requireOrganizationAccess("workplace_inspections","view",central ? CENTRAL + "?source=workplace_inspection" : ROOT);
   await requirePlanAccess(base.user,"professional","Health and Safety");
   const admin=createAdminClient();
   const org=base.organization.id;
@@ -105,7 +105,7 @@ export default async function WorkplaceInspectionsPage({searchParams, central = 
       .eq("organization_id",org).order("reference").order("id")),
     allRows(()=>admin.from("organization_sites").select("id,site_reference,site_name,status").eq("organization_id",org).order("id")),
     allRows(()=>admin.from("organization_buildings").select("id,name").eq("organization_id",org).order("id")),
-    !central ? getOrganizationAccess("internal_audit", "view") : null,
+    central ? getOrganizationAccess("nonconformity", "view") : null,
   ]);
   const peopleById=new Map(people.map(row=>[row.id,[row.first_name,row.last_name].filter(Boolean).join(" ")||row.email]));
   const person=id=>peopleById.get(id)||(id?"Company user unavailable":"Unassigned");
@@ -308,7 +308,7 @@ export default async function WorkplaceInspectionsPage({searchParams, central = 
       <Link className={p.button} href={href("findings")}>Open Workplace Inspections</Link>
     </header>
     <nav className={p.tabs + " " + p.recordTabs} aria-label="Finding source">
-      <Link href={CENTRAL}>Nonconformity Register</Link>
+      {centralAccess?.allowed && centralAccess.organization?.id === org && centralAccess.user?.id === base.user.id && <Link href={CENTRAL}>Nonconformity Register</Link>}
       <Link href={findingsHref()} aria-current="page">Workplace Inspection</Link>
     </nav>
     {findingsView}
@@ -321,8 +321,7 @@ export default async function WorkplaceInspectionsPage({searchParams, central = 
         <div><h1>Workplace Inspections</h1><p>Plan inspections, complete fieldwork and track findings through verification.</p></div></div>
       <div className={p.actions}>
         <Link className={p.button} href={href("overview")} aria-current={view==="overview"?"page":undefined}><RecordIcon name="overview"/>Inspection overview</Link>
-        {centralAccess?.allowed && centralAccess.organization?.id === org && centralAccess.user?.id === base.user.id &&
-          <Link className={p.button} href={CENTRAL+"?source=workplace_inspection"}>Central Findings &amp; Actions</Link>}
+        <Link className={p.button} href={CENTRAL+"?source=workplace_inspection"}>Central Findings &amp; Actions</Link>
         <Link className={p.button} href="/portal/tasks?view=mine&module=inspection"><RecordIcon name="person"/>My inspection work</Link>
         <Link className={p.button} href={href("zones")}><RecordIcon name="qr"/>Zone QR &amp; PPE</Link>
         <Link className={p.button} href="/portal/company/sites"><RecordIcon name="pin"/>Sites &amp; zones</Link>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import HealthSafetyHubDashboard from "../../../components/HealthSafetyHubDashboard";
 import WorkplaceInspectionBoardPanel, { loadWorkplaceInspectionBoard } from "../../../components/WorkplaceInspectionBoardPanel";
 import { createAdminClient } from "../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../lib/organization-access";
+import { getOrganizationAccess, requireOrganizationAccess } from "../../../lib/organization-access";
 import { getUserSubscription, hasPlanAccess } from "../../../lib/subscription";
 
 export const metadata = { title: "Health & Safety Dashboard | RPG Excellence" };
@@ -23,11 +23,14 @@ export default async function HealthSafetyDashboard({ searchParams }) {
   const { user, organization } = access;
   const admin = createAdminClient();
   const read = (table, fields) => readDashboardRows(admin, table, fields, "organization_id", organization.id);
-  const inspectionData = getUserSubscription(user.id).then(subscription =>
-    hasPlanAccess(subscription, "professional")
-      ? loadWorkplaceInspectionBoard({ organizationId: organization.id, access, admin })
-      : undefined
-  ).catch(error => {
+  const inspectionData = Promise.all([
+    getUserSubscription(user.id),
+    getOrganizationAccess("workplace_inspections", "view"),
+  ]).then(([subscription, inspectionAccess]) => {
+    if (!hasPlanAccess(subscription, "professional") || !inspectionAccess.allowed ||
+        inspectionAccess.organization?.id !== organization.id || inspectionAccess.user?.id !== user.id) return undefined;
+    return loadWorkplaceInspectionBoard({ organizationId: organization.id, access: inspectionAccess, admin });
+  }).catch(error => {
     console.error("Health and safety inspection calendar unavailable", error.message);
     return null;
   });
@@ -47,7 +50,7 @@ export default async function HealthSafetyDashboard({ searchParams }) {
       <h2>Workplace Inspection calendar</h2>
       {inspections === null
         ? <p>Inspection planning is currently unavailable.</p>
-        : <p>Workplace Inspection planning is available on the Professional plan. <Link href="/en/pricing#subscriptions">View access options</Link></p>}
+        : <p>Workplace Inspection planning requires Professional and Workplace Inspections access. <Link href="/en/pricing#subscriptions">View access options</Link></p>}
     </section>;
 
   return <HealthSafetyHubDashboard organisationName={organization.name} assessments={assessments} hazards={hazards}

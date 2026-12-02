@@ -91,7 +91,7 @@ function reference(prefix) {
 }
 
 async function context(minimumLevel = "contribute") {
-  const access = await requireOrganizationAccess("risk_management", minimumLevel, ROOT);
+  const access = await requireOrganizationAccess("workplace_inspections", minimumLevel, ROOT);
   await requirePlanAccess(access.user, "professional", "Health and Safety");
   return resolveInspectionAccess(createAdminClient(), access);
 }

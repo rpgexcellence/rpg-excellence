@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getOrganizationAccess } from "../../../../lib/organization-access";
 import { createClient } from "../../../../lib/supabase/server";
 import { POWRA_ROOT, powraDate, powraDecision, powraOutstanding, powraStatus, powraTime, powraViews } from "../../../../lib/powra-workflow.mjs";
 import { RecordIcon } from "../../../../components/DocumentRecordTabs";
@@ -24,7 +25,32 @@ export default async function PowraRegisterPage({ searchParams }) {
   const supabase = await createClient();
   const {data:{user}} = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=" + POWRA_ROOT);
-  const { data, error } = await supabase.from("hs_powra_assessments").select("*").eq("owner_id",user.id).order("created_at",{ascending:false});
+  const context = await getOrganizationAccess();
+  let person = context.person;
+  let permissions = context.permissions;
+  if (context.isOwner && context.user?.id === user.id) {
+    const { data } = await supabase.from("organization_people")
+      .select("id,account_type,site_id,organization_id")
+      .eq("user_id", user.id).eq("organization_id", context.organization.id)
+      .eq("account_status", "active").eq("account_type", "system")
+      .not("site_id", "is", null).limit(1).maybeSingle();
+    person = data;
+    if (data) {
+      const result = await supabase.from("organization_person_permissions").select("organization_id,module_key,access_level,scope_type")
+        .eq("person_id", data.id).eq("organization_id", context.organization.id).eq("module_key", "powra_supervision");
+      permissions = result.data;
+    }
+  }
+  const canSupervise = context.user?.id === user.id && person?.account_type === "system" && Boolean(person.site_id) &&
+    permissions?.some(permission => permission.organization_id === person.organization_id &&
+      permission.module_key === "powra_supervision" && permission.access_level === "view" && permission.scope_type === "site");
+  const siteScope = query?.scope === "site";
+  if (siteScope && !canSupervise) redirect(POWRA_ROOT);
+  const register = supabase.from("hs_powra_assessments").select("*").order("created_at", { ascending: false }).order("id");
+  const scopedRegister = siteScope
+    ? register.eq("organization_id", person.organization_id).eq("administration_location_id", person.site_id)
+    : register.eq("owner_id", user.id);
+  const { data, error } = await scopedRegister;
   if (error) throw error;
   const records = data ?? [];
   const view = Object.hasOwn(views, query?.view) ? query.view : "all";
@@ -39,6 +65,7 @@ export default async function PowraRegisterPage({ searchParams }) {
   const options = key => [...new Set(records.map(row => row[key]).filter(Boolean))].sort();
   const listHref = (next, focus) => {
     const params = new URLSearchParams({ view:next });
+    if (siteScope) params.set("scope", "site");
     if (keyword) params.set("q", keyword);
     if (site) params.set("site",site);
     if (assessor) params.set("assessor",assessor);
@@ -58,14 +85,19 @@ export default async function PowraRegisterPage({ searchParams }) {
     </section>
     <section className={styles.panel}>
       <h2><RecordIcon name="overview"/>POWRA register</h2>
+      {canSupervise && <nav className={styles.tabs} aria-label="Record scope">
+        <Link href={POWRA_ROOT} aria-current={!siteScope ? "page" : undefined}>My assessments</Link>
+        <Link href={POWRA_ROOT + "?scope=site"} aria-current={siteScope ? "page" : undefined}>Assigned site · read only</Link>
+      </nav>}
       <nav className={styles.tabs} aria-label="Register views">{Object.entries(views).map(([key,label]) =>
         <Link key={key} href={listHref(key)} aria-current={view === key && !selectedCard ? "page" : undefined}>{label}</Link>)}</nav>
       <form className={styles.filters} action={POWRA_ROOT}>
+        {siteScope && <input type="hidden" name="scope" value="site"/>}
         <input type="hidden" name="view" value={view}/>{selectedCard && <input type="hidden" name="focus" value={selectedCard[2]}/>}
         <label>Search<input name="q" type="search" defaultValue={keyword} placeholder="Reference, task, location or assessor"/></label>
         <label>Site<select name="site" defaultValue={site}><option value="">All sites</option>{options("site_location").map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Assessor<select name="assessor" defaultValue={assessor}><option value="">All assessors</option>{options("completed_by").map(value => <option key={value}>{value}</option>)}</select></label>
-        <button className={styles.primary}>Apply</button><Link className={styles.button} href={POWRA_ROOT}>Clear</Link>
+        <button className={styles.primary}>Apply</button><Link className={styles.button} href={POWRA_ROOT + (siteScope ? "?scope=site" : "")}>Clear</Link>
       </form>
       {filtered.length ? <div className={styles.tableWrap}><table className={styles.table}>
         <thead><tr>{headings.map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>

@@ -64,7 +64,7 @@ function inspectionReference() {
 }
 
 async function authorisedContext(minimumLevel = "contribute") {
-  const context = await requireOrganizationAccess("risk_management", minimumLevel, ROOT);
+  const context = await requireOrganizationAccess("workplace_inspections", minimumLevel, ROOT);
   await requirePlanAccess(context.user, "professional", "Health and Safety");
   return context;
 }

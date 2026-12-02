@@ -17,7 +17,7 @@ const ROOT = "/portal/health-safety/workplace-inspections";
 
 export default async function NewWorkplaceInspectionProgrammePage() {
   const access = await requireOrganizationAccess(
-    "risk_management",
+    "workplace_inspections",
     "contribute",
     ROOT + "/programmes/new",
   );

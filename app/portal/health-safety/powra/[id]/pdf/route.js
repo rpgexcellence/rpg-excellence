@@ -14,7 +14,7 @@ export async function GET(_request,{params}) {
   if (!user) return new Response("Sign in to download the assessment.",{status:401});
   await requirePlanAccess(user,"professional","POWRA");
   const {data:item,error} = await supabase.from("hs_powra_assessments").select("*")
-    .eq("id",id).eq("owner_id",user.id).maybeSingle();
+    .eq("id",id).maybeSingle();
   if (error) return new Response("Unable to load assessment.",{status:500});
   if (!item) return new Response("Assessment not found",{status:404});
 

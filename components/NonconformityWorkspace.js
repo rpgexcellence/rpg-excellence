@@ -194,7 +194,7 @@ function NonconformityWorkspaceInner({snapshot:initialSnapshot,initialView="regi
   useEffect(() => {
     if (trail.length && detailRef.current?.open) detailRef.current.querySelector("#ncw-detail-title")?.focus();
   }, [trail.length]);
-  function openManual(){if(!snapshot.canCreate){setError("Create/edit permission for Internal Audit is required to raise a finding.");return;}window.location.assign("/portal/internal-audit-actions/new");}
+  function openManual(){if(!snapshot.canCreate){setError("Create/edit permission for Nonconformity is required to raise a finding.");return;}window.location.assign("/portal/internal-audit-actions/new");}
   function closeManual(){manualRef.current.close();}
   useEffect(()=>{if(pageMode||initialHandled.current)return;initialHandled.current=true;if(initialRaise)openManual();else if(initialRecordId){const row=a.rows.find(r=>r.id===initialRecordId);if(row)openRecord(row);}},[]);
   useEffect(()=>{const created=event=>{if(event.detail?.userId===scope.userId && event.detail?.organizationId===scope.organizationId)refresh(true);};window.addEventListener("rpg-nc-record-created",created);return()=>window.removeEventListener("rpg-nc-record-created",created);},[scopeId]);

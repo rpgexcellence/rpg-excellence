@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { executiveWorkspacePersonMode } from "../../../../../../lib/executive-workspace-access";
 import ProfessionalFunctionIcon from "../../../../../../components/ProfessionalFunctionIcon";
 import {
-  ACCESS_LEVELS,
+  PLATFORM_ACCESS_DETAILS,
+  STANDARD_PLATFORM_ACCESS,
+  platformAccessLevels,
   AUTHORISATION_STATUSES,
   PLATFORM_MODULES,
   PROFESSIONAL_FUNCTIONS,
@@ -24,8 +26,8 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
   const [personResult, peopleResult, functionsResult, permissionsResult] = await Promise.all([
     admin.from("organization_people").select("*").eq("id", personId).eq("organization_id", organization.id).maybeSingle(),
     admin.from("organization_people").select("id,first_name,last_name,position").eq("organization_id", organization.id).neq("id", personId).order("last_name"),
-    admin.from("organization_person_authorizations").select("*").eq("person_id", personId),
-    admin.from("organization_person_permissions").select("*").eq("person_id", personId),
+    admin.from("organization_person_authorizations").select("*").eq("person_id", personId).eq("organization_id", organization.id),
+    admin.from("organization_person_permissions").select("*").eq("person_id", personId).eq("organization_id", organization.id),
   ]);
 
   const {sites,departments} = await loadCompanyStructure(organization.id);
@@ -107,12 +109,13 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
           </section>
 
           <section className="editSection">
-            <header><span>03</span><div><h2>Platform permissions</h2><p>Access is controlled independently for every module. Select “No access” to remove a module. Asset Management is available to System Users on Professional or above; only a company Super Administrator can allocate access.</p></div></header>
+            <header><span>03</span><div><h2>Platform permissions</h2><p>Select “No access” to remove an assignable module. Standard access and protected grants are shown for reference. Asset Management is available to System Users on Professional or above; only a company Super Administrator can allocate access.</p></div></header>
             <div className="permissionGrid">
               {PLATFORM_MODULES.map(([key, label]) => {
+                if (Object.hasOwn(STANDARD_PLATFORM_ACCESS, key)) return <label key={key}><span>{label}</span><small>{STANDARD_PLATFORM_ACCESS[key]}</small></label>;
                 const protectedPermission = editingSelf && key === "people_access";
                 if (key === "asset_management" && person.account_type !== "system") return <label key={key}><span>{label}</span><input type="hidden" name="module_asset_management" value="none" /><select disabled defaultValue="none"><option value="none">System User account required</option></select></label>;
-                return <label key={key}><span>{label}{protectedPermission ? " · protected" : ""}</span>{protectedPermission && <input type="hidden" name={`module_${key}`} value="admin" />}<select name={protectedPermission ? undefined : `module_${key}`} defaultValue={protectedPermission ? "admin" : permissionByKey.get(key)?.access_level || "none"} disabled={protectedPermission}>{ACCESS_LEVELS.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select></label>;
+                return <label key={key}><span>{label}{protectedPermission ? " · protected" : ""}</span>{PLATFORM_ACCESS_DETAILS[key] && <small>{PLATFORM_ACCESS_DETAILS[key]}</small>}{protectedPermission && <input type="hidden" name={`module_${key}`} value="admin" />}<select name={protectedPermission ? undefined : `module_${key}`} defaultValue={protectedPermission ? "admin" : permissionByKey.get(key)?.access_level || "none"} disabled={protectedPermission}>{platformAccessLevels(key).map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select></label>;
               })}
               <label>
                 <span>Executive Workspace · protected</span>

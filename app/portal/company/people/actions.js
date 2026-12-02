@@ -11,6 +11,7 @@ import {
   ACCESS_LEVELS,
   AUTHORISATION_STATUSES,
   PLATFORM_MODULES,
+  STANDARD_PLATFORM_ACCESS,
   PROFESSIONAL_FUNCTIONS,
 } from "../../../../lib/people-access";
 import { sendQrInvitation } from "../../../../lib/people-onboarding-email";
@@ -180,14 +181,16 @@ export async function createPersonInvitation(
       )
     : requestedFunctions;
 
-  const permissions = PLATFORM_MODULES.map(
+  const permissions = PLATFORM_MODULES.filter(([key]) => !Object.hasOwn(STANDARD_PLATFORM_ACCESS, key)).map(
     ([moduleKey]) => {
       const submittedLevel = clean(
         formData.get(`module_${moduleKey}`),
         20
       );
 
-      const accessLevel = moduleKey === "asset_management" && accountType !== "system"
+      const accessLevel = moduleKey === "powra_supervision"
+        ? accountType === "system" && submittedLevel === "view" ? "view" : "none"
+        : moduleKey === "asset_management" && accountType !== "system"
         ? "none"
         : isSuperAdministrator
         ? "admin"
@@ -199,7 +202,7 @@ export async function createPersonInvitation(
         organization_id: organization.id,
         module_key: moduleKey,
         access_level: accessLevel,
-        scope_type: "organisation",
+        scope_type: moduleKey === "powra_supervision" ? "site" : "organisation",
         scope_values: [],
         granted_by: user.id,
       };
@@ -684,18 +687,20 @@ export async function updatePersonAccess(formData) {
     if (error) redirect(`/portal/company/people/${person.id}/edit?error=authorisations`);
   }
 
-  const permissionRows = PLATFORM_MODULES.map(([moduleKey]) => {
+  const permissionRows = PLATFORM_MODULES.filter(([key]) => !Object.hasOwn(STANDARD_PLATFORM_ACCESS, key)).map(([moduleKey]) => {
     const submittedLevel = clean(formData.get(`module_${moduleKey}`), 20);
+    if (!formData.has(`module_${moduleKey}`) && ["nonconformity", "workplace_inspections", "powra_supervision"].includes(moduleKey)) return null;
+    const powraLevel = person.account_type === "system" && submittedLevel === "view" ? "view" : "none";
     return {
       organization_id: organization.id,
       person_id: person.id,
       module_key: moduleKey,
-      access_level: moduleKey === "asset_management" && person.account_type !== "system" ? "none" : editingSelf && moduleKey === "people_access" ? "admin" : allowedLevels.has(submittedLevel) ? submittedLevel : "none",
-      scope_type: "organisation",
+      access_level: moduleKey === "powra_supervision" ? powraLevel : moduleKey === "asset_management" && person.account_type !== "system" ? "none" : editingSelf && moduleKey === "people_access" ? "admin" : allowedLevels.has(submittedLevel) ? submittedLevel : "none",
+      scope_type: moduleKey === "powra_supervision" ? "site" : "organisation",
       scope_values: [],
       granted_by: user.id,
     };
-  });
+  }).filter(Boolean);
   const { error: permissionsError } = await admin.from("organization_person_permissions").upsert(permissionRows, { onConflict: "person_id,module_key" });
   if (permissionsError) redirect(`/portal/company/people/${person.id}/edit?error=permissions`);
 

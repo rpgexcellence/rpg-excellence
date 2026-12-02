@@ -16,6 +16,9 @@ const routes = {
   asset_management: "/portal/asset-management",
   dashboard: "/portal/my-access",
   internal_audit: "/portal/internal-audits",
+  nonconformity: "/portal/internal-audit-actions",
+  workplace_inspections: "/portal/health-safety/workplace-inspections",
+  powra_supervision: "/portal/health-safety/powra?scope=site",
   capa_8d: "/portal/rca",
   supplier_assurance: "/portal/suppliers",
   risk_management: "/portal/health-safety/risk-assessment",
@@ -38,8 +41,8 @@ export default async function MyAccessPage({ searchParams }) {
   const departmentName=structure.departments.find(d=>d.id===context.person.department_id)?.name||context.person.department;
   const activeFunctions = context.functions.filter((item) => item.status === "authorised" && (!item.expires_at || item.expires_at >= new Date().toISOString().slice(0, 10)));
   const portal=await getPortalAccess(context.user);
-  const groupFor={internal_audit:"audits",capa_8d:"capa",supplier_assurance:"suppliers",asset_management:"assets",risk_management:"health",business_continuity:"bcp",information_security:"isms",documents:"evidence",assessments:"assessments",reports:"reports",people_access:"people",incidents:"incidents"};
-  const accessible = context.permissions.filter((item) => item.module_key!=="documents" && item.access_level !== "none" && (!groupFor[item.module_key]||portal.workspaceGroups?.includes(groupFor[item.module_key])));
+  const groupFor={internal_audit:"audits",nonconformity:"nonconformity",workplace_inspections:"inspection",capa_8d:"capa",supplier_assurance:"suppliers",asset_management:"assets",risk_management:"health",business_continuity:"bcp",information_security:"isms",documents:"evidence",assessments:"assessments",reports:"reports",people_access:"people",incidents:"incidents"};
+  const accessible = context.permissions.filter((item) => !["dashboard","training","documents"].includes(item.module_key) && (item.module_key !== "powra_supervision" || portal.powraSupervision) && item.access_level !== "none" && (!groupFor[item.module_key]||portal.workspaceGroups?.includes(groupFor[item.module_key])));
   accessible.push({id:"standard-documents",module_key:"documents",access_level:"view"});
   return <main className="maPage"><style>{styles}</style><div className="maShell">
     <header className="maTop"><div><span>RPG EXCELLENCE · AUTHORISED USER</span><h1>Welcome, {context.person.first_name}</h1><p>{context.organization.name} · {context.person.position || "Company user"}</p></div><form action="/auth/signout" method="post"><button>Sign out</button></form></header>

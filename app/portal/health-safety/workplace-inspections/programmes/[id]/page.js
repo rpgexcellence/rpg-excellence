@@ -33,7 +33,7 @@ export default async function WorkplaceInspectionProgrammePage({ params, searchP
   const route = await params;
   const query = await searchParams;
   const programmeId = route.id;
-  const access = await requireOrganizationAccess("risk_management", "view", ROOT + "/programmes/" + programmeId);
+  const access = await requireOrganizationAccess("workplace_inspections", "view", ROOT + "/programmes/" + programmeId);
   await requirePlanAccess(access.user, "professional", "Health and Safety");
 
   const admin = createAdminClient();
