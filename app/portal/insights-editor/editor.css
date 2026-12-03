@@ -1,0 +1,21 @@
+.ic-editor { min-height: 100vh; padding-block: 28px 42px; }
+.ic-editor-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.ic-editor-title :is(h1,h2) { margin: 0; }
+.ic-editor-tabs { margin-block: 18px; }
+.ic-editor-tabs [aria-current="page"] { background: var(--navy); color: white; }
+.ic-editor-panel { background: white; border: 1px solid var(--line); border-radius: 12px; padding: clamp(12px, 2vw, 23px); margin-block: 14px; }
+.ic-editor-panel h2 { margin-block: 0 10px; }
+.ic-editor-table { overflow-x: auto; }
+.ic-editor-table table { min-width: 660px; width: 100%; border-collapse: collapse; text-align: left; }
+.ic-editor-table :is(th,td) { padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.ic-editor-table td:nth-last-child(2) { text-transform: capitalize; }
+.ic-editor-form { display: grid; gap: 12px; max-width: 780px; margin-top: 15px; }
+.ic-editor-form label:not(.ic-editor-check), .ic-editor-featured label { display: grid; gap: 4px; font-weight: 650; }
+.ic-editor-form :is(input:not([type="checkbox"]),textarea,select), .ic-editor-featured select {
+  min-width: 0; background: white; color: var(--ink); padding: 7px 8px;
+  border: 1px solid #c9d8e6; border-radius: 6px; font: inherit; font-weight: 400;
+}
+.ic-editor-form fieldset { border: 1px solid var(--line); border-radius: 6px; }
+.ic-editor-check { display: inline-flex; gap: 5px; align-items: center; margin: 3px 12px 3px 0; }
+.ic-editor-featured { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.ic-editor-featured label { max-width: 100%; }
