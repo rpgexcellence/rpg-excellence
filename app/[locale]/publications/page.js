@@ -26,17 +26,29 @@ const books = [
 
 const categories = [
   { id: "global-iso-9001-guide", title: "Global ISO 9001:2026 Guide and Toolkit" },
-  { id: "internal-auditing", title: "Internal auditing", books: [auditGuide.slug] },
+  { id: "internal-auditing", title: "Internal auditing", compact: true, books: [auditGuide.slug] },
   { id: "quality-improvement", title: "Quality improvement", description: "Workbooks for problem solving, corrective action and performance improvement." },
   { id: "clause-guides", title: "ISO 9001:2026 clause guides", description: "Seven standalone guides at £4.99 each, with scenarios, worksheets and two poster annexes per guide." },
   { id: "iso-quality-management", title: "ISO 9001 guides and collections", books: ["decoding-iso-9001-2026", "iso-9001-2026-technical-insights"] },
   { id: "environmental-management", title: "Environmental management", books: ["decoding-environmental-aspects", "decoding-iso-14001-2026"] },
-  { id: "laboratory-competence", title: "Laboratory competence", books: ["decoding-iso-17025-2017"] },
+  { id: "laboratory-competence", title: "Laboratory competence", compact: true, books: ["decoding-iso-17025-2017"] },
 ];
+
+function LaboratoryGuideBanner() {
+  return <div className={styles.laboratoryBanner} aria-hidden="true">
+    <img className={styles.laboratoryBannerLogo} src="/rpg-excellence-logo.png" alt="" width="2172" height="724" loading="lazy" />
+    <div className={styles.laboratoryBannerArt}>
+      <span>Decoding ISO/IEC</span>
+      <strong>17025:2017</strong>
+      <span>Testing &amp; calibration</span>
+    </div>
+  </div>;
+}
 
 function BookCard({ locale, book }) {
   return <article className={styles.card}>
-    {book.image && <img className={book.portrait ? styles.cardCover : styles.cardImage} src={book.image} alt={book.title + " cover"} />}
+    {book.slug === "decoding-iso-17025-2017" ? <LaboratoryGuideBanner /> :
+      book.image && <img className={book.portrait ? styles.cardCover : styles.cardImage} src={book.image} alt={book.title + " cover"} />}
     <div className={styles.cardText}>
       <h3>{book.title}</h3>
       {book.subtitle && <p>{book.subtitle}</p>}
@@ -59,7 +71,7 @@ export default async function Page({ params }) {
       <span className="kicker">RPG EXCELLENCE · DIGITAL PUBLICATIONS</span>
       <h1>Practical publications</h1>
       <p style={{fontSize:19}}>Practitioner workbooks and independent ISO guides for quality, environmental, laboratory and internal audit teams.</p>
-      {categories.map(({ id, title, description, books: slugs }) => <section key={id} className={styles.section} aria-labelledby={id}>
+      {categories.map(({ id, title, description, compact, books: slugs }) => <section key={id} className={styles.section} aria-labelledby={id}>
         <h2 id={id}>{title}</h2>
         {description && <p>{description}</p>}
         {id === "global-iso-9001-guide" ? <article className={styles.globalGuideHero}>
@@ -72,7 +84,7 @@ export default async function Page({ params }) {
             <Link className="button" href={`/${locale}/publications/${globalGuide.slug}`}>View &amp; purchase</Link>
           </div>
           <img src={globalGuide.image} alt="Front cover of the Global ISO 9001:2026 Guide" width="252" height="326" />
-        </article> : <div className={id === "internal-auditing" ? `${styles.grid} ${styles.compactGrid}` : styles.grid}>
+        </article> : <div className={compact ? `${styles.grid} ${styles.compactGrid}` : styles.grid}>
           {id === "quality-improvement" && <>
             <BookCard locale={locale} book={{
               ...workbook, title: workbook.name, desc: workbook.description, pages: 32, portrait: true,
