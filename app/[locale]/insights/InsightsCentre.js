@@ -26,6 +26,9 @@ function words(text) {
 }
 
 function relevance(edition, query) {
+  const explicitIssue = query.trim().match(/^issue\s*#?\s*(\d+)$/i);
+  if (explicitIssue) return Number(explicitIssue[1]) === Number(edition.number) ? 12 : -1;
+
   const title = edition.title.toLowerCase();
   const text = [
     title, edition.description, ...edition.categories, ...edition.tags,
