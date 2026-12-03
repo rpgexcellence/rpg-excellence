@@ -18,3 +18,7 @@
 .instructions p,.muted,.status{font-size:.9rem}
 @media(max-width:1050px){.layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"selector" "instructions" "workspace"}.instructions ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}}
 @media(max-width:600px){.columns,.instructions ol{grid-template-columns:minmax(0,1fr)}}
+.controls .primaryAction{color:#fff;background:#116452;border-color:#116452}.controls button:disabled{opacity:.66;cursor:wait}
+.strategy{display:grid;gap:12px}.strategy h3{margin-top:10px}.actionList{padding-left:1.45rem}.actionList li{padding-bottom:7px}
+.evidence{display:grid;gap:8px;margin:12px 0 0}.evidence>div{padding:9px 0;border-top:1px solid #d9e5ec}
+.evidence dt{font-weight:700}.evidence dd{margin:3px 0 0;overflow-wrap:anywhere}.evidence ul{margin:6px 0}

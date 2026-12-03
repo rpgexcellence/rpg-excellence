@@ -1,13 +1,16 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {CATALOGUE_URL, campaignLink, catalogue, categories, publicationFor, readCatalogue, savedKey} from '../../../lib/publication-discovery.mjs';
 import styles from './publication-discovery.module.css';
+import PublicationMarketingStrategy, {collectMarketingEvidence} from './PublicationMarketingStrategy';
+import {buildPublicationStrategy} from '../../../lib/publication-marketing-strategy.mjs';
 
 const steps = [
   ['audience', 'Audience', 'Choose a publication and buyer', 'Pick a guide and choose a likely reader. Check what would help them decide to buy.'],
   ['search', 'Search discovery', 'Check Google and Amazon', 'Try the buyer’s search phrase, then the exact title. Check the author and edition on Amazon.'],
   ['linkedin', 'LinkedIn', 'Try a LinkedIn post', 'Review the draft, pick where to post and publish it with the tracked RPG link.'],
+  ['strategy', 'Marketing strategy', 'Generate a marketing strategy', 'Collect evidence and build a campaign plan for the selected buyer.'],
   ['results', 'Test results', 'Record the results', 'Use the same dates for search clicks, LinkedIn visits and sales. Enter Amazon orders separately.'],
 ];
 
@@ -30,6 +33,10 @@ export default function PublicationDiscovery({accountId}) {
   const [variant, setVariant] = useState('v1');
   const [status, setStatus] = useState('');
   const [records, setRecords] = useState({});
+  const [analysis, setAnalysis] = useState(null);
+  const [running, setRunning] = useState(false);
+  const analysisRequest = useRef(null);
+  useEffect(() => () => analysisRequest.current?.abort(), []);
   const storageKey = 'rpg-publication-discovery-v1:' + accountId;
 
   useEffect(() => {
@@ -68,6 +75,8 @@ export default function PublicationDiscovery({accountId}) {
     'Explore the guide on RPG Excellence: ' + tracked].join('\n\n');
   const resultKey = savedKey(publication.slug);
   const saved = records[resultKey] || {};
+  const strategyKey = publication.slug + ':' + buyer;
+  const currentAnalysis = analysis?.key === strategyKey ? analysis : null;
   const groups = new Map();
   for (const row of entries) {
     const group = row[2];
@@ -76,6 +85,18 @@ export default function PublicationDiscovery({accountId}) {
   }
 
   function open(step) {setView(step);setStatus('');}
+  async function generateStrategy() {
+    open('strategy');
+    analysisRequest.current?.abort();
+    const controller = new AbortController();
+    analysisRequest.current = controller;
+    setRunning(true);
+    setAnalysis(null);
+    const evidence = await collectMarketingEvidence(publication.slug, controller.signal);
+    if (controller.signal.aborted) return;
+    setAnalysis({key: strategyKey, evidence, plan: buildPublicationStrategy({publication, buyer, saved, ...evidence})});
+    setRunning(false);
+  }
   async function copy(field, success) {
     const input = document.getElementById(field);
     try {await navigator.clipboard.writeText(input.value);setStatus(success);}
@@ -97,7 +118,7 @@ export default function PublicationDiscovery({accountId}) {
   return <section className={styles.layout} aria-label="Publication discovery">
     <div className={styles.selector}>
       <label htmlFor="discovery-publication">Publication</label>
-      <select id="discovery-publication" value={publication.slug} onChange={event => {
+      <select id="discovery-publication" disabled={running} value={publication.slug} onChange={event => {
         setSelected(event.target.value);setBuyer(0);setStatus('');
       }}>
         {[...groups].map(([group, rows]) => <optgroup key={group} label={categories[group][0]}>
@@ -105,6 +126,9 @@ export default function PublicationDiscovery({accountId}) {
         </optgroup>)}
       </select>
       <p className={styles.muted} role="status">{entries.length} publications · {catalogueState}</p>
+      <div className={styles.controls}><button className={styles.primaryAction} type="button" disabled={running} onClick={generateStrategy}>
+        {running ? 'Collecting evidence…' : 'Generate marketing strategy'}
+      </button></div>
     </div>
     <aside className={styles.instructions} aria-labelledby="discovery-guide">
       <h2 id="discovery-guide">How to run the test</h2>
@@ -119,7 +143,7 @@ export default function PublicationDiscovery({accountId}) {
       {view === 'audience' && <div className={styles.card}>
         <h2>{publication.title}</h2><p>{publication.pitch}</p>
         <div className={styles.controls} aria-label="Buyer profiles">
-          {publication.buyers.map(([name], i) => <button key={name} type="button" aria-pressed={i === buyer} onClick={() => setBuyer(i)}>{name}</button>)}
+          {publication.buyers.map(([name], i) => <button key={name} type="button" aria-pressed={i === buyer} disabled={running} onClick={() => setBuyer(i)}>{name}</button>)}
         </div>
         <div className={styles.columns}><div><h3>Why they would buy</h3><p>{need}</p></div><div><h3>What would help them decide</h3><p>{proof}</p></div></div>
         <div className={styles.controls}><button type="button" onClick={() => open('search')}>Test their search phrases</button></div>
@@ -150,6 +174,12 @@ export default function PublicationDiscovery({accountId}) {
           <div className={styles.controls}><button type="button" onClick={() => copy('discovery-post', 'Draft copied.')}>Copy draft</button></div>
         </div>
       </div>}
+      {view === 'strategy' && (currentAnalysis
+        ? <PublicationMarketingStrategy result={currentAnalysis} tracked={tracked} copy={copy}/>
+        : <section className={styles.card} aria-busy={running}>
+            <h2>{running ? 'Collecting evidence' : 'Marketing strategy'}</h2>
+            <p>{running ? 'Checking the book page, sitemap and available reporting connections.' : 'Generate a plan for the selected publication and buyer. The tool checks the page and connected data automatically.'}</p>
+          </section>)}
       {view === 'results' && <form className={styles.card} key={resultKey} onSubmit={save}>
         <h2>{publication.title}</h2><p>Enter the figures for the same reporting period. Leave unknown values blank.</p>
         <div className={styles.columns}>
@@ -165,7 +195,7 @@ export default function PublicationDiscovery({accountId}) {
         <div className={styles.controls}><button type="submit">Save test results</button></div>
       </form>}
       {status && <p role="status" className={styles.status}>{status}</p>}
-      <p className={styles.muted}>Buyer profiles are hypotheses. Results are entered manually and saved in this browser.</p>
+      <p className={styles.muted}>Buyer profiles are hypotheses. Optional test results are saved in this browser.</p>
     </div>
   </section>;
 }
