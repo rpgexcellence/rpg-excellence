@@ -1,0 +1,433 @@
+{
+  "036": {
+    "categories": [
+      "Leadership & governance",
+      "Auditing & assurance",
+      "Health & safety"
+    ],
+    "tags": [
+      "Leadership",
+      "Internal auditing",
+      "Workplace inspections",
+      "Scenario-based training"
+    ],
+    "image": "/insights/one-decision-three-conversations.webp"
+  },
+  "035": {
+    "categories": [
+      "RPG Intelligence",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "Assets",
+      "QR codes",
+      "Maintenance",
+      "Calibration"
+    ],
+    "image": "/insights/asset-management-point-of-work.png"
+  },
+  "034": {
+    "categories": [
+      "Quality management",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "Quality performance",
+      "KPIs",
+      "Business results"
+    ],
+    "image": "/insights/quality-powering-performance.png"
+  },
+  "033": {
+    "categories": [
+      "Quality management",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "ISO 9001",
+      "ISO 10010",
+      "Quality culture"
+    ],
+    "image": "/insights/quality-culture-speaking-up.png"
+  },
+  "032": {
+    "categories": [
+      "Quality management",
+      "Auditing & assurance"
+    ],
+    "tags": [
+      "ISO 9001:2026",
+      "Management review",
+      "Evidence"
+    ],
+    "image": "/publications/iso-9001-2026-technical-insights-cover.png"
+  },
+  "031": {
+    "categories": [
+      "Health & safety",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "Safety reporting",
+      "Incidents",
+      "Near misses"
+    ],
+    "image": "/pricing/scan-check-report-poster.webp"
+  },
+  "030": {
+    "categories": [
+      "Quality management",
+      "Auditing & assurance"
+    ],
+    "tags": [
+      "ISO/IEC 17025",
+      "Calibration",
+      "Testing"
+    ],
+    "image": "/images/publications/iso17025-revision-2-1.webp"
+  },
+  "029": {
+    "categories": [
+      "Auditing & assurance",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "Offline audits",
+      "ISO 19011",
+      "Mobile fieldwork"
+    ],
+    "image": "/insights/offline-audit-fieldwork-1280.png"
+  },
+  "028": {
+    "categories": [
+      "RPG Intelligence",
+      "Information security"
+    ],
+    "tags": [
+      "Governed API access",
+      "Data access",
+      "Least privilege"
+    ],
+    "image": "/insights/enterprise_integration_1280x720.png"
+  },
+  "027": {
+    "categories": [
+      "RPG Intelligence",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "Assets",
+      "Maintenance",
+      "Evidence"
+    ],
+    "image": "/insights/beyond-the-asset-register-1280.png"
+  },
+  "026": {
+    "categories": [
+      "Environment & sustainability"
+    ],
+    "tags": [
+      "ISO 14001:2026",
+      "Environment"
+    ],
+    "image": "/images/publications/iso-14001-2026-launch-poster.webp"
+  },
+  "025": {
+    "categories": [
+      "Quality management",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "ISO 9001:2026",
+      "Leadership",
+      "Transition"
+    ],
+    "image": "/insights/iso9001-2026-guide-overview.png"
+  },
+  "024": {
+    "categories": [
+      "Business continuity"
+    ],
+    "tags": [
+      "ISO 22301",
+      "BIA",
+      "Recovery objectives"
+    ],
+    "image": "/insights/bcp-module6-bia-register.png"
+  },
+  "023": {
+    "categories": [
+      "Business continuity",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "ISO 22301",
+      "Disruption scenarios",
+      "Risk register"
+    ],
+    "image": "/insights/bcp-module5-hazard-screening.png"
+  },
+  "022": {
+    "categories": [
+      "Business continuity",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "ISO 22301",
+      "RACI",
+      "Authority"
+    ],
+    "image": "/insights/bcp-module-4-core-processes.png"
+  },
+  "021": {
+    "categories": [
+      "Quality management",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "CAPA",
+      "Root cause analysis",
+      "Effectiveness"
+    ],
+    "image": "/insights/04-stop-the-pass-rca-case-study.png"
+  },
+  "020": {
+    "categories": [
+      "Business continuity"
+    ],
+    "tags": [
+      "ISO 22301",
+      "Context",
+      "Interested parties"
+    ],
+    "image": "/insights/bcp-module-3-interested-parties.png"
+  },
+  "019": {
+    "categories": [
+      "Auditing & assurance",
+      "Leadership & governance",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "Supplier assurance",
+      "Quality",
+      "Due diligence"
+    ],
+    "image": "/insights/supplier-assurance-management-board.png"
+  },
+  "018": {
+    "categories": [
+      "Business continuity",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "ISO 22301",
+      "Business continuity",
+      "Site profile"
+    ],
+    "image": "/insights/business-continuity-module-1-launch.png"
+  },
+  "017": {
+    "categories": [
+      "Business continuity"
+    ],
+    "tags": [
+      "ISO 22301",
+      "BCP",
+      "Recovery",
+      "Exercises"
+    ],
+    "image": "/insights/iso-22301-business-continuity-readiness.png"
+  },
+  "016": {
+    "categories": [
+      "Leadership & governance",
+      "Health & safety"
+    ],
+    "tags": [
+      "MOC",
+      "PSSR",
+      "Change management"
+    ],
+    "image": "/insights/management-of-change-assurance.png"
+  },
+  "015": {
+    "categories": [
+      "Health & safety"
+    ],
+    "tags": [
+      "Permit to work",
+      "Control of work",
+      "Isolations"
+    ],
+    "image": "/insights/permit-to-work-control.png"
+  },
+  "014": {
+    "categories": [
+      "Health & safety"
+    ],
+    "tags": [
+      "POWRA",
+      "Stop work",
+      "Risk assessment"
+    ],
+    "image": "/insights/powra-point-of-work.png"
+  },
+  "013": {
+    "categories": [
+      "Information security"
+    ],
+    "tags": [
+      "ISO/IEC 27001",
+      "ISMS",
+      "Statement of Applicability",
+      "SoA"
+    ],
+    "image": "/images/isms-hub-command-centre.png"
+  },
+  "012": {
+    "categories": [
+      "Health & safety",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "Risk assessment",
+      "Competence",
+      "Training"
+    ],
+    "image": "/images/health-safety-dashboard-team.webp"
+  },
+  "011": {
+    "categories": [
+      "Leadership & governance",
+      "Health & safety"
+    ],
+    "tags": [
+      "Risk matrix",
+      "5×5 risk heat map",
+      "Likelihood"
+    ],
+    "image": "/images/health-safety-dashboard-kpis.webp"
+  },
+  "010": {
+    "categories": [
+      "Health & safety",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "Risk assessment",
+      "Controls",
+      "Exposure"
+    ],
+    "image": "/audit-journey/fieldwork.png"
+  },
+  "009": {
+    "categories": [
+      "Health & safety",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "Health & Safety Hub",
+      "Occupational risk",
+      "Competence"
+    ],
+    "image": "/images/health-safety-dashboard-team.webp"
+  },
+  "008": {
+    "categories": [
+      "Auditing & assurance",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "ISO 19011",
+      "Audit programme",
+      "Corrective action"
+    ],
+    "image": "/internal-audit-glance/command-centre.png"
+  },
+  "007": {
+    "categories": [
+      "Quality management",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "8D",
+      "Root cause analysis",
+      "D4 profiling"
+    ],
+    "image": "/insights/04-stop-the-pass-rca-case-study.png"
+  },
+  "006": {
+    "categories": [
+      "Quality management",
+      "Auditing & assurance",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "ISO/IEC 17024",
+      "Certification of persons",
+      "Readiness"
+    ],
+    "image": "/images/how-it-works/laboratory.webp"
+  },
+  "005": {
+    "categories": [
+      "Quality management",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "CAPA",
+      "8D",
+      "Corrective action"
+    ],
+    "image": "/images/publications/8d-that-works.webp"
+  },
+  "004": {
+    "categories": [
+      "Health & safety",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "ISO 45001",
+      "OH&S",
+      "Worker participation"
+    ],
+    "image": "/images/health-safety-dashboard-team.webp"
+  },
+  "003": {
+    "categories": [
+      "Environment & sustainability",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "ISO 14001:2026",
+      "Compliance obligations",
+      "Environmental performance"
+    ],
+    "image": "/images/publications/iso-14001-2026-launch-poster.webp"
+  },
+  "002": {
+    "categories": [
+      "Quality management",
+      "RPG Intelligence"
+    ],
+    "tags": [
+      "ISO 9001:2015",
+      "Quality management",
+      "Readiness"
+    ],
+    "image": "/insights/iso9001-2026-guide-overview.png"
+  },
+  "001": {
+    "categories": [
+      "RPG Intelligence",
+      "Leadership & governance"
+    ],
+    "tags": [
+      "RPG Excellence",
+      "Assurance",
+      "Responsible AI"
+    ],
+    "image": "/images/about/rpg-assurance-team-1280.png"
+  }
+}
