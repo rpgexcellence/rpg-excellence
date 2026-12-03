@@ -80,7 +80,7 @@ export default async function Pricing({ params, searchParams }) {
   const { locale } = await params;
   const query = await searchParams;
   if (!locales.includes(locale)) notFound();
-  const initialTab = query?.tab === "training" ? "training" : query?.upgrade || query?.plan ? "individual" : "business";
+  const initialTab = query?.tab === "training" ? "training" : query?.tab === "individual" || query?.upgrade || query?.plan ? "individual" : "business";
   const [scenarioTrainingReady, hasOwnerAccess] = await Promise.all([scenarioTrainingIsReady(), hasOwnerTrainingAccess()]);
   return <PageShell locale={locale}><JsonLd data={courseListSchema} /><PricingExperience locale={locale} initialTab={initialTab} scenarioTrainingReady={scenarioTrainingReady} hasOwnerAccess={hasOwnerAccess} /></PageShell>;
 }
