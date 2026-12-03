@@ -57,7 +57,7 @@ function PublicationCarousel({ books, productPath }) {
       aria-controls={stripId} disabled={edges.start} onClick={() => move(-1)}>
       <span aria-hidden="true">‹</span>
     </button>
-    <div className={styles["book-row"]} id={stripId}>
+    <div className={styles["book-row"]} id={stripId} ref={strip}>
       {books.map((book, index) => <Link className={`${styles["book-object"]} ${book.landscape ? styles["shelf-landscape"] : ""}`}
         href={productPath(book.slug)} aria-label={book.title} key={book.slug} prefetch={false}>
         <Cover book={book} eager={index < 4} />
