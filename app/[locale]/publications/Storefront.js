@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./storefront.module.css";
 
 const auditSlug = "decoding-iso-19011-2026";
@@ -18,6 +18,56 @@ function Cover({ book, eager = false }) {
   );
   if (book.image) return <img className={styles.cover} src={book.image} alt="" loading={eager ? "eager" : "lazy"} />;
   return <div className={`${styles.cover} ${styles.coverFallback}`} aria-hidden="true">{book.title}</div>;
+}
+
+function PublicationCarousel({ books, productPath }) {
+  const stripId = useId();
+  const strip = useRef(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+
+  useEffect(() => {
+    const element = strip.current;
+    const syncEdges = () => {
+      const start = element.scrollLeft <= 1;
+      const end = element.scrollWidth - element.clientWidth - element.scrollLeft <= 1;
+      setEdges(previous => previous.start === start && previous.end === end ? previous : { start, end });
+    };
+
+    const observer = new ResizeObserver(syncEdges);
+    observer.observe(element);
+    element.addEventListener("scroll", syncEdges, { passive: true });
+    syncEdges();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("scroll", syncEdges);
+    };
+  }, [books.length]);
+
+  function move(direction) {
+    const element = strip.current;
+    const gap = Number.parseFloat(getComputedStyle(element).columnGap);
+    element.scrollBy({
+      left: direction * (element.firstElementChild.offsetWidth + gap),
+      behavior: "auto",
+    });
+  }
+
+  return <div className={styles["shelf-carousel"]} role="region" aria-roledescription="carousel" aria-label="Publication covers">
+    <button className={`${styles["shelf-arrow"]} ${styles["shelf-prev"]}`} type="button" aria-label="Previous publication"
+      aria-controls={stripId} disabled={edges.start} onClick={() => move(-1)}>
+      <span aria-hidden="true">‹</span>
+    </button>
+    <div className={styles["book-row"]} id={stripId}>
+      {books.map((book, index) => <Link className={`${styles["book-object"]} ${book.landscape ? styles["shelf-landscape"] : ""}`}
+        href={productPath(book.slug)} aria-label={book.title} key={book.slug} prefetch={false}>
+        <Cover book={book} eager={index < 4} />
+      </Link>)}
+    </div>
+    <button className={`${styles["shelf-arrow"]} ${styles["shelf-next"]}`} type="button" aria-label="Next publication"
+      aria-controls={stripId} disabled={edges.end} onClick={() => move(1)}>
+      <span aria-hidden="true">›</span>
+    </button>
+  </div>;
 }
 
 export default function Storefront({ locale, products, standards, featured }) {
@@ -55,6 +105,11 @@ export default function Storefront({ locale, products, standards, featured }) {
     ...featured.map(slug => products.find(book => book.slug === slug)),
     ...products.filter(book => !featured.includes(book.slug)),
   ];
+  const shelfBooks = [
+    ...featured.map(slug => products.find(book => book.slug === slug)),
+    products.find(book => book.slug === auditSlug),
+    ...products.filter(book => !featured.includes(book.slug) && book.slug !== auditSlug),
+  ].filter(Boolean);
   const selectedBooks = basket.map(slug => products.find(book => book.slug === slug));
   const add = slug => {
     if (basket.includes(slug)) setModal("basket");
@@ -78,13 +133,9 @@ export default function Storefront({ locale, products, standards, featured }) {
             <a className={styles.outline} href="#iso-9001" onClick={() => setFilter("iso-9001")}>Explore guidance &amp; tools</a>
           </div>
         </div>
-        <div className={styles.shelf} aria-hidden="true">
-          <div className={styles["shelf-scene"]} />
-          <div className={styles["book-row"]}>
-            {[...featured, auditSlug].map(slug => <div className={styles["book-object"]} key={slug}>
-              <Cover book={products.find(book => book.slug === slug)} eager />
-            </div>)}
-          </div>
+        <div className={styles.shelf}>
+          <div className={styles["shelf-scene"]} aria-hidden="true" />
+          <PublicationCarousel books={shelfBooks} productPath={productPath} />
         </div>
       </div>
     </section>
