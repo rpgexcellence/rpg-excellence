@@ -35,8 +35,38 @@
   text-decoration: underline;
 }
 .content { min-width: 0; }
-.section { margin-block: 34px 48px; }
-.section h2 { scroll-margin-top: 110px; }
+.content > h1 {
+  font-size: clamp(2rem, 4vw, 3.1rem);
+  margin: 0 0 24px;
+}
+.section {
+  margin-block: 30px 42px;
+  padding-bottom: 36px;
+  border-bottom: 1px solid var(--line, #dfe7ef);
+}
+.section :is(h2, h3, article)[id],
+.anchorAlias { scroll-margin-top: 110px; }
+.anchorAlias { display: block; }
+.section > h2 { font-size: clamp(1.25rem, 2.5vw, 1.65rem); margin: 0 0 16px; }
+.resourceLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+.resourceLinkGroup {
+  min-width: 0;
+  border: 1px solid var(--line, #dfe7ef);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: #fff;
+}
+.resourceLinkGroup h3 { margin: 0 0 8px; font-size: 1rem; }
+.resourceLinkGroup ul { margin: 0; padding: 0; list-style: none; }
+.resourceLinkGroup li + li { margin-top: 6px; }
+.resourceLinkGroup a { color: #1646ac; text-underline-offset: 3px; }
+.publicationsHeading { margin: 26px 0 0; font-size: 1.15rem; }
+.publicationsHeading + .grid { margin-top: 12px; }
+.catalogueNote { font-size: .875rem; }
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));

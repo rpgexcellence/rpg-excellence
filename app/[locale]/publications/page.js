@@ -11,11 +11,13 @@ import { EIGHT_D_PUBLICATION as workbook } from "../../../lib/eight-d-publicatio
 import styles from "./publications.module.css";
 
 export const metadata = {
-  title: "Digital Publications | RPG Excellence",
-  description: "Practical workbooks, ISO guides and printable field guides from RPG Excellence.",
+  title: "ISO Guidance, Publications and Tools | RPG Excellence",
+  description: "Browse RPG Excellence guidance, publications and tools by standard, including ISO 9001, ISO 14001, ISO 19011, ISO/IEC 17025, ISO/IEC 27001 and ISO/IEC 17024.",
 };
 
 const books = [
+  { ...globalGuide, title: globalGuide.name, desc: globalGuide.description, price: "£" + (globalGuide.unitAmount / 100).toFixed(2), format: "PDF, Excel and workshop posters", portrait: true, anchor: "global-iso-9001-guide" },
+  { ...workbook, title: workbook.name, desc: workbook.description, price: "£" + (workbook.unitAmount / 100).toFixed(2), pages: 32, format: "PDF workbook and colour posters", portrait: true },
   { ...auditGuide, title: auditGuide.name, desc: auditGuide.description, price: "£" + (auditGuide.unitAmount / 100).toFixed(2), portrait: true },
   { title: "Decoding Environmental Aspects", subtitle: "Climate, biodiversity and life cycle decisions", desc: "A practical environmental workbook with five reusable worksheets, a worked water-and-waste case and four guidance posters. Includes a separate printable poster PDF.", pages: 30, price: "£7.99", format: "PDF bundle", image: "/images/publications/environmental-aspects.png", slug: "decoding-environmental-aspects" },
   { title: "ISO 9001:2026 Technical Insights & Poster Collection", subtitle: "Collected published series · Clauses 4–10", desc: "Seven complete technical articles, seven chapter covers and 21 supporting posters. Reviewed collected edition with all articles and posters inside one PDF.", pages: 53, price: "£9.99", format: "PDF", slug: "iso-9001-2026-technical-insights" },
@@ -24,15 +26,67 @@ const books = [
   { ...environmentalGuide, title: environmentalGuide.name, desc: environmentalGuide.description, price: "£" + (environmentalGuide.unitAmount / 100).toFixed(2), format: "PDF, Excel and workshop posters" },
 ];
 
-const categories = [
-  { id: "global-iso-9001-guide", title: "Global ISO 9001:2026 Guide and Toolkit" },
-  { id: "internal-auditing", title: "Internal auditing", compact: true, books: [auditGuide.slug] },
-  { id: "quality-improvement", title: "Quality improvement", description: "Workbooks for problem solving, corrective action and performance improvement." },
-  { id: "clause-guides", title: "ISO 9001:2026 clause guides", description: "Seven standalone guides at £4.99 each, with scenarios, worksheets and two poster annexes per guide." },
-  { id: "iso-quality-management", title: "ISO 9001 guides and collections", books: ["decoding-iso-9001-2026", "iso-9001-2026-technical-insights"] },
-  { id: "environmental-management", title: "Environmental management", books: ["decoding-environmental-aspects", "decoding-iso-14001-2026"] },
-  { id: "laboratory-competence", title: "Laboratory competence", compact: true, books: ["decoding-iso-17025-2017"] },
+const standards = [
+  {
+    id: "iso-9001",
+    name: "ISO 9001",
+    guidance: [["ISO 9001:2026 at a glance", "/iso-9001"]],
+    tools: [["ISO 9001 gap assessment", "ISO 9001:2026"]],
+    books: [globalGuide.slug, "decoding-iso-9001-2026", "iso-9001-2026-technical-insights"],
+    previousAnchor: "iso-quality-management",
+  },
+  {
+    id: "iso-14001",
+    name: "ISO 14001",
+    guidance: [["ISO 14001:2026 at a glance", "/iso-14001"]],
+    tools: [["ISO 14001 gap assessment", "ISO 14001:2026"]],
+    books: [environmentalGuide.slug, "decoding-environmental-aspects"],
+    previousAnchor: "environmental-management",
+  },
+  {
+    id: "iso-19011",
+    name: "ISO 19011",
+    guidance: [["ISO 19011:2026 at a glance", "/iso-19011"]],
+    toolLinks: [
+      ["Internal Audit workspace", "/portal/internal-audits"],
+      ["Internal auditor training", "/internal-audit-training"],
+    ],
+    books: [auditGuide.slug],
+    previousAnchor: "internal-auditing",
+  },
+  {
+    id: "iso-17025",
+    name: "ISO/IEC 17025",
+    guidance: [["ISO/IEC 17025:2017 at a glance", "/iso-17025"]],
+    tools: [["Laboratory readiness assessment", "ISO/IEC 17025:2017"]],
+    books: ["decoding-iso-17025-2017"],
+    previousAnchor: "laboratory-competence",
+  },
+  {
+    id: "iso-27001",
+    name: "ISO/IEC 27001",
+    guidance: [["ISO/IEC 27001 at a glance", "/iso-27001"]],
+    tools: [["ISO/IEC 27001 gap assessment", "ISO/IEC 27001:2022"]],
+    toolLinks: [["Statement of Applicability", "/portal#standalone-soa"]],
+  },
+  {
+    id: "iso-17024",
+    name: "ISO/IEC 17024",
+    guidance: [["ISO/IEC 17024:2026 readiness guidance", "/insights/iso-17024-readiness"]],
+    tools: [["Certification of persons readiness assessment", "ISO/IEC 17024:2026"]],
+  },
 ];
+
+const compactGrid = `${styles.grid} ${styles.compactGrid}`;
+
+function ResourceLinks({ locale, title, links }) {
+  return <div className={styles.resourceLinkGroup}>
+    <h3>{title}</h3>
+    <ul>{links.map(([label, href]) => <li key={href}>
+      <Link href={href.startsWith("/portal") ? href : `/${locale}${href}`}>{label}</Link>
+    </li>)}</ul>
+  </div>;
+}
 
 function LaboratoryGuideBanner() {
   return <div className={styles.laboratoryBanner} aria-hidden="true">
@@ -46,7 +100,7 @@ function LaboratoryGuideBanner() {
 }
 
 function BookCard({ locale, book }) {
-  return <article className={styles.card}>
+  return <article id={book.anchor} className={styles.card}>
     {book.slug === "decoding-iso-17025-2017" ? <LaboratoryGuideBanner /> :
       book.image && <img className={book.portrait ? styles.cardCover : styles.cardImage} src={book.image} alt={book.title + " cover"} />}
     <div className={styles.cardText}>
@@ -63,44 +117,47 @@ export default async function Page({ params }) {
   const { locale } = await params;
   if (!locales.includes(locale)) notFound();
   return <PageShell locale={locale}><main className="simplePage"><div className={`simpleInner ${styles.shell}`}>
-    <nav className={styles.sidebar} aria-label="Publication categories">
-      <h2>Publication categories</h2>
-      <ul>{categories.map(({ id, title }) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}</ul>
+    <nav className={styles.sidebar} aria-label="Browse by standard">
+      <h2>Browse by standard</h2>
+      <ul>{standards.map(({ id, name }) => <li key={id}><a href={`#${id}`}>{name}</a></li>)}</ul>
     </nav>
     <div className={styles.content}>
-      <span className="kicker">RPG EXCELLENCE · DIGITAL PUBLICATIONS</span>
-      <h1>Practical publications</h1>
-      <p style={{fontSize:19}}>Practitioner workbooks and independent ISO guides for quality, environmental, laboratory and internal audit teams.</p>
-      {categories.map(({ id, title, description, compact, books: slugs }) => <section key={id} className={styles.section} aria-labelledby={id}>
-        <h2 id={id}>{title}</h2>
-        {description && <p>{description}</p>}
-        {id === "global-iso-9001-guide" ? <article className={styles.globalGuideHero}>
-          <div>
-            <p className={styles.globalGuideEyebrow}>RPG Excellence · Practitioner series</p>
-            <h3>{globalGuide.name}</h3>
-            <p className={styles.globalGuideSubtitle}>{globalGuide.subtitle}</p>
-            <p>{globalGuide.description}</p>
-            <p><strong>£{(globalGuide.unitAmount / 100).toFixed(2)}</strong> · PDF guide, editable Excel toolkit and 28 workshop posters</p>
-            <Link className="button" href={`/${locale}/publications/${globalGuide.slug}`}>View &amp; purchase</Link>
+      <h1>Guidance, publications and tools</h1>
+      {standards.map(standard => <section key={standard.id} className={styles.section} aria-labelledby={standard.id}>
+        {standard.previousAnchor && <span id={standard.previousAnchor} className={styles.anchorAlias} aria-hidden="true" />}
+        <h2 id={standard.id}>{standard.name} · Guidance, Publications and Tools</h2>
+        <div className={styles.resourceLinks}>
+          <ResourceLinks locale={locale} title="Guidance" links={standard.guidance} />
+          <ResourceLinks locale={locale} title="Tools" links={[
+            ...(standard.tools || []).map(([label, assessment]) =>
+              [label, `/portal?standard=${encodeURIComponent(assessment)}#new-assessment`]),
+            ...(standard.toolLinks || []),
+          ]} />
+        </div>
+        {standard.books && <>
+          <h3 className={styles.publicationsHeading}>Publications</h3>
+          <div className={compactGrid}>
+            {standard.books.map(slug => <BookCard key={slug} locale={locale} book={books.find(book => book.slug === slug)} />)}
           </div>
-          <img src={globalGuide.image} alt="Front cover of the Global ISO 9001:2026 Guide" width="252" height="326" />
-        </article> : <div className={compact ? `${styles.grid} ${styles.compactGrid}` : styles.grid}>
-          {id === "quality-improvement" && <>
-            <BookCard locale={locale} book={{
-              ...workbook, title: workbook.name, desc: workbook.description, pages: 32, portrait: true,
-              price: "£" + (workbook.unitAmount / 100).toFixed(2), format: "PDF workbook and colour posters",
-            }} />
+        </>}
+        {standard.id === "iso-9001" && <>
+          <h3 id="clause-guides" className={styles.publicationsHeading}>ISO 9001:2026 clause guides</h3>
+          <p>Seven standalone guides at £4.99 each, with scenarios, worksheets and two poster annexes per guide.</p>
+          <div className={compactGrid}>
+            {CLAUSE_PUBLICATIONS.map(publication => <BookCard key={publication.code} locale={locale} book={{
+              title: publication.topic, subtitle: "ISO 9001:2026 · Clause " + publication.clause, desc: publication.promise,
+              pages: publication.pages, image: publication.image, slug: publication.slug,
+              price: "£" + (publication.unitAmount / 100).toFixed(2), format: "PDF and printable posters",
+            }} />)}
+          </div>
+          <h3 id="quality-improvement" className={styles.publicationsHeading}>Quality improvement</h3>
+          <div className={compactGrid}>
+            <BookCard locale={locale} book={books.find(book => book.slug === workbook.slug)} />
             <QualityPerformancePublicationCard locale={locale} />
-          </>}
-          {id === "clause-guides" && CLAUSE_PUBLICATIONS.map(publication => <BookCard key={publication.code} locale={locale} book={{
-            title: publication.topic, subtitle: "ISO 9001:2026 · Clause " + publication.clause, desc: publication.promise,
-            pages: publication.pages, image: publication.image, slug: publication.slug,
-            price: "£" + (publication.unitAmount / 100).toFixed(2), format: "PDF and printable posters",
-          }} />)}
-          {slugs?.map(slug => <BookCard key={slug} locale={locale} book={books.find(book => book.slug === slug)} />)}
-        </div>}
+          </div>
+        </>}
       </section>)}
-      <p style={{fontSize:13}}>The ISO guides are independent commentary. Use an authorised copy of the relevant standard.</p>
+      <p className={styles.catalogueNote}>These guides provide independent commentary. Use an authorised copy of the applicable standard.</p>
     </div>
   </div></main></PageShell>;
 }
