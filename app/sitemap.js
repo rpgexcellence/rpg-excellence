@@ -13,6 +13,7 @@ export default function sitemap() {
     "/how-it-works/permit-to-work",
     "/how-it-works/management-of-change",
     "/how-it-works/document-control",
+    "/how-it-works/people-roles-access",
     "/contact",
     "/partners",
     "/partners/apply",
