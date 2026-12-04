@@ -1,5 +1,7 @@
 import { ISO19011_CODE, hasIso19011ComplimentaryAccess } from "../../../../lib/iso19011-publication.mjs";
 import { iso19011FileIsReady } from "../../../../lib/iso19011-publication-storage";
+import { ISO45001_CODE } from "../../../../lib/iso45001-publication.mjs";
+import { iso45001FileIsReady } from "../../../../lib/iso45001-publication-storage";
 import { ISO14001_CODE } from "../../../../lib/iso14001-publication.mjs";
 import { iso14001BundleIsReady } from "../../../../lib/iso14001-publication-storage";
 import Stripe from "stripe";
@@ -183,6 +185,14 @@ export async function POST(request) {
         return Response.json({ error: "This publication is temporarily unavailable." }, { status: 503 });
       }
       if (hasIso19011ComplimentaryAccess(user)) {
+        return Response.json({ error: "Your account already has complimentary access to this publication." }, { status: 409 });
+      }
+    }
+    if (purchaseType === "digital_publication" && publicationCode === ISO45001_CODE) {
+      if (!(await iso45001FileIsReady())) {
+        return Response.json({ error: "This publication is temporarily unavailable." }, { status: 503 });
+      }
+      if (isPlatformOwner(user)) {
         return Response.json({ error: "Your account already has complimentary access to this publication." }, { status: 409 });
       }
     }

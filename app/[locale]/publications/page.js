@@ -1,4 +1,5 @@
 import { ISO19011_PUBLICATION as auditGuide } from "../../../lib/iso19011-publication.mjs";
+import { ISO45001_PUBLICATION as healthSafetyGuide } from "../../../lib/iso45001-publication.mjs";
 import { ISO14001_PUBLICATION as environmentalGuide } from "../../../lib/iso14001-publication.mjs";
 import { GLOBAL_ISO9001_PUBLICATION as globalGuide } from "../../../lib/global-iso9001-publication.mjs";
 import { CLAUSE_PUBLICATIONS } from "../../../lib/iso9001-clause-publications.mjs";
@@ -12,10 +13,11 @@ import Storefront from "./Storefront";
 
 export const metadata = {
   title: "ISO Guidance, Publications and Tools | RPG Excellence",
-  description: "Browse RPG Excellence guidance, publications and tools by standard, including ISO 9001, ISO 14001, ISO 19011, ISO/IEC 17025, ISO/IEC 27001 and ISO/IEC 17024.",
+  description: "Browse RPG Excellence guidance, publications and tools by standard, including ISO 9001, ISO 14001, ISO 45001, ISO 19011, ISO/IEC 17025, ISO/IEC 27001 and ISO/IEC 17024.",
 };
 
 const books = [
+  { ...healthSafetyGuide, title: healthSafetyGuide.name, desc: healthSafetyGuide.description, format: "PDF" },
   { ...globalGuide, title: globalGuide.name, desc: globalGuide.description, format: "PDF, Excel and workshop posters" },
   { ...workbook, title: workbook.name, desc: workbook.description, pages: 32, format: "PDF workbook and colour posters" },
   { ...auditGuide, title: auditGuide.name, desc: auditGuide.description, format: "PDF and forms" },
@@ -42,6 +44,13 @@ const standards = [
     tools: [["ISO 14001 gap assessment", "ISO 14001:2026"]],
     books: [environmentalGuide.slug, "decoding-environmental-aspects"],
     previousAnchor: "environmental-management",
+  },
+  {
+    id: "iso-45001",
+    name: "ISO 45001",
+    guidance: [["ISO 45001 at a glance", "/iso-45001"]],
+    tools: [["Occupational health and safety gap assessment", "ISO 45001:2018"]],
+    books: [healthSafetyGuide.slug],
   },
   {
     id: "iso-19011",
@@ -96,7 +105,7 @@ const catalogue = [
   },
 ];
 
-const featured = [globalGuide.slug, environmentalGuide.slug, "decoding-iso-17025-2017"];
+const featured = [globalGuide.slug, environmentalGuide.slug, "decoding-iso-17025-2017", healthSafetyGuide.slug];
 
 const storefrontBooks = catalogue.map(book => ({
   slug: book.slug,
