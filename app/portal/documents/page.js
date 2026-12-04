@@ -99,6 +99,7 @@ export default async function DocumentsPage({ searchParams }) {
     companyDocumentRows(client, 'company_document_reviews', 'document_id,role,decision,accepted_at', query => query, ['document_id', 'person_id', 'role']),
     resolvePortalAdminAccess({ admin: createAdminClient(), user, allowedRoles: ['admin', 'document_controller'] }),
   ]);
+  const canCreate = context.canAuthor && options.me?.account_type === 'system';
   const assignments = indexLinks(reviewRows);
   const awaitingApproval = new Set(all.filter(document => awaitingDocumentApproval(document, assignments.get(document.id) ?? [])).map(document => document.id));
   const tags = indexLinks(tagLinks, 'classification_key');
@@ -239,17 +240,18 @@ export default async function DocumentsPage({ searchParams }) {
           emptyLabel="All owners" search={{ name: 'owner', value: ownerInput, placeholder: 'First or last name' }}/>
         <DocumentRegisterFilter label="Family" name="family" choices={familyChoices} selected={filters.family} emptyLabel="All families"/>
         <DocumentRegisterFilter label="Status" name="status" choices={statusChoices} selected={filters.status} emptyLabel="All accessible records"/>
-        <div className={s.hubFilterActions}><button className={s.hubApply}>Apply</button><Link className={s.hubCreate} href={root + '?section=create#create-document'}>+ Create document</Link></div>
+        <div className={s.hubFilterActions}><button className={s.hubApply}>Apply</button>{canCreate && <Link className={s.hubCreate} href={root + '?section=create#create-document'}>+ Create document</Link>}</div>
       </form>
       <div className={s.hubScope}><span>{visible.length} of {records.length} accessible revisions{attention ? ' · ' + attentionLabels[attention] : ''}{stage ? ' · Awaiting approval' : ''}</span>
         {hasFilters && <Link href={registerHref()}>Clear filters</Link>}</div>
       {visible.length
         ? <DocumentTable documents={visible} grouping={grouping} groupLabels={groupLabels} ownerLabels={ownerLabels} standards={standardLabels} reviewDates={reviewDates} awaitingApproval={awaitingApproval}/>
-        : <p className={s.muted}>{hasFilters ? 'No accessible documents match these filters.' : 'No documents available in this view.'}</p>}
+        : <p className={s.muted}>{hasFilters ? 'No accessible documents match these filters.' : !all.length ? 'No controlled documents are available in your company register yet.' : 'No documents available in this view.'}</p>}
     </section>}
     {section === 'create' && <section className={s.panel} id="create-document"><h2>Create a controlled document</h2>
       <p className={s.muted}>Start a draft. A verifier and an approver must independently confirm before the author or owner can release it.</p>
-      <CompanyDocumentDraftForm options={options} requestId={randomUUID()} draftId={randomUUID()}/>
+      {canCreate ? <CompanyDocumentDraftForm options={options} requestId={randomUUID()} draftId={randomUUID()}/>
+        : <p className={s.muted}>Creating documents requires Create / edit access and an active linked company profile.</p>}
     </section>}
   </div></main>;
 }

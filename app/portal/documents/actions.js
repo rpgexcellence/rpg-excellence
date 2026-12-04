@@ -8,8 +8,9 @@ const text=(f,k)=>String(f.get(k)||'').trim();
 const safeName=name=>String(name).replace(/[^a-zA-Z0-9._-]/g,'_').slice(-160)||'document';
 const allowedExtensions=new Set(['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv','png','jpg','jpeg']);
 export async function documentCommand(form) {
-  const {client,organization}=await companyDocumentContext();
+  const {client,organization,canAuthor}=await companyDocumentContext();
   const command=text(form,'command'),id=text(form,'document_id')||null;
+  if(!canAuthor && ['create','revise','save','submit','recall','release','withdraw'].includes(command)) throw new Error('Create / edit access is required.');
   let payload={},uploadedPath=null;
   if(['create','revise'].includes(command)) for(const k of ['document_number','title','revision','document_type','standard','description','change_reason','change_impact']) payload[k]=text(form,k);
   if(command==='save') {
@@ -50,7 +51,8 @@ export async function documentCommand(form) {
 export async function saveDocumentDraft(_state,form) {
  let uploadedPath=null,createdUpload=false;
  try {
-  const {client,organization,user}=await companyDocumentContext();
+  const {client,organization,user,canAuthor}=await companyDocumentContext();
+  if(!canAuthor) return {error:'Create / edit access is required.'};
   const {documentDraftValues}=await import('../../../lib/document-form.mjs');
   const payload=documentDraftValues(form);
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

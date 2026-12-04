@@ -339,7 +339,7 @@ export default function PeopleAccessForm({ people, sites = [], departments = [],
                   defaultValue={
                     automaticAdmin
                       ? undefined
-                      : key === "incidents"
+                      : ["incidents", "documents"].includes(key)
                         ? "view"
                         : "none"
                   }

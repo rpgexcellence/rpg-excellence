@@ -207,7 +207,7 @@ export async function createPersonInvitation(
         granted_by: user.id,
       };
     }
-  ).filter((item) => item.access_level !== "none");
+  ).filter((item) => item.access_level !== "none" || (accountType === "system" && item.module_key === "documents"));
 
   const authorizations = selectedFunctions.map(
     (functionKey) => {
