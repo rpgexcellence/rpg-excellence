@@ -7,11 +7,11 @@ import styles from "./PlatformOverview.module.css";
 
 const capabilities = [
   { name: 'ISO Gap Analysis', line: 'Find and prioritise the gaps against your chosen standard.', path: '/portal', action: 'Open assessments' },
-  { name: 'Internal Audit', line: 'Plan audits, capture evidence and follow up on findings.', path: '/en/en/internal-audit', action: 'Explore hub' },
-  { name: 'Corrective Action & 8D', line: 'Investigate recurring problems and verify corrective actions.', path: '/en/en/capa-8d', action: 'Explore hub' },
-  { name: 'Health & Safety', line: 'Manage assessments, inspections and controls where work happens.', path: '/en/en/hs-hub', action: 'Explore hub' },
-  { name: 'Business Continuity', line: 'Identify critical activities and plan for disruption.', path: '/en/en/business-continuity', action: 'Explore hub' },
-  { name: 'Information Security', line: 'Assess ISO/IEC 27001 readiness and document control decisions.', path: '/en/en/information-security', action: 'Explore hub' }
+  { name: 'Internal Audit', line: 'Plan audits, capture evidence and follow up on findings.', path: '/en/internal-audit', action: 'Explore hub' },
+  { name: 'Corrective Action & 8D', line: 'Investigate recurring problems and verify corrective actions.', path: '/en/capa-8d', action: 'Explore hub' },
+  { name: 'Health & Safety', line: 'Manage assessments, inspections and controls where work happens.', path: '/en/hs-hub', action: 'Explore hub' },
+  { name: 'Business Continuity', line: 'Identify critical activities and plan for disruption.', path: '/en/business-continuity', action: 'Explore hub' },
+  { name: 'Information Security', line: 'Assess ISO/IEC 27001 readiness and document control decisions.', path: '/en/information-security', action: 'Explore hub' }
 ];
 
 function AssuranceRecords() {

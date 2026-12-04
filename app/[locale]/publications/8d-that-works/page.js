@@ -12,6 +12,7 @@ import styles from "../publications.module.css";
 const price = "£" + (product.unitAmount / 100).toFixed(2);
 export const dynamic = "force-dynamic";
 export const metadata = {
+  alternates: { canonical: "/en/publications/8d-that-works" },
   title: "8D That Works | RPG Excellence",
   description: product.description,
   openGraph: { title: "8D That Works | RPG Excellence", description: product.description, images: [product.image] },

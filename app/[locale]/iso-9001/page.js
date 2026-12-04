@@ -5,6 +5,7 @@ import { locales } from "../../../lib/i18n";
 import { getStandardGuide } from "../../../lib/standard-guides";
 
 export const metadata = {
+  alternates: { canonical: "/en/iso-9001" },
   title: "ISO 9001:2026 at a Glance | Executive & Auditor Guide",
   description: "Executive and auditor-focused overview of ISO 9001:2026, its clause structure, evidence expectations and RPG Intelligence gap assessment.",
 };

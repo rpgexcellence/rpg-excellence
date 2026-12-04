@@ -6,6 +6,7 @@ import Header from "../../../../components/Header";
 import { copy, locales } from "../../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/information-security/hub-at-a-glance" },
   title: "ISMS Hub at a Glance | RPG Excellence",
   description: "Follow the RPG Excellence ISO/IEC 27001 customer journey from policy and scope through risk, controls, evidence, monitoring and continual improvement.",
 };

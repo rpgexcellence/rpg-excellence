@@ -4,6 +4,7 @@ import ContactEnquiryForm from "../../../components/ContactEnquiryForm";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/contact" },
   title: "Contact",
   description: "Contact RPG Excellence Ltd about business assurance, management systems and practitioner resources. Company number 17564662.",
 };

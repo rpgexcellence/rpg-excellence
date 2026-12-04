@@ -16,6 +16,7 @@ export async function generateMetadata({ params }) {
   return {
     title: publication.name + " — £4.99 | RPG Excellence",
     description: publication.description,
+    alternates: { canonical: `/en/publications/${publication.slug}` },
     openGraph: {
       title: publication.name,
       description: publication.description,

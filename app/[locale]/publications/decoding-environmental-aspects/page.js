@@ -8,6 +8,7 @@ import { isPlatformOwner } from "../../../../lib/portal-admin-access";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
+  alternates: { canonical: "/en/publications/decoding-environmental-aspects" },
   title: "Decoding Environmental Aspects — £7.99 | RPG Excellence",
   description: "A practical 30-page environmental workbook with five reusable worksheets, a worked water-and-waste case and four guidance posters. PDF bundle £7.99.",
   openGraph: {
