@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { ISO45001_CODE } from "../../../../../lib/iso45001-publication.mjs";
 import { isPlatformOwner } from "../../../../../lib/portal-admin-access";
-import { iso45001FileName, readIso45001Pdf } from "../../../../../lib/iso45001-publication-storage";
+import { ISO45001_FILES, readIso45001File } from "../../../../../lib/iso45001-publication-storage";
 import { isVerifiedPublicationPurchase } from "../../../../../lib/publications.mjs";
 import { createClient } from "../../../../../lib/supabase/server";
 
@@ -27,8 +27,12 @@ export async function GET(request) {
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user?.id) return failure("Sign in to access this download.", 401);
 
+    const query = new URL(request.url).searchParams;
+    const kind = query.get("file") ?? "guide";
+    if (!Object.hasOwn(ISO45001_FILES, kind)) return failure("Download not found.", 404);
+
     if (!isPlatformOwner(user)) {
-      const id = new URL(request.url).searchParams.get("session_id") ?? "";
+      const id = query.get("session_id") ?? "";
       if (!/^cs_(test|live)_[a-zA-Z0-9]+$/.test(id)) {
         return failure("Open the download link from your checkout confirmation.", 400);
       }
@@ -45,13 +49,14 @@ export async function GET(request) {
       }
     }
 
-    const pdf = await readIso45001Pdf();
-    if (!pdf) return failure("Download is temporarily unavailable.", 503);
-    return new Response(pdf, {
+    const file = ISO45001_FILES[kind];
+    const bytes = await readIso45001File(kind);
+    if (!bytes) return failure("Download is temporarily unavailable.", 503);
+    return new Response(bytes, {
       headers: {
         ...headers,
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${iso45001FileName}"`,
+        "Content-Type": file.type,
+        "Content-Disposition": `attachment; filename="${file.name}"`,
       },
     });
   } catch {
