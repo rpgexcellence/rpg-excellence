@@ -67,10 +67,36 @@ export default async function Page({ params, searchParams }) {
       <section><h2>Audit evidence and follow through</h2><p>Test whether practice matches the documented system and verify that corrective action has reduced the risk of recurrence.</p></section>
     </div>
     <section className={styles.globalGuideDescription} aria-labelledby="guide-description">
-      <h2 id="guide-description">Put the requirements to work</h2>
-      <p>Follow worked examples on restarting after a shutdown, investigating dust exposure across shifts and addressing psychosocial risk after restructuring. Each example connects the decision to the people involved, the evidence to retain and the checks that show whether the action worked.</p>
-      <h3>Who it’s for</h3>
-      <p>Health and safety leaders, operational managers, worker representatives, internal auditors and teams implementing or improving an occupational health and safety management system.</p>
+      <h2 id="guide-description">Build an ISO 45001 system that protects people when the work changes</h2>
+      <p><em>Decoding ISO 45001</em> is an 80-page handbook for implementing, auditing and improving an occupational health and safety management system. This second edition explains ISO 45001:2018 and its 2024 climate action amendment through the decisions leaders, supervisors and workers make every day.</p>
+      <p>Follow those decisions from the worksite to the boardroom. The handbook shows who needs to be involved, what evidence to keep and how to check whether a control still protects people when jobs, shifts or conditions change.</p>
+
+      <h3>How the handbook works in practice</h3>
+      <p>Start with a decision that could expose someone to harm. In the shutdown and restart case, the team works through who can authorise the restart, how to verify that critical controls are in place and what the incoming shift needs to know. Other worked examples follow a dust exposure concern across shifts and address psychosocial risk after restructuring.</p>
+
+      <h3>Inside the handbook</h3>
+      <ul>
+        <li><strong>Context and leadership.</strong> Define what the system covers, assess whether climate change is relevant and make responsibilities and decision authority clear.</li>
+        <li><strong>Worker consultation and participation.</strong> Choose when to consult directly and when to work through representatives or a safety committee. Use a worked dashboard to track issues, decisions, action owners and feedback to workers.</li>
+        <li><strong>Risk and planning.</strong> Identify who may be exposed, consider legal and other requirements, and set objectives that address the risks people face.</li>
+        <li><strong>Operational control and occupational health.</strong> Specify what critical controls must achieve and how to verify them. Apply the approach to contractors, permits, operational changes, emergencies and exposure concerns.</li>
+        <li><strong>Performance, audits and improvement.</strong> Follow evidence from the worksite through internal audit, management review and corrective action. Decide what would show that an action has worked.</li>
+        <li><strong>Implementation and certification readiness.</strong> Use the 90-day plan, evidence finder and documented information maps to judge what is in place and where further work is needed.</li>
+      </ul>
+
+      <h3>Who should read this book?</h3>
+      <ul>
+        <li>Health and safety leaders and practitioners building or improving an ISO 45001 system</li>
+        <li>Site managers and supervisors who authorise work and oversee critical controls</li>
+        <li>Worker representatives and safety committee members</li>
+        <li>Internal auditors, consultants and teams preparing for certification</li>
+      </ul>
+
+      <h3>What you receive</h3>
+      <p>The {price} purchase includes the 80-page English handbook as a single PDF, with worked examples and reference material within the book.</p>
+
+      <h3>About the author</h3>
+      <p>Rafal Pereszczako is a global quality and QHSE leader with experience in management systems, operational assurance, auditing and multi-site certification programmes.</p>
       <p className={styles.globalGuideClosingNote}>An independent RPG Excellence practitioner guide for use alongside an authorised copy of the standard.</p>
     </section>
   </div></main></PageShell>;
