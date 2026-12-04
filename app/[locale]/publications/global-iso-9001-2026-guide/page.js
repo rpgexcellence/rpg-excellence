@@ -13,6 +13,7 @@ const price = "£" + (product.unitAmount / 100).toFixed(2);
 const download = "/api/publications/" + product.slug + "/download";
 export const dynamic = "force-dynamic";
 export const metadata = {
+  alternates: { canonical: "/en/publications/global-iso-9001-2026-guide" },
   title: product.name + " and Excel Toolkit | RPG Excellence",
   description: product.description,
   openGraph: { title: product.name + " and Excel Toolkit", description: product.description, images: [product.image] },

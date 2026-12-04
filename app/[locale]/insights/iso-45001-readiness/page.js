@@ -5,6 +5,7 @@ import PageShell from "../../../../components/PageShell";
 import { locales } from "../../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/insights/iso-45001-readiness" },
   title:
     "ISO 45001:2018 — From Safety Compliance to Evidence-Led OH&S Assurance | RPG Insights",
   description:

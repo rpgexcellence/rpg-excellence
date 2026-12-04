@@ -4,6 +4,7 @@ import PageShell from "../../../components/PageShell";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/privacy" },
   title: "Privacy Notice | RPG Excellence",
   description:
     "Learn how RPG Excellence collects, uses, protects and manages personal data.",

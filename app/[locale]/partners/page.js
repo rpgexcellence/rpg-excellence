@@ -4,6 +4,7 @@ import PartnersLanding from "../../../components/PartnersLanding";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/partners" },
  title: "Partner with RPG Excellence",
  description: "Explore referral, consultancy and training partnerships with RPG Excellence. Bring your expertise and help clients turn findings into verified improvement.",
 };

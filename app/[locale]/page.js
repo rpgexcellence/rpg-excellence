@@ -10,6 +10,10 @@ import NewsletterSignup from "../../components/NewsletterSignup";
 import CustomerJourneyCards from "../../components/CustomerJourneyCards";
 import { copy, locales } from "../../lib/i18n";
 
+export const metadata = {
+  alternates: { canonical: "/en" },
+};
+
 const standards = [
   ["ISO 9001:2015", "Quality Management · Amendment 1:2024", "iso-9001-2015", "blue", "Maintain the established QMS baseline while planning a controlled transition to the 2026 edition."],
   ["ISO 9001:2026", "Quality Management", "iso-9001", "blue", "Strengthen quality culture, ethical leadership, process control and customer confidence."],

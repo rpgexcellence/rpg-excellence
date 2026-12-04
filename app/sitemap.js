@@ -1,5 +1,24 @@
 import { publicationCatalogue } from "../lib/publication-catalogue.mjs";
 
+// Use the modification dates declared in the articles’ structured data.
+const lastModifiedDates = {
+  "/insights/asset-management-at-the-point-of-work": "2026-11-08",
+  "/insights/beyond-the-asset-register": "2026-10-13",
+  "/insights/business-continuity-business-impact-analysis": "2026-10-07",
+  "/insights/business-continuity-context-interested-parties": "2026-10-01",
+  "/insights/business-continuity-risk-assessment-hazard-scenarios": "2026-10-06",
+  "/insights/business-continuity-roles-responsibilities": "2026-10-04",
+  "/insights/enterprise-integration-controlled-access": "2026-10-14",
+  "/insights/iso-9001-2026-executive-release-analysis": "2026-10-11",
+  "/insights/iso-9001-2026-technical-insights-publication": "2026-10-27",
+  "/insights/offline-audit-fieldwork": "2026-10-17",
+  "/insights/quality-culture-speaking-up": "2026-11-03",
+  "/insights/quality-powering-performance": "2026-11-06",
+  "/insights/scan-check-report-workplace-safety": "2026-10-27",
+  "/insights/supplier-assurance-hub": "2026-09-28",
+  "/insights/the-extra-defender-rca-case-study": "2026-10-03",
+};
+
 export default function sitemap() {
   const base = "https://www.rpgexcellence.com";
   const locales = ["en"];
@@ -16,6 +35,7 @@ export default function sitemap() {
     "/how-it-works/management-of-change",
     "/how-it-works/document-control",
     "/how-it-works/people-roles-access",
+    "/how-it-works/buildings-and-zones",
     "/contact",
     "/partners",
     "/partners/apply",
@@ -26,10 +46,12 @@ export default function sitemap() {
     "/hs-hub",
     "/hs-hub/training",
     "/internal-audit",
+    "/internal-audit/hub-at-a-glance",
     "/internal-audit-training",
     "/capa-8d",
     "/rca-8d-training",
     "/iso-9001",
+    "/iso-9001-2015",
     "/iso-14001",
     "/iso-45001",
     "/iso-22301",
@@ -47,6 +69,12 @@ export default function sitemap() {
     "/privacy",
     "/cookies",
     "/insights",
+    "/insights/asset-management-at-the-point-of-work",
+    "/insights/business-continuity-context-interested-parties",
+    "/insights/decoding-iso-17025-2017-publication",
+    "/insights/decoding-iso-9001-2026-book",
+    "/insights/iso-9001-2026-update",
+    "/insights/supplier-assurance-hub",
     "/insights/scenario-training-launch",
     "/insights/quality-powering-performance",
     "/insights/quality-culture-speaking-up",
@@ -81,11 +109,10 @@ export default function sitemap() {
     "/insights/iso-22301-business-continuity-readiness",
     "/insights/business-continuity-implementation-module-1",
   ];
-  const now = new Date();
   return locales.flatMap((locale) =>
     pages.map((page) => ({
       url: "" + base + "/" + locale + page,
-      lastModified: now,
+      ...(lastModifiedDates[page] && { lastModified: lastModifiedDates[page] }),
       changeFrequency: page === "" ? "weekly" : "monthly",
       priority:
         page === ""

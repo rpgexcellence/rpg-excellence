@@ -5,6 +5,7 @@ import HealthSafetyLanding from "../../../components/HealthSafetyLanding";
 import { copy, locales } from "../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/hs-hub" },
   title: "Health & Safety Hub | RPG Excellence",
   description: "Create, control and review workplace risk assessments and build competent risk assessors through interactive training.",
 };

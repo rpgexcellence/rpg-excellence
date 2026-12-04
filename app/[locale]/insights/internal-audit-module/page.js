@@ -5,6 +5,7 @@ import PageShell from "../../../../components/PageShell";
 import { locales } from "../../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/insights/internal-audit-module" },
   title:
     "RPG Intelligence Internal Audit Module | RPG Insights",
   description:

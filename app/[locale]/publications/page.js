@@ -11,6 +11,7 @@ import { locales } from "../../../lib/i18n";
 import Storefront from "./Storefront";
 
 export const metadata = {
+  alternates: { canonical: "/en/publications" },
   title: "ISO Guidance, Publications and Tools | RPG Excellence",
   description: "Browse RPG Excellence guidance, publications and tools by standard, including ISO 9001, ISO 14001, ISO 45001, ISO 19011, ISO/IEC 17025, ISO/IEC 27001 and ISO/IEC 17024.",
 };

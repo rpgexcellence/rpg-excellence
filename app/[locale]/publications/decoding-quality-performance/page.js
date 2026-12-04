@@ -5,7 +5,11 @@ import { locales } from "../../../../lib/i18n";
 import { createClient } from "../../../../lib/supabase/server";
 import { hasPublicationOwnerAccess, publication, publicationPrice } from "../../../../lib/quality-performance-publication";
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${publication.title} — ${publicationPrice} | RPG Excellence`, description: `Connect business priorities, quality decisions and verified results. Revision ${publication.revision} is a ${publication.pages}-page PDF with a worked example, four worksheets and four review tools.` };
+export const metadata = {
+  alternates: { canonical: "/en/publications/decoding-quality-performance" },
+  title: `${publication.title} — ${publicationPrice} | RPG Excellence`,
+  description: `Connect business priorities, quality decisions and verified results. Revision ${publication.revision} is a ${publication.pages}-page PDF with a worked example, four worksheets and four review tools.`,
+};
 export default async function Page({ params, searchParams }) {
   const { locale } = await params;
   if (!locales.includes(locale)) notFound();

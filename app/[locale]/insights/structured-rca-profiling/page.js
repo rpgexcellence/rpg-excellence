@@ -5,6 +5,7 @@ import PageShell from "../../../../components/PageShell";
 import { locales } from "../../../../lib/i18n";
 
 export const metadata = {
+  alternates: { canonical: "/en/insights/structured-rca-profiling" },
   title:
     "Structured D4 Root-Cause Profiling | RPG Insights",
   description:

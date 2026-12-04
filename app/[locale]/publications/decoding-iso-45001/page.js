@@ -19,6 +19,7 @@ const downloadPath = `/api/publications/${product.slug}/download`;
 
 export const dynamic = "force-dynamic";
 export const metadata = {
+  alternates: { canonical: "/en/publications/decoding-iso-45001" },
   title: product.name + " | Occupational Health and Safety Handbook | RPG Excellence",
   description: product.description,
   openGraph: { title: product.name, description: product.description, images: [product.image] },
