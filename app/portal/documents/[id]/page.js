@@ -123,7 +123,7 @@ export default async function DocumentPage({ params, searchParams }) {
   const byAccount = new Map(options.people.map(person => [person.user_id, person]));
   const me = options.people.find(person => person.user_id === user.id && person.account_status === 'active' && person.account_type === 'system');
   const isAuthorOwner = d.author_user_id === user.id || d.owner_person_id === me?.id;
-  const canEdit = isAuthorOwner || controller;
+  const canEdit = Boolean(context.canAuthor && me && (isAuthorOwner || controller));
   const editable = canEdit && d.status === 'draft';
   const mine = !isAuthorOwner && d.status === 'in_review' ? reviews.filter(review => review.person_id === me?.id && !review.decision) : [];
   const acknowledged = recipients.find(recipient => recipient.person_id === me?.id)?.acknowledged_at;
@@ -239,7 +239,7 @@ export default async function DocumentPage({ params, searchParams }) {
             <p className={s.muted}>Recalling returns the revision to Draft and clears its review decisions.</p>
             <Operation id={id} command="recall" label="Recall to Draft" danger><label>Recall reason *<textarea name="comments" required/></label></Operation>
           </details>}
-          {d.status === 'approved' && isAuthorOwner
+          {d.status === 'approved' && isAuthorOwner && canEdit
             ? <section className={s.recordPanel}><h2>Release and communicate</h2><p>Release publishes this revision to the selected audience and creates acknowledgement tasks.</p>
                 <Operation id={id} command="release" label="Release approved document"/></section>
             : ['draft', 'in_review'].includes(d.status) && <p className={s.notice}>Release is locked until the required independent decisions are recorded.</p>}
