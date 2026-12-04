@@ -1,7 +1,7 @@
 import { ISO19011_CODE, hasIso19011ComplimentaryAccess } from "../../../../lib/iso19011-publication.mjs";
 import { iso19011FileIsReady } from "../../../../lib/iso19011-publication-storage";
 import { ISO45001_CODE } from "../../../../lib/iso45001-publication.mjs";
-import { iso45001FileIsReady } from "../../../../lib/iso45001-publication-storage";
+import { iso45001BundleIsReady } from "../../../../lib/iso45001-publication-storage";
 import { ISO14001_CODE } from "../../../../lib/iso14001-publication.mjs";
 import { iso14001BundleIsReady } from "../../../../lib/iso14001-publication-storage";
 import Stripe from "stripe";
@@ -189,7 +189,7 @@ export async function POST(request) {
       }
     }
     if (purchaseType === "digital_publication" && publicationCode === ISO45001_CODE) {
-      if (!(await iso45001FileIsReady())) {
+      if (!(await iso45001BundleIsReady())) {
         return Response.json({ error: "This publication is temporarily unavailable." }, { status: 503 });
       }
       if (isPlatformOwner(user)) {

@@ -5,11 +5,16 @@ import PublicationPurchaseButton from "../../../../components/PublicationPurchas
 import { locales } from "../../../../lib/i18n";
 import { ISO45001_CODE, ISO45001_PUBLICATION as product } from "../../../../lib/iso45001-publication.mjs";
 import { isPlatformOwner } from "../../../../lib/portal-admin-access";
-import { iso45001FileIsReady } from "../../../../lib/iso45001-publication-storage";
+import { getIso45001FileAvailability } from "../../../../lib/iso45001-publication-storage";
 import { createClient } from "../../../../lib/supabase/server";
 import styles from "../publications.module.css";
 
 const price = "£" + (product.unitAmount / 100).toFixed(2);
+const downloadLabels = {
+  guide: "Download handbook PDF",
+  toolkit: "Download Excel toolkit",
+  posters: "Download workshop posters",
+};
 const downloadPath = `/api/publications/${product.slug}/download`;
 
 export const dynamic = "force-dynamic";
@@ -25,9 +30,9 @@ export default async function Page({ params, searchParams }) {
   if (!locales.includes(locale)) notFound();
   const query = await searchParams;
   const supabase = await createClient();
-  const [{ data: { user }, error }, ready] = await Promise.all([
+  const [{ data: { user }, error }, availableFiles] = await Promise.all([
     supabase.auth.getUser(),
-    iso45001FileIsReady(),
+    getIso45001FileAvailability(),
   ]);
   const authenticated = !error && Boolean(user?.id);
   const complimentary = authenticated && isPlatformOwner(user);
@@ -35,6 +40,9 @@ export default async function Page({ params, searchParams }) {
     /^cs_(test|live)_[a-zA-Z0-9]+$/.test(query.session_id) ? query.session_id : null;
   const returnPath = `/${locale}/publications/${product.slug}`;
   const purchaseQuery = sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : "";
+
+  const availableDownloads = Object.entries(downloadLabels).filter(([kind]) => availableFiles[kind]);
+  const bundleReady = availableDownloads.length === Object.keys(downloadLabels).length;
 
   return <PageShell locale={locale}><main className="simplePage"><div className="simpleInner" style={{ maxWidth: 1100 }}>
     <Link href={`/${locale}/publications#iso-45001`}>All publications</Link>
@@ -50,16 +58,21 @@ export default async function Page({ params, searchParams }) {
     </section>
     <h2>Occupational Health and Safety Handbook</h2>
     <p><strong style={{ fontSize: 24 }}>{price}</strong> · One-time purchase · {product.pages}-page PDF · English</p>
-    <p>Covers ISO 45001:2018 with Amendment 1:2024. No platform subscription is required.</p>
-    {!ready ? <p role="status">This publication is temporarily unavailable.</p> :
-      complimentary || (authenticated && sessionId) ? <section aria-label="Publication download">
-        <p>{complimentary ? "Your account has complimentary access to this guide." : "Your download is subject to payment verification. Keep this confirmation link for future access."}</p>
+    <p>Includes the editable Excel toolkit and eight printable A4 workshop posters. Covers ISO 45001:2018 with Amendment 1:2024. No platform subscription is required.</p>
+    {complimentary || (authenticated && sessionId) ? <section aria-label="Publication downloads">
+        <p>{complimentary ? "Your account has complimentary access to this bundle." : "Downloads are subject to payment verification. Keep this confirmation link for future access."}</p>
         <div className={styles.actions}>
-          <a className="button" href={downloadPath + (complimentary ? "" : purchaseQuery)}>Download handbook PDF</a>
+          {availableDownloads.map(([kind, label]) => {
+            const params = new URLSearchParams(complimentary ? "" : purchaseQuery);
+            params.set("file", kind);
+            return <a key={kind} className="button" href={downloadPath + "?" + params}>{label}</a>;
+          })}
         </div>
+        {!bundleReady && <p role="status">{availableDownloads.length ? "Some downloads are temporarily unavailable." : "Downloads are temporarily unavailable."}</p>}
       </section> : sessionId ?
       <Link className="button" href={"/portal/login?next=" + encodeURIComponent(returnPath + purchaseQuery)}>Sign in to access your purchase</Link> :
-      <><p>{authenticated ? "Buy the digital guide for this account." : "Sign in to buy and access your guide."}</p><PublicationPurchaseButton publication={ISO45001_CODE} label="Buy handbook PDF" /></>}
+      !bundleReady ? <p role="status">This publication is temporarily unavailable.</p> :
+      <><p>{authenticated ? "Buy the digital bundle for this account." : "Sign in to buy and access the bundle."}</p><PublicationPurchaseButton publication={ISO45001_CODE} label="Buy digital bundle" /></>}
     {query?.checkout === "cancelled" && <p role="status">Checkout was cancelled. You can return when you are ready.</p>}
     <div className={styles.globalGuideHighlights}>
       <section><h2>Involve workers in decisions</h2><p>Use direct consultation, worker representatives and safety committees. Track issues raised, decisions taken and feedback given with a worked consultation dashboard.</p></section>
@@ -93,7 +106,12 @@ export default async function Page({ params, searchParams }) {
       </ul>
 
       <h3>What you receive</h3>
-      <p>The {price} purchase includes the 80-page English handbook as a single PDF, with worked examples and reference material within the book.</p>
+      <p>The {price} purchase includes three downloads.</p>
+      <ul>
+        <li><strong>Handbook PDF.</strong> The 80-page English second edition, with worked examples and reference material.</li>
+        <li><strong>Editable Excel toolkit.</strong> A consultation dashboard and working registers for worker feedback, risk assessment, critical controls, audits and corrective actions.</li>
+        <li><strong>Workshop posters PDF.</strong> Eight printable A4 posters for team briefings and workshops.</li>
+      </ul>
 
       <h3>About the author</h3>
       <p>Rafal Pereszczako is a global quality and QHSE leader with experience in management systems, operational assurance, auditing and multi-site certification programmes.</p>
