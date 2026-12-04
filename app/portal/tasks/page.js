@@ -1,3 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import TaskMultiSelect from './TaskMultiSelect';
+import { dueOptions, readTaskFilters, statusOptions, taskHref, taskMatches } from './task-filters.mjs';
+import styles from './tasks.module.css';
 import {soaTasks} from "../../../lib/soa-workflow.mjs";
 import Link from "next/link";
 import {loadIncidentTasks} from "../../../lib/incident-tasks";
@@ -15,11 +20,74 @@ import { companyDocumentTasks } from "../../../lib/company-documents";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Tasks & Approvals | RPG Excellence" };
 
+
+const WORKSPACES = [
+  ['incident', 'Accident, Incident & Near Misses', 'INC', '/portal/incidents'],
+  ['audit', 'Internal Audit', 'AUD', '/portal/internal-audits'],
+  ['inspection', 'Workplace Inspections', 'WPI', '/portal/health-safety/workplace-inspections'],
+  ['rca', 'CAPA–8D', '8D', '/portal/rca'],
+  ['capa', 'Gap Assessment / CAPA', 'CAPA', '/portal/history'],
+  ['risk', 'Risk Management', 'RISK', '/portal/health-safety'],
+  ['permit', 'Permit to Work', 'PTW', '/portal/health-safety/permits'],
+  ['moc', 'Management of Change', 'MOC', '/portal/health-safety/moc'],
+  ['bcp', 'Business Continuity', 'BCP', '/portal/business-continuity'],
+  ['supplier', 'Supplier Assurance', 'SUP', '/portal/suppliers'],
+  ['isms', 'Information Security', 'ISMS', '/portal/information-security'],
+  ['security_incident', 'Security Incidents', 'SEC', '/portal/information-security/incidents'],
+  ['maintenance', 'Assets & PPM', 'PPM', '/portal/company/assets'],
+  ['documents', 'Document Control', 'DOC', '/portal/documents'],
+];
+
+const PRIORITIES = [['critical', 'Critical'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['unrecorded', 'Not recorded']];
+const priorityLabel = key => PRIORITIES.find(([value]) => value === key)?.[1] || 'Not recorded';
+const dayMs = 86400000;
+const daysBetween = (start, end) => Math.round((Date.parse(end) - Date.parse(start)) / dayMs);
+const dayOffset = (day, offset) => new Date(Date.parse(day) + offset * dayMs).toISOString().slice(0, 10);
+const dateKey = (input) => {
+  const day = String(input || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) ? day : '';
+};
+
+async function executiveHero() {
+  try {
+    const image = await readFile(join(process.cwd(), 'private-assets', 'executive-workspace', 'hero.webp'));
+    return { '--task-hero': 'url(data:image/webp;base64,' + image.toString('base64') + ')' };
+  } catch {
+    return undefined;
+  }
+}
+
+const ICONS = {
+  clipboard: 'M9 5H6v16h12V5h-3 M9 3h6v4H9z M9 12h6m-6 4h6',
+  team: 'M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2 M6 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0 M16 4a3 3 0 0 1 0 6m3 4a4 4 0 0 1 2 4v2',
+  bars: 'M3 20h18M6 17v-5m6 5V8m6 9V4',
+  warning: 'M12 3 2 20h20z M12 9v4m0 3h.01',
+  calendar: 'M4 5h16v15H4z M7 3v4m10-4v4M4 10h16',
+  check: 'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0m5 0 3 3 5-6',
+  search: 'M4 10.5a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0M15 15l5 5',
+  sliders: 'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-5 2v4',
+  list: 'M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1',
+  table: 'M3 4h18v16H3z M3 9h18M3 14h18M10 9v11',
+  grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  layers: 'm12 3 9 5-9 5-9-5z M21 12l-9 5-9-5m18 4-9 5-9-5',
+  info: 'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0m9-1v5m0-8h.01',
+  right: 'm9 5 7 7-7 7',
+  left: 'm15 5-7 7 7 7',
+};
+
+function Icon({ name }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]}/></svg>;
+}
+
+function TaskStatus({ item }) {
+  return <span className={styles.pill} data-decision={item.decision}>{words(item.status)}</span>;
+}
+
 const CLOSED = new Set(["closed", "complete", "completed", "effective", "verified", "cancelled", "approved", "verified_effective", "effective_verified", "archived"]);
 const VERIFY = new Set(["awaiting_review", "awaiting_verification", "evidence_submitted", "verification", "ready_for_review", "submitted", "verification_requested", "effectiveness_review", "approved_for_release", "acknowledgement_due"]);
 const value = (...items) => items.find((item) => item !== null && item !== undefined && String(item).trim()) || "";
 const words = (input) => String(input || "open").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-const date = (input) => input ? new Intl.DateTimeFormat("en-GB", { day:"2-digit", month:"short", year:"numeric" }).format(new Date(input)) : "No due date";
+const date = (input) => input ? new Intl.DateTimeFormat("en-GB", { day:"2-digit", month:"short", year:"numeric", timeZone:"UTC" }).format(new Date(input)) : "No due date";
 const list = (input) => Array.isArray(input) ? input : [];
 
 function normalize(row, source) {
@@ -42,7 +110,7 @@ function normalize(row, source) {
   } else {
     config.verifier = null;
   }
-  return { ...config, id:`${source}:${row.taskOrigin || source}:${row.id}`, source, status, site:value(row.site_location, row.site_location_label, row.location), ownerName:value(row.responsible_name, row.accountable_name, row.action_owner), updated:value(row.updated_at, row.created_at) };
+  return { ...config, id:`${source}:${row.taskOrigin || source}:${row.id}`, source, status, reference:value(row.action_reference, row.maintenance_reference, row.incident_reference), priority:value(row.priority, row.priority_level), completed:dateKey(value(row.completed_at, row.closed_at)), site:value(row.site_location, row.site_location_label, row.location), ownerName:value(row.responsible_name, row.accountable_name, row.action_owner), updated:value(row.updated_at, row.created_at) };
 }
 
 function capaTasks(sources) {
@@ -128,7 +196,7 @@ function auditTasks(sources, people) {
       due: audit.planned_end_at, assignee: byUser.get(audit.owner_id), assigneeUserId: audit.owner_id,
       href: `/portal/internal-audits/${audit.id}?gate=${encodeURIComponent(gate)}`,
       status: ["report_review", "scope_review", "team_review", "plan_review"].includes(audit.status) ? "awaiting_review" : "open",
-      site: value(audit.administration_location_label, audit.sites), ownerName: "Audit workspace owner", updated: audit.updated_at });
+      site: value(audit.administration_location_label, audit.sites), reference:audit.audit_reference, ownerName: "Audit workspace owner", updated: audit.updated_at });
   }
   for (const finding of sources.auditFindings || []) {
     const audit = audits.get(finding.audit_id);
@@ -144,6 +212,7 @@ function auditTasks(sources, people) {
       assigneeUserId: awaiting ? audit.owner_id : assignment?.assignee_user_id,
       href: awaiting || !assignment ? `/portal/internal-audits/${audit.id}?gate=actions#action-${finding.id}` : `/portal/internal-audit-actions#action-${assignment.id}`,
       status: closed ? "closed" : awaiting ? "awaiting_verification" : String(assignment?.status || finding.status || "open").toLowerCase(),
+      reference:finding.finding_reference, priority:value(assignment?.priority,finding.priority), completed:dateKey(value(assignment?.completed_at,assignment?.closed_at,finding.closed_at)),
       site: value(audit.administration_location_label, audit.sites),
       ownerName: awaiting ? "Audit verification" : value(assignment?.assignee_name, finding.responsible_owner_name),
       updated: value(assignment?.updated_at, finding.updated_at, finding.created_at) });
@@ -181,8 +250,7 @@ function inspectionTasks(sources) {
     tasks.push({ id: `inspection-action:${action.id}`, source: "inspection", module: "Workplace Inspections / " + (verify ? "Verification" : "Actions"),
       title: `${verify ? "Verify action" : "Complete action"}: ${value(action.action_text, action.action_reference)}`,
       due: action.target_date, assignee: verify ? action.verifier_person_id : action.responsible_person_id,
-      href: `${root}/${action.inspection_id}#inspection-review-actions`, status: action.status,
-      site: inspection.administration_location_label, updated: action.updated_at });
+      href: `${root}/${action.inspection_id}#inspection-review-actions`, status: action.status, reference:action.action_reference, priority:value(action.priority,action.priority_level), completed:dateKey(value(action.completed_at,action.closed_at)), site: inspection.administration_location_label, updated: action.updated_at });
   }
   return tasks;
 }
@@ -239,7 +307,7 @@ export default async function TasksPage({ searchParams }) {
   const activeFunctions = new Set((access.functions || []).filter((item) => item.status === "authorised" && (!item.expires_at || item.expires_at >= today)).map((item) => item.function_key));
   const organisationOversight = Boolean(access.isOwner || access.isCompanyAdministrator || activeFunctions.has("ims_manager"));
   const siteOversight = activeFunctions.has("site_director");
-  const reports = new Set(people.filter((person) => person.manager_person_id === me?.id || person.functional_manager_person_id === me?.id).map((person) => person.id));
+  const reports = new Set(me ? people.filter(person => person.manager_person_id === me.id || person.functional_manager_person_id === me.id).map(person => person.id) : []);
   const incidentTasks = enabledSources.has("incident") ? await loadIncidentTasks(admin,access) : [];
   const documentSource = enabledSources.has("documents") ? await companyDocumentTasks({...access,person:me}) : {tasks:[],error:false};
   if (documentSource.error) sources.sourceErrors.push({module:"documents",label:"Document Management"});
@@ -254,68 +322,224 @@ export default async function TasksPage({ searchParams }) {
   if (permits.error) sources.sourceErrors.push({module:"permit",label:"Permit to Work"});
   const all = [...permits.tasks,...assignedBriefings,...soaTasks(sources.soaEntries||[]),...incidentTasks,...documentSource.tasks,...sources.riskActions.map((row)=>normalize(row,"risk")), ...sources.mocActions.map((row)=>normalize(row,"moc")), ...capaTasks(sources), ...sources.rcaActions.map((row)=>normalize(row,"rca")), ...sources.supplierActions.map((row)=>normalize(row,"supplier")), ...sources.ismsTreatments.map((row)=>normalize(row,"isms")), ...securityIncidentTasks(sources), ...maintenanceTasks(sources), ...bcpTasks(sources), ...auditTasks(sources,people), ...inspectionTasks(sources)]
     .filter((item) => item.title && (enabledSources.has(item.source) || item.recipientOnly))
-    .map((item) => ({ ...item, due: item.due ? String(item.due).slice(0,10) : "" }))
+    .map((item) => ({ ...item, due: dateKey(item.due) }))
     .map((item) => ({ ...item, assigneePerson:personMap.get(item.assignee), verifierPerson:personMap.get(item.verifier), overdue:Boolean(item.due && item.due < today && !CLOSED.has(item.status)) }));
   const isMine = (item) => item.assignee === myPersonId || item.verifier === myPersonId || item.assigneeUserId === access.user.id;
   const needsDecision = (item) => !CLOSED.has(item.status) && VERIFY.has(item.status);
   const visible = all.filter((item) => organisationOversight || isMine(item) || reports.has(item.assignee) || (siteOversight && me?.site && (item.site === me.site || item.assigneePerson?.site === me.site)));
-  const requested = ["mine","team","oversight"].includes(params?.view) ? params.view : "mine";
-  const view = requested === "oversight" && !organisationOversight && !siteOversight ? "mine" : requested;
-  const moduleFilter = String(params?.module || "all");
-  const stateFilter = ["all","open","overdue","due_soon","verification"].includes(params?.status) ? params.status : "all";
-  const query = String(params?.q || "").trim().toLowerCase();
-  const dueSoonLimit = new Date();
-  dueSoonLimit.setUTCDate(dueSoonLimit.getUTCDate() + 14);
-  const dueSoonDate = dueSoonLimit.toISOString().slice(0,10);
-  const baseScope = visible.filter((item) => view === "mine" ? isMine(item) : view === "team" ? isMine(item) || reports.has(item.assignee) : true);
-  const scoped = baseScope.filter((item) => {
-    const isOpen = !CLOSED.has(item.status);
-    const isDueSoon = Boolean(isOpen && item.due && item.due >= today && item.due <= dueSoonDate);
-    const isVerification = needsDecision(item);
-    if (moduleFilter !== "all" && item.source !== moduleFilter) return false;
-    if (stateFilter === "open" && !isOpen) return false;
-    if (stateFilter === "overdue" && !item.overdue) return false;
-    if (stateFilter === "due_soon" && !isDueSoon) return false;
-    if (stateFilter === "verification" && !isVerification) return false;
-    if (query && !`${item.title} ${item.module} ${item.site} ${item.ownerName}`.toLowerCase().includes(query)) return false;
-    return true;
-  }).sort((a,b) => String(a.due || "9999").localeCompare(String(b.due || "9999")));
-  const open = scoped.filter((item)=>!CLOSED.has(item.status));
-  const overdue = open.filter((item)=>item.overdue);
-  const dueSoon = open.filter((item)=>item.due && item.due >= today && item.due <= dueSoonDate);
-  const verification = open.filter((item)=>needsDecision(item));
-  const moduleOptions = [...new Map([...(enabledSources.has("permit") ? [["permit","Permit to Work"]] : []), ...baseScope.map((item)=>[item.source,item.module])]).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
-  const workspaceCards = [
-    ["incident","Accident, Incident & Near Misses","INC","/portal/incidents"],
-    ["audit","Internal Audit","AUD","/portal/internal-audits"],
-    ["inspection","Workplace Inspections","WPI","/portal/health-safety/workplace-inspections"],
-    ["rca","CAPA-8D","8D","/portal/rca"],
-    ["capa","Gap Assessment / CAPA","CAPA","/portal/history"],
-    ["risk","Risk Management","RISK","/portal/health-safety"],
-    ["permit","Permit to Work","PTW","/portal/health-safety/permits"],
-    ["moc","Management of Change","MOC","/portal/health-safety/moc"],
-    ["bcp","Business Continuity","BCP","/portal/business-continuity"],
-    ["supplier","Supplier Assurance","SUP","/portal/suppliers"],
-    ["isms","Information Security","ISMS","/portal/information-security"],
-    ["security_incident","Security Incidents","INC","/portal/information-security/incidents"],
-    ["maintenance","Assets & PPM","PPM","/portal/company/assets"],
-    ["documents","Document Management","DOC","/portal/documents"],
-  ].filter(([source]) => enabledSources.has(source)).map(([source,label,code,href]) => {
-    const records = baseScope.filter((item)=>item.source===source && !CLOSED.has(item.status));
-    return { source,label,code,href,unavailable:(sources.sourceErrors || []).some((error)=>error.module===source),open:records.length,overdue:records.filter((item)=>item.overdue).length,decisions:records.filter((item)=>needsDecision(item)).length };
+  const canOversee = organisationOversight || siteOversight;
+  const requested = ['mine', 'team', 'oversight'].includes(params?.view) ? params.view : 'mine';
+  const view = requested === 'oversight' && !canOversee ? 'mine' : requested;
+  const layout = params?.layout === 'card' ? 'card' : 'table';
+  const query = typeof params?.q === 'string' ? params.q.trim().slice(0, 200) : '';
+  const dueSoonDate = dayOffset(today, 14);
+  const recentDate = dayOffset(today, -29);
+  const peopleByAccount = new Map(people.filter(person => person.user_id).map(person => [person.user_id, person]));
+  const workspaceCards = WORKSPACES.filter(([source]) => enabledSources.has(source));
+  const workspacesBySource = new Map(workspaceCards.map(([source, label, code]) => [source, { label, code }]));
+  const teamScope = visible.filter(item => isMine(item) || reports.has(item.assignee));
+  const myScope = visible.filter(isMine);
+  const baseScope = (view === 'mine' ? myScope : view === 'team' ? teamScope : visible).map(item => {
+    const person = item.assigneePerson || peopleByAccount.get(item.assigneeUserId);
+    const personLabel = [person?.first_name, person?.last_name].filter(Boolean).join(' ');
+    const ownerLabel = personLabel || String(item.ownerName || '').trim() || (item.assigneeUserId === access.user.id ? 'You' : 'Unassigned');
+    const ownerKey = person?.id ? 'person:' + person.id : ownerLabel === 'Unassigned' ? 'unassigned' : 'name:' + ownerLabel.toLowerCase();
+    const siteLabel = Array.isArray(item.site) ? item.site.filter(Boolean).join(', ') : typeof item.site === 'string' ? item.site.trim() : '';
+    const siteKey = siteLabel ? 'site:' + siteLabel.toLowerCase() : 'unrecorded';
+    const priority = String(item.priority || '').trim().toLowerCase();
+    const open = !CLOSED.has(item.status);
+    return { ...item, ownerLabel, ownerKey, siteLabel, siteKey, open,
+      priority: PRIORITIES.some(([key]) => key === priority) ? priority : 'unrecorded',
+      dueSoon: Boolean(open && item.due && item.due >= today && item.due <= dueSoonDate),
+      decision: needsDecision(item) };
   });
 
-  return <main className="taskPage"><style>{`
-    .taskPage{min-height:100vh;padding:32px clamp(16px,3vw,46px) 80px;background:#edf3f9;color:#092544;font-family:Arial,sans-serif}.taskShell{max-width:1480px;margin:auto}.taskTop{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;flex-wrap:wrap}.taskTop small{color:#1761e8;font-weight:950;letter-spacing:.12em}.taskTop h1{margin:7px 0;font-size:36px}.taskTop p{max-width:780px;margin:0;color:#60778e;line-height:1.5}.taskTop a{padding:12px 15px;border-radius:9px;background:#0b2d56;color:#fff;text-decoration:none;font-weight:850}.taskViews{display:flex;gap:8px;margin:22px 0 12px;flex-wrap:wrap}.taskViews a{padding:10px 14px;border:1px solid #c5d5e3;border-radius:9px;background:#fff;color:#244867;text-decoration:none;font-weight:850}.taskViews a.active{border-color:#315fe6;background:#315fe6;color:#fff}.taskFilters{display:grid;grid-template-columns:minmax(190px,1fr) minmax(190px,1fr) minmax(240px,2fr) auto;gap:10px;margin-bottom:14px}.taskFilters select,.taskFilters input,.taskFilters button{min-height:43px;padding:0 12px;border:1px solid #c5d5e3;border-radius:9px;background:#fff;color:#173b5c;font:inherit;font-weight:700}.taskFilters button{border-color:#0b2d56;background:#0b2d56;color:#fff;cursor:pointer}.taskMetrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.taskMetric{padding:18px;border:1px solid #d1deea;border-radius:13px;background:#fff}.taskMetric span,.taskMetric strong{display:block}.taskMetric span{color:#667d93;font-size:11px;font-weight:900}.taskMetric strong{margin-top:8px;font-size:31px}.taskMetric.red strong{color:#c7352e}.taskMetric.amber strong{color:#b66f00}.taskMetric.blue strong{color:#1761e8}.workspaceSection{margin-top:17px}.workspaceTitle{display:flex;align-items:end;justify-content:space-between;margin:0 2px 9px}.workspaceTitle h2{margin:0;font-size:18px}.workspaceTitle span{color:#6a8095;font-size:11px}.workspaceGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.workspaceCard{display:grid;grid-template-columns:auto 1fr;gap:12px;padding:15px;border:1px solid #d1deea;border-radius:13px;background:#fff;color:#173b5c;text-decoration:none;transition:.15s ease}.workspaceCard:hover{border-color:#315fe6;box-shadow:0 7px 20px rgba(30,64,110,.08);transform:translateY(-1px)}.workspaceCard.active{border-color:#315fe6;box-shadow:inset 0 0 0 1px #315fe6}.workspaceCode{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#eaf1ff;color:#315fe6;font-size:10px;font-weight:950}.workspaceCard strong{display:block}.workspaceStats{display:flex;gap:13px;margin-top:7px;color:#697f94;font-size:10px;font-weight:800}.workspaceStats b{color:#173b5c}.workspaceStats .danger b{color:#c7352e}.workspaceStats .decision b{color:#1761e8}.taskPanel{margin-top:16px;padding:20px;border:1px solid #d1deea;border-radius:15px;background:#fff}.taskHead,.taskRow{display:grid;grid-template-columns:minmax(260px,1.5fr) minmax(150px,.7fr) minmax(160px,.75fr) minmax(130px,.6fr) auto;gap:13px;align-items:center}.taskHead{padding:10px 14px;border-radius:8px;background:#eaf1f7;color:#60768b;font-size:10px;font-weight:900}.taskRow{padding:16px 14px;border-bottom:1px solid #e1e9f0;color:#163b5c;text-decoration:none}.taskRow:hover{background:#f4fbf9}.taskRow strong,.taskRow small{display:block}.taskRow small{margin-top:4px;color:#72879a}.taskStatus{width:max-content;padding:6px 9px;border-radius:99px;background:#e9f2ff;color:#185dae;font-size:10px!important;font-weight:900}.taskStatus.overdue{background:#ffe1df;color:#ad2d28}.taskOpen{color:#1761e8;font-weight:900}.taskEmpty{padding:45px;text-align:center;color:#667d93}.taskNotice{margin-top:12px;padding:12px 15px;border-radius:9px;background:#e4f7f2;color:#096d5d;font-size:12px}.taskNotice b{display:block;margin-bottom:3px}@media(max-width:1000px){.workspaceGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:900px){.taskMetrics{grid-template-columns:1fr 1fr}.taskFilters{grid-template-columns:1fr 1fr}.taskFilters input{grid-column:1/-1}.taskHead{display:none}.taskRow{grid-template-columns:1fr auto}.taskRow>:nth-child(2),.taskRow>:nth-child(3),.taskRow>:nth-child(4){display:none}}@media(max-width:520px){.taskPage{padding:22px 12px 70px}.taskTop h1{font-size:29px}.taskMetrics,.taskFilters,.workspaceGrid{grid-template-columns:1fr 1fr}.taskFilters input{grid-column:1/-1}.taskMetric{padding:14px}.workspaceCard{grid-template-columns:1fr}.workspaceCode{width:36px;height:36px}.workspaceStats{display:grid;gap:3px}}
-    @media(min-width:1101px){.taskPage{padding-left:clamp(18px,2vw,34px);padding-right:clamp(18px,2vw,34px)}.taskShell{width:100%;max-width:none;margin:0}}
-  `}</style><div className="taskShell">
-    <header className="taskTop"><div><small>CONNECTED ASSURANCE - CONTROLLED ACCOUNTABILITY</small><h1>My Tasks &amp; Approvals</h1><p>One controlled view of work assigned to you, approvals requiring your decision, due dates and escalations across RPG Excellence.</p></div>{(organisationOversight || siteOversight) ? <Link href="/portal/tasks?view=oversight">Management Oversight</Link> : null}</header>
-    <nav className="taskViews"><Link className={view==="mine"?"active":""} href="/portal/tasks?view=mine">My work</Link><Link className={view==="team"?"active":""} href="/portal/tasks?view=team">My team</Link>{(organisationOversight||siteOversight)?<Link className={view==="oversight"?"active":""} href="/portal/tasks?view=oversight">Management oversight</Link>:null}</nav>
-    <form className="taskFilters" method="get"><input type="hidden" name="view" value={view}/><select name="module" defaultValue={moduleFilter}><option value="all">All connected modules</option>{moduleOptions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><select name="status" defaultValue={stateFilter}><option value="all">All statuses</option><option value="open">Open only</option><option value="overdue">Overdue</option><option value="due_soon">Due in 14 days</option><option value="verification">Decision / verification</option></select><input name="q" defaultValue={params?.q||""} placeholder="Search task, module, site or owner"/><button type="submit">Apply filters</button></form>
-    {(sources.sourceErrors || []).length ? <div className="taskNotice" role="alert"><b>Some task sources could not be loaded</b>Counts are incomplete for {[...new Set(sources.sourceErrors.map((item)=>item.label))].join(", ")}. Totals marked + include loaded records only. Unavailable workspace counts are shown as —.</div> : null}
-    <section className="taskMetrics"><div className="taskMetric"><span>OPEN RESPONSIBILITIES</span><strong>{open.length}{sources.sourceErrors?.length ? "+" : ""}</strong></div><div className="taskMetric red"><span>OVERDUE</span><strong>{overdue.length}{sources.sourceErrors?.length ? "+" : ""}</strong></div><div className="taskMetric amber"><span>DUE IN 14 DAYS</span><strong>{dueSoon.length}{sources.sourceErrors?.length ? "+" : ""}</strong></div><div className="taskMetric blue"><span>DECISIONS / VERIFICATION</span><strong>{verification.length}{sources.sourceErrors?.length ? "+" : ""}</strong></div></section>
-    <section className="workspaceSection"><div className="workspaceTitle"><h2>Connected workspaces</h2><span>Counts follow the selected work view. Select a card to filter outstanding responsibilities.</span></div><div className="workspaceGrid">{workspaceCards.map((card)=><Link className={`workspaceCard ${moduleFilter===card.source?"active":""}`} href={`/portal/tasks?view=${view}&module=${card.source}&status=open`} key={card.source}><b className="workspaceCode">{card.code}</b><div><strong>{card.label}</strong><div className="workspaceStats">{card.unavailable ? <span className="danger">Data incomplete</span> : null}<span><b>{card.unavailable ? "—" : card.open}</b> outstanding</span><span className="danger"><b>{card.unavailable ? "—" : card.overdue}</b> overdue</span><span className="decision"><b>{card.unavailable ? "—" : card.decisions}</b> decisions</span></div></div></Link>)}</div></section>
-    <div className="taskNotice"><b>Identity-controlled decisions</b>Assignments may be managed by authorised leaders, but completion, approval and verification must be recorded by the signed-in person - not on another user's behalf.</div>
-    <section className="taskPanel">{scoped.length?<><div className="taskHead"><span>Task / source</span><span>Assigned person</span><span>Due</span><span>Status</span><span>Record</span></div>{scoped.map((item)=><Link className="taskRow" href={item.href} key={item.id}><div><strong>{item.title}</strong><small>{item.module}{item.site?` - ${item.site}`:""}</small></div><div><strong>{item.assigneePerson?`${item.assigneePerson.first_name} ${item.assigneePerson.last_name}`:item.ownerName||"Not assigned"}</strong><small>{item.assigneePerson?.position||"Company responsibility"}</small></div><div><strong>{date(item.due)}</strong><small>{item.overdue?"Escalation required":"Controlled target"}</small></div><div><span className={`taskStatus ${item.overdue?"overdue":""}`}>{item.overdue?"Overdue":words(item.status)}</span></div><b className="taskOpen">Open &gt;</b></Link>)}</>:<div className="taskEmpty"><strong>No assigned tasks in this view.</strong><br/>New assignments will appear when a Company User is selected in a connected module.</div>}</section>
-  </div></main>;
+  const labelMap = (entries) => [...new Map(entries)].sort((a, b) => a[1].localeCompare(b[1], 'en-GB', { sensitivity: 'base' }));
+  const options = {
+    module: labelMap([...workspaceCards.map(([source, label]) => [source, label]), ...baseScope.filter(item => !workspacesBySource.has(item.source)).map(item => [item.source, item.module])]),
+    status: statusOptions,
+    priority: PRIORITIES,
+    site: labelMap(baseScope.map(item => [item.siteKey, item.siteLabel || 'Site not recorded'])),
+    due: dueOptions,
+    owner: labelMap(baseScope.map(item => [item.ownerKey, item.ownerLabel])),
+  };
+  const filters = readTaskFilters(params, options);
+  const sortByDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(a.title).localeCompare(String(b.title));
+  const matching = baseScope.filter(item => taskMatches(item, filters, query)).sort(sortByDue);
+  const decisions = baseScope.filter(item => item.decision).sort(sortByDue);
+  const sourceErrors = sources.sourceErrors || [];
+  const countSuffix = sourceErrors.length ? '+' : '';
+  const metrics = [
+    ['open', 'Open responsibilities', baseScope.filter(item => item.open).length, 'clipboard'],
+    ['overdue', 'Overdue', baseScope.filter(item => item.overdue).length, 'warning'],
+    ['due_soon', 'Due in 14 days', baseScope.filter(item => item.dueSoon).length, 'calendar'],
+    ['verification', 'Decisions / verification', decisions.length, 'check'],
+  ];
+  const measured = baseScope.filter(item => !item.open && !['cancelled', 'archived'].includes(item.status) &&
+    item.due && item.completed && item.completed >= recentDate && item.completed <= today);
+  const onTime = measured.length ? Math.round(100 * measured.filter(item => item.completed <= item.due).length / measured.length) : null;
+  const pageSize = 8;
+  const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+  const pageNumber = typeof params?.page === 'string' ? Number(params.page) : 1;
+  const page = Number.isSafeInteger(pageNumber) ? Math.min(pages, Math.max(1, pageNumber)) : 1;
+  const rows = matching.slice((page - 1) * pageSize, page * pageSize);
+  const href = (patch = {}) => taskHref({ view, filters, query, layout, ...patch });
+  const advanced = ['site', 'due', 'owner'].some(key => filters[key].length);
+  const hasFilters = Object.values(filters).some(values => values.length) || Boolean(query);
+  const withStatus = (...values) => href({ filters: { ...filters, status: values } });
+  const queueTitle = { mine: 'My work', team: 'Team responsibilities', oversight: 'Management oversight' }[view];
+  const workspaceCounts = new Map();
+  for (const item of baseScope) {
+    if (item.open) workspaceCounts.set(item.source, (workspaceCounts.get(item.source) || 0) + 1);
+  }
+  const activeCards = workspaceCards.filter(([source]) => workspaceCounts.has(source)).slice(0, 6);
+  const heroStyle = await executiveHero();
+  const filterSelect = (key, label, placeholder) => <TaskMultiSelect name={key} label={label} placeholder={placeholder} options={options[key]} selected={filters[key]}/>;
+  const workspaceTile = ([source, label, code, destination], filterable = true) => {
+    const count = workspaceCounts.get(source) || 0;
+    const unavailable = sourceErrors.some(error => error.module === source);
+    const selected = filters.module.includes(source);
+    const next = selected ? filters.module.filter(item => item !== source) : [...filters.module, source];
+    return <Link className={styles.workspace} key={source} data-selected={selected}
+      href={filterable ? href({ filters: { ...filters, module: next } }) : destination}>
+      <span className={styles.code}>{code}</span><strong>{label}</strong>
+      <small>{unavailable ? 'Data incomplete' : count + (count === 1 ? ' task' : ' tasks')}</small>
+    </Link>;
+  };
+
+  return <main className={styles.page}>
+    <header className={styles.hero} style={heroStyle}>
+      <div className={styles.breadcrumb}><Link href="/portal/executive-workspace">Executive Workspace</Link><Icon name="right"/>Personal Accountability Centre</div>
+      <h1>My Tasks &amp; Approvals</h1>
+      <p>See what’s assigned to you, when it’s due and which decisions need your attention.</p>
+    </header>
+
+    <div className={styles.content}>
+      <nav className={styles.views} aria-label="Accountability views">
+        {[['mine', 'My Work', myScope, 'clipboard'], ['team', 'My Team', teamScope, 'team'], ...(canOversee ? [['oversight', 'Management Oversight', null, 'bars']] : [])]
+          .map(([key, label, items, icon]) => <Link href={href({ view: key, filters: {}, query: '' })} key={key} aria-current={view === key ? 'page' : undefined}>
+            <Icon name={icon}/>{label}{items && <span className={styles.count}>{items.filter(item => !CLOSED.has(item.status)).length}{countSuffix}</span>}
+          </Link>)}
+      </nav>
+
+      {sourceErrors.length > 0 && <div className={styles.warning} role="alert">
+        <strong>Some task sources could not be loaded.</strong> Counts are incomplete for {[...new Set(sourceErrors.map(item => item.label))].join(', ')}.
+      </div>}
+
+      <section className={styles.metrics} aria-label="Work at a glance">
+        {metrics.map(([key, label, count, icon]) => {
+          const selected = filters.status.includes(key);
+          const next = selected ? filters.status.filter(item => item !== key) : [...filters.status, key];
+          return <Link className={styles.metric} key={key} href={withStatus(...next)} aria-label={label + ', ' + count + (selected ? ', remove filter' : ', add filter')} data-selected={selected} data-tone={key}>
+            <span className={styles.metricIcon}><Icon name={icon}/></span>
+            <span><span className={styles.metricLabel}>{label}</span><strong>{count}{countSuffix}</strong></span>
+          </Link>;
+        })}
+        <div className={styles.metric}>
+          <span className={styles.ring} style={{ '--completion': (onTime ?? 0) + '%' }}><b>{onTime === null ? '—' : onTime + '%'}</b></span>
+          <span><span className={styles.metricLabel}>On-time completion</span>
+            <small>{onTime === null ? 'No dated completions recorded' : measured.length + (measured.length === 1 ? ' completion' : ' completions') + ' in 30 days'}</small></span>
+        </div>
+      </section>
+
+      <form method="get" action="/portal/tasks" className={styles.filters} key={href()}>
+        <input type="hidden" name="view" value={view}/>
+        {layout === 'card' && <input type="hidden" name="layout" value={layout}/>}
+        <div className={styles.filterMain}>
+          {filterSelect('module', 'Module', 'All connected modules')}
+          {filterSelect('status', 'Status', 'All statuses')}
+          {filterSelect('priority', 'Priority', 'All priorities')}
+          <label className={styles.search}><Icon name="search"/><input type="search" name="q" aria-label="Search tasks" placeholder="Search task, site or reference" defaultValue={query}/></label>
+          <button type="submit" className={styles.apply}>Apply filters</button>
+        </div>
+        <details className={styles.moreFilters} open={advanced || undefined}>
+          <summary><Icon name="sliders"/> More filters</summary>
+          <div className={styles.advanced}>
+            <div><span>Site</span>{filterSelect('site', 'Site', 'All sites')}</div>
+            <div><span>Due date</span>{filterSelect('due', 'Due date', 'Any due date')}</div>
+            <div><span>Owner</span>{filterSelect('owner', 'Owner', 'All owners')}</div>
+            <Link className={styles.clear} href={href({ filters: {}, query: '' })}>Clear filters</Link>
+          </div>
+        </details>
+        {hasFilters && <div className={styles.applied}>
+          <span>Applied filters</span>
+          {Object.entries(filters).flatMap(([key, items]) => items.map(value => <Link key={key + ':' + value}
+            href={href({ filters: { ...filters, [key]: filters[key].filter(item => item !== value) } })}
+            aria-label={'Remove ' + options[key].find(([item]) => item === value)?.[1] + ' filter'}>
+            {options[key].find(([item]) => item === value)?.[1]} <span aria-hidden="true">×</span>
+          </Link>))}
+          {query && <Link href={href({ query: '' })} aria-label="Clear search">{query} <span aria-hidden="true">×</span></Link>}
+        </div>}
+      </form>
+
+      <div className={styles.layout}>
+        <section className={styles.panel} aria-labelledby="tasks-queue">
+          <div className={styles.panelHeader}>
+            <h2 id="tasks-queue"><Icon name="list"/>{queueTitle}<span className={styles.count}>{matching.length}{countSuffix}</span></h2>
+            <div className={styles.switch} aria-label="Queue layout">
+              <Link href={href({ layout: 'table', page })} aria-current={layout === 'table' ? 'page' : undefined}><Icon name="table"/>Table view</Link>
+              <Link href={href({ layout: 'card', page })} aria-current={layout === 'card' ? 'page' : undefined}><Icon name="grid"/>Card view</Link>
+            </div>
+          </div>
+          {!rows.length ? <div className={styles.empty}>
+            {hasFilters ? <>No tasks match these filters. <Link href={href({ filters: {}, query: '' })}>Clear filters</Link></> : 'No assigned tasks in this view.'}
+          </div> : layout === 'card' ? <div className={styles.cards}>
+            {rows.map(item => <article className={styles.taskCard} key={item.id}>
+              <div className={styles.cardMeta}><span className={styles.code}>{workspacesBySource.get(item.source)?.code || item.module}</span><TaskStatus item={item}/></div>
+              <Link className={styles.taskTitle} href={item.href}>{item.title}</Link>
+              <small>{item.ownerLabel}{item.siteLabel && ' · ' + item.siteLabel}</small>
+              <small>{item.reference && item.reference + ' · '}{date(item.due)} · {priorityLabel(item.priority)}</small>
+            </article>)}
+          </div> : <div className={styles.tableScroll} role="region" aria-label="Task table" tabIndex={0}>
+            <table className={styles.table}>
+              <thead><tr><th scope="col">Task / responsibility</th><th scope="col">Module</th><th scope="col">Due date</th><th scope="col">Priority</th><th scope="col">Status</th></tr></thead>
+              <tbody>{rows.map(item => <tr key={item.id}>
+                <td><Link className={styles.taskTitle} href={item.href}>{item.title}</Link>
+                  <small>{[item.reference, item.ownerLabel, item.siteLabel].filter(Boolean).join(' · ')}</small></td>
+                <td>{workspacesBySource.has(item.source) && <span className={styles.code}>{workspacesBySource.get(item.source).code}</span>}<small>{item.module}</small></td>
+                <td><time dateTime={item.due || undefined}>{date(item.due)}</time>
+                  {item.overdue ? <small className={styles.overdue}>Overdue by {daysBetween(item.due, today)} {daysBetween(item.due, today) === 1 ? 'day' : 'days'}</small>
+                    : item.open && item.due === today ? <small>Due today</small> : null}</td>
+                <td><span className={styles.pill} data-priority={item.priority}>{priorityLabel(item.priority)}</span></td>
+                <td><TaskStatus item={item}/></td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
+          {matching.length > pageSize && <div className={styles.pagination}>
+            <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, matching.length)} of {matching.length}</span>
+            <nav aria-label="Task pages">
+              {page > 1 && <Link href={href({ page: page - 1 })} aria-label="Previous page"><Icon name="left"/></Link>}
+              <span>Page {page} of {pages}</span>
+              {page < pages && <Link href={href({ page: page + 1 })} aria-label="Next page"><Icon name="right"/></Link>}
+            </nav>
+          </div>}
+        </section>
+
+        <aside className={styles.sidebar}>
+          <section className={styles.panel} aria-labelledby="tasks-decisions">
+            <div className={styles.panelHeader}>
+              <h2 id="tasks-decisions"><Icon name="check"/>{view === 'mine' ? 'Approvals & Decisions' : 'Decisions in scope'}<span className={styles.count}>{decisions.length}{countSuffix}</span></h2>
+              {decisions.length > 0 && <Link href={href({ filters: { status: ['verification'] }, query: '' })} className={styles.viewAll}>View all</Link>}
+            </div>
+            <div className={styles.decisions}>{decisions.length ? decisions.slice(0, 3).map(item => <Link key={item.id} href={item.href} className={styles.decision} data-overdue={item.overdue}>
+              <span className={styles.decisionIcon}><Icon name={item.overdue ? 'warning' : 'check'}/></span>
+              <span><strong>{item.title}</strong><small>{item.module} · {words(item.status)}</small></span>
+              {item.priority !== 'unrecorded' && <span className={styles.pill} data-priority={item.priority}>{priorityLabel(item.priority)}</span>}
+            </Link>) : <p className={styles.empty}>No decisions are waiting in this view.</p>}</div>
+          </section>
+          <section className={styles.panel} aria-labelledby="tasks-workspaces">
+            <div className={styles.panelHeader}><h2 id="tasks-workspaces"><Icon name="layers"/>Connected workspaces</h2></div>
+            {activeCards.length > 0 && <div className={styles.workspaces}>{activeCards.map(card => workspaceTile(card))}</div>}
+            {workspaceCards.length > 0 && <details className={styles.workspaceDirectory}>
+              <summary>View all {workspaceCards.length} modules</summary>
+              <div className={styles.workspaces}>{workspaceCards.map(card => workspaceTile(card, false))}</div>
+            </details>}
+            {!workspaceCards.length && <p className={styles.empty}>No connected workspaces are available.</p>}
+          </section>
+        </aside>
+      </div>
+
+      <footer className={styles.notice}><Icon name="info"/><span><strong>Controlled decisions.</strong> Authorised leaders can manage assignments. The signed-in assignee records completion, approval or verification in the source record.</span></footer>
+    </div>
+  </main>;
 }
