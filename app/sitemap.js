@@ -1,3 +1,5 @@
+import { publicationCatalogue } from "../lib/publication-catalogue.mjs";
+
 export default function sitemap() {
   const base = "https://www.rpgexcellence.com";
   const locales = ["en"];
@@ -19,9 +21,7 @@ export default function sitemap() {
     "/partners/apply",
     "/pricing",
     "/publications",
-    "/publications/iso-9001-2026-technical-insights",
-    "/publications/global-iso-9001-2026-guide",
-    "/publications/decoding-iso-19011-2026",
+    ...publicationCatalogue.map(({ slug }) => `/publications/${slug}`),
     "/ai-tools",
     "/hs-hub",
     "/hs-hub/training",
