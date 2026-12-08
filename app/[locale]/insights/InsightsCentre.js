@@ -67,7 +67,7 @@ function EditionCard({ edition, onShare, onRead }) {
     <article className={`ic-card${flipped ? " ic-flipped" : ""}`}>
       <div className="ic-faces">
         <div className="ic-front" inert={flipped}>
-          <div className="ic-front-media">
+          <div className={edition.framedArtwork ? "ic-front-media ic-artwork-frame" : "ic-front-media"}>
             {edition.image
               ? <img src={edition.image} alt="" loading="lazy" decoding="async" />
               : <div className="ic-fallback-art">{category || "RPG Insights"}</div>}
@@ -160,7 +160,7 @@ export default function InsightsCentre({ editions, featuredNumber, locale, works
             </div>
           </div>
           {featured && (
-            <article className="ic-feature" aria-label="Featured edition">
+            <article className={featured.framedArtwork ? "ic-feature ic-feature-framed" : "ic-feature"} aria-label="Featured edition">
               {featured.image && <img src={featured.image} className={featured.number === "036" && featured.image === "/insights/one-decision-three-conversations.webp" ? "ic-feature-photo" : undefined} alt="" fetchPriority="high" />}
               <div className="ic-feature-copy">
                 <p className="ic-eyebrow">{featuredNumber ? "Featured edition" : "Latest edition"} · Issue {featured.number}</p>

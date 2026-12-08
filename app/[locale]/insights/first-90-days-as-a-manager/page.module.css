@@ -1,0 +1,25 @@
+.issue{background:#f5f8fb;color:#142841;line-height:1.65;padding-block:1.6rem 3rem}
+.wrap{width:min(100% - 3rem,980px);margin-inline:auto}
+.header h1{max-width:23ch;font-size:clamp(2rem,4.5vw,3.65rem);line-height:1.06;letter-spacing:-.045em;margin:.35rem 0 .8rem}
+.header>a{color:#175890;font-weight:700;text-underline-offset:.2rem}
+.kicker{font-size:.78rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#175890;margin:0 0 .35rem}
+.header .kicker{margin-top:1.1rem}
+.standfirst{font-size:clamp(1.05rem,2vw,1.26rem);font-weight:650;margin:0 0 1.1rem}
+.cover,.scene img{display:block;width:100%;height:auto;border-radius:.7rem}
+.prose{max-width:76ch;padding-block:.65rem 1rem}
+.scene{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:clamp(1.2rem,4vw,2.7rem);padding-block:1.6rem;border-top:1px solid #d3e0eb}
+.scene h2,.results h2,.roadmap h2,.closing h2{line-height:1.2;letter-spacing:-.025em;font-size:clamp(1.45rem,3vw,2.1rem);margin:0 0 .65rem}
+.scene p,.results p,.closing p{margin:.55rem 0}
+.scene .lesson{border-left:3px solid #175890;background:#e8f1f8;padding:.65rem .85rem;margin-top:.85rem;font-weight:700}
+.results,.roadmap,.closing{padding:clamp(1rem,3vw,1.6rem);margin-top:1.2rem;border-radius:.7rem;border:1px solid #d3e0eb;background:#fff}
+.results table{border-collapse:collapse;width:100%;margin:.9rem 0;font-size:.94rem}
+.results th,.results td{border-bottom:1px solid #d3e0eb;text-align:left;padding:.6rem .65rem}
+.results thead{background:#142841;color:#fff}
+.results tbody tr:nth-child(odd){background:#eff5fa}
+.results th:not(:first-child),.results td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.roadmap ul{margin:.5rem 0 0;padding-left:1.2rem}
+.closing{background:#e8f1f8}
+.cta{display:inline-block;padding:.68rem .95rem;margin:.5rem 0;border-radius:.45rem;background:#142841;color:#fff;font-weight:700;text-decoration:none}
+.closing .edition{font-size:.85rem;color:#415a70}
+.issue :focus-visible{outline:3px solid #a75b00;outline-offset:3px}
+@media(max-width:700px){.wrap{width:calc(100% - 1.75rem)}.scene{grid-template-columns:1fr;gap:.8rem}.scene img{max-width:32rem}.results th,.results td{padding:.45rem .4rem}}
