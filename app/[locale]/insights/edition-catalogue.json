@@ -1,4 +1,11 @@
 {
+  "037": {
+    "categories": ["Leadership & governance"],
+    "tags": ["New managers", "Leadership development", "Delegation", "Performance evidence", "RPG 90"],
+    "image": "/insights/first-90-days-cover.webp",
+    "framedArtwork": true,
+    "related": "/en/publications/your-first-90-days-as-a-manager"
+  },
   "036": {
     "categories": [
       "Leadership & governance",

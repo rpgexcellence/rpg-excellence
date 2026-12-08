@@ -76,6 +76,7 @@ export default function sitemap() {
     "/insights/iso-9001-2026-update",
     "/insights/supplier-assurance-hub",
     "/insights/scenario-training-launch",
+    "/insights/first-90-days-as-a-manager",
     "/insights/quality-powering-performance",
     "/insights/quality-culture-speaking-up",
     "/insights/iso-9001-2026-technical-insights-publication",

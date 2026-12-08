@@ -3,6 +3,12 @@ import catalogue from "./edition-catalogue.json";
 
 const issues = [
   {
+    number: "037",
+    title: "Your First 90 Days as a Manager: From Promotion to Leadership",
+    description: "Four illustrated scenes follow a new manager through Day One and the Understand, Align and Deliver phases of the RPG 90 Leadership Roadmap.",
+    href: "first-90-days-as-a-manager",
+  },
+  {
     number: "036",
     title: "One decision. Three conversations.",
     description: "Three new RPG Excellence training programmes for leaders, internal auditors and workplace HSE inspectors. Flip the posters for practical learning outcomes and access.",
