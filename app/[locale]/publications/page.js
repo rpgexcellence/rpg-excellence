@@ -1,3 +1,4 @@
+import { LEADERSHIP_SLUG, LEADERSHIP_EDITIONS, LEADERSHIP_COURSE_LISTING } from "../../../lib/leadership-publication.mjs";
 import { publicationCatalogue } from "../../../lib/publication-catalogue.mjs";
 import { ISO19011_PUBLICATION as auditGuide } from "../../../lib/iso19011-publication.mjs";
 import { ISO45001_PUBLICATION as healthSafetyGuide } from "../../../lib/iso45001-publication.mjs";
@@ -12,11 +13,12 @@ import Storefront from "./Storefront";
 
 export const metadata = {
   alternates: { canonical: "/en/publications" },
-  title: "ISO Guidance, Publications and Tools | RPG Excellence",
+  title: "Publications, Leadership and ISO Guidance | RPG Excellence",
   description: "Browse RPG Excellence guidance, publications and tools by standard, including ISO 9001, ISO 14001, ISO 45001, ISO 19011, ISO/IEC 17025, ISO/IEC 27001 and ISO/IEC 17024.",
 };
 
 const standards = [
+  { id: "leadership", name: "Leadership", guidance: [["Elevate Leadership training", LEADERSHIP_COURSE_LISTING]], books: [LEADERSHIP_SLUG] },
   {
     id: "iso-9001",
     name: "ISO 9001",
@@ -76,7 +78,7 @@ const standards = [
 
 const prices = new Map(Object.values(PUBLICATIONS).map(({ slug, unitAmount }) => [slug, unitAmount]));
 
-const featured = [globalGuide.slug, environmentalGuide.slug, "decoding-iso-17025-2017", healthSafetyGuide.slug];
+const featured = [LEADERSHIP_SLUG, globalGuide.slug, environmentalGuide.slug, "decoding-iso-17025-2017", healthSafetyGuide.slug];
 
 const storefrontBooks = publicationCatalogue.map(book => ({
   slug: book.slug,
@@ -84,7 +86,8 @@ const storefrontBooks = publicationCatalogue.map(book => ({
   desc: book.desc,
   pages: book.pages,
   format: book.format ?? "PDF",
-  amount: book.slug === qualityPerformance.slug ? qualityPerformance.amount : prices.get(book.slug),
+  amount: book.slug === LEADERSHIP_SLUG ? LEADERSHIP_EDITIONS[0].unitAmount : book.slug === qualityPerformance.slug ? qualityPerformance.amount : prices.get(book.slug),
+  fromPrice: book.slug === LEADERSHIP_SLUG,
   image: book.image ?? null,
   landscape: Boolean(book.landscape) || book.slug === "decoding-environmental-aspects",
   standard: standards.find(standard => standard.books?.includes(book.slug))?.id ?? "iso-9001",

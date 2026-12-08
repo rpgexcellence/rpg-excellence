@@ -1,3 +1,5 @@
+import { getLeadershipEdition, leadershipPaymentMetadata, getPurchasedLeadershipEdition } from "../../../../lib/leadership-publication.mjs";
+import { getLeadershipFileAvailability } from "../../../../lib/leadership-publication-storage";
 import { ISO19011_CODE, hasIso19011ComplimentaryAccess } from "../../../../lib/iso19011-publication.mjs";
 import { iso19011FileIsReady } from "../../../../lib/iso19011-publication-storage";
 import { ISO45001_CODE } from "../../../../lib/iso45001-publication.mjs";
@@ -204,6 +206,23 @@ export async function POST(request) {
         return Response.json({ error: "Your account already has complimentary access to this publication." }, { status: 409 });
       }
     }
+    const leadershipEdition = purchaseType === "digital_publication" ? getLeadershipEdition(publicationCode) : null;
+    if (leadershipEdition) {
+      if (isPlatformOwner(user)) {
+        return Response.json({ error: "Your account already has complimentary access." }, { status: 409 });
+      }
+      const [files, trainingReady, purchase] = await Promise.all([
+        getLeadershipFileAvailability(),
+        leadershipEdition.training ? scenarioTrainingIsReady() : true,
+        getPurchasedLeadershipEdition(stripe, user.id),
+      ]);
+      if (purchase && purchase.rank >= leadershipEdition.rank) {
+        return Response.json({ error: "Your account already has access to this edition." }, { status: 409 });
+      }
+      if (!trainingReady || !leadershipEdition.files.every(file => files[file])) {
+        return Response.json({ error: "This edition is temporarily unavailable." }, { status: 503 });
+      }
+    }
     const plan = typeof body?.plan === "string" ? body.plan.trim().toLowerCase() : "";
     const priceId = getSubscriptionPriceId(plan);
     const standard = typeof body?.standard === "string" ? body.standard.trim() : "";
@@ -363,6 +382,7 @@ export async function POST(request) {
         ? await stripe.checkout.sessions.create({
             ...shared,
             mode: "payment",
+            ...(leadershipEdition ? { payment_intent_data: { metadata: leadershipPaymentMetadata(leadershipEdition, user.id) } } : {}),
             success_url:
               "" +
               origin +
