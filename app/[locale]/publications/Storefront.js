@@ -127,7 +127,7 @@ export default function Storefront({ locale, products, standards, featured }) {
         <div className={styles["hero-copy"]}>
           <p className={styles.kicker}>RPG Excellence Publications</p>
           <h1 id="publications-title">Practical guides for implementation, auditing and business improvement</h1>
-          <p>Find practitioner guides, worked examples and tools to apply ISO standards in your organisation.</p>
+          <p>Find practitioner guides, worked examples and tools for managing teams and applying ISO standards in your organisation.</p>
           <div className={styles.actions}>
             <a className={styles.primary} href="#catalogue" onClick={() => setFilter("all")}>Browse all publications</a>
             <a className={styles.outline} href="#iso-9001" onClick={() => setFilter("iso-9001")}>Explore guidance &amp; tools</a>
@@ -144,7 +144,7 @@ export default function Storefront({ locale, products, standards, featured }) {
     </div>
     <div className={`${styles.catalogue} ${styles.wrap}`} id="catalogue">
       <aside className={styles.filters}>
-        <h2 id="browse-by-standard">Browse by standard</h2>
+        <h2 id="browse-by-standard">Browse by topic</h2>
         <nav className={styles["filter-body"]} aria-labelledby="browse-by-standard">
           <button className={styles.filter} type="button" aria-pressed={filter === "all"} onClick={() => browse("all")}><span>All publications</span><small>{products.length}</small></button>
           {standards.map(item => <button key={item.id} className={styles.filter} type="button" aria-pressed={filter === item.id} onClick={() => browse(item.id)}>
@@ -176,9 +176,9 @@ export default function Storefront({ locale, products, standards, featured }) {
               <h3>{book.title}</h3>
               <p>{book.desc}</p>
               <div className={styles["card-meta"]}>{book.pages} pages · {book.format}</div>
-              <div className={styles["card-price"]}>{money.format(book.amount / 100)}</div>
+              <div className={styles["card-price"]}>{book.fromPrice ? "From " : ""}{money.format(book.amount / 100)}</div>
               <div className={styles.actions}>
-                <button className={styles.primary} type="button" onClick={() => add(book.slug)}>{basket.includes(book.slug) ? "In basket" : "Add to basket"}</button>
+                {book.fromPrice ? <Link className={styles.primary} href={productPath(book.slug) + "#choose-edition"}>Choose edition</Link> : <button className={styles.primary} type="button" onClick={() => add(book.slug)}>{basket.includes(book.slug) ? "In basket" : "Add to basket"}</button>}
                 <button className={styles["soft-button"]} type="button" onClick={() => setModal(book)}>Preview</button>
                 <Link className={styles["text-button"]} href={productPath(book.slug)}>View &amp; purchase</Link>
               </div>
@@ -204,7 +204,7 @@ export default function Storefront({ locale, products, standards, featured }) {
         </> : <p>Your basket is empty.</p>}
       </> : <div className={styles.detail}>
         <Cover book={modal} eager />
-        <div><p>{modal.desc}</p><p>{modal.pages} pages · {modal.format}</p><p><strong>{money.format(modal.amount / 100)}</strong></p>
+        <div><p>{modal.desc}</p><p>{modal.pages} pages · {modal.format}</p><p><strong>{modal.fromPrice ? "From " : ""}{money.format(modal.amount / 100)}</strong></p>
           <Link className={styles.primary} href={productPath(modal.slug)}>View &amp; purchase</Link>
         </div>
       </div>}</>}
