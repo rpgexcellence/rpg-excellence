@@ -1,0 +1,3 @@
+.list { margin: .65rem 0; padding-inline-start: 1.35rem; }
+.list li { margin: .2rem 0; }
+.quote { margin: .8rem 0; padding: .65rem 1rem; border-inline-start: 3px solid #175890; background: #fff; font-style: italic; }

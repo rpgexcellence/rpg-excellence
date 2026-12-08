@@ -1,4 +1,11 @@
 {
+  "038": {
+    "categories": ["Leadership & governance"],
+    "tags": ["Difficult conversations", "Leadership development", "Conflict resolution", "Professional integrity"],
+    "image": "/images/publications/difficult-conversations-campaign.webp",
+    "framedArtwork": true,
+    "related": "/en/publications/difficult-conversations-at-work"
+  },
   "037": {
     "categories": ["Leadership & governance"],
     "tags": ["New managers", "Leadership development", "Delegation", "Performance evidence", "RPG 90"],

@@ -3,6 +3,12 @@ import catalogue from "./edition-catalogue.json";
 
 const issues = [
   {
+    number: "038",
+    title: "Difficult Conversations at Work: The Leadership Challenge Nobody Prepares You For",
+    description: "Five illustrated workplace scenes explore fair feedback, disputed evidence, executive pressure, conflict and rebuilding trust.",
+    href: "difficult-conversations-at-work",
+  },
+  {
     number: "037",
     title: "Your First 90 Days as a Manager: From Promotion to Leadership",
     description: "Four illustrated scenes follow a new manager through Day One and the Understand, Align and Deliver phases of the RPG 90 Leadership Roadmap.",

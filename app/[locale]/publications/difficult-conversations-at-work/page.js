@@ -84,6 +84,7 @@ export default async function ConversationsPublication({ params, searchParams })
         <h1>{title}</h1>
         <p>An Illustrated Practitioner Handbook</p>
         <a href="#choose-edition" className="button">Choose an edition</a>
+        <Link href={`/${locale}/insights/difficult-conversations-at-work`} className={styles.newsletterLink}>Read the illustrated RPG Insights newsletter →</Link>
       </div>
     </header>
 
