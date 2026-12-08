@@ -13,6 +13,7 @@ import {
   leadershipBook, LEADERSHIP_COURSE, LEADERSHIP_COURSE_LISTING, LEADERSHIP_COURSE_PATH,
 } from "../../../../lib/leadership-publication.mjs";
 import styles from "./editions.module.css";
+import cards from "../publication-editions.module.css";
 
 const title = conversationsBook.title;
 const tagline = "The conversations you avoid today may become the problems you manage tomorrow.";
@@ -103,24 +104,24 @@ export default async function ConversationsPublication({ params, searchParams })
 
     <section id="choose-edition" className={styles.section} aria-labelledby="editions-title">
       <h2 id="editions-title">Choose your edition</h2>
-      <div className={styles.grid}>
+      <div className={cards.grid}>
         {[CONVERSATIONS_EDITIONS[1], CONVERSATIONS_EDITIONS[0], CONVERSATIONS_EDITIONS[2]].map(edition => {
           const ready = edition.files.every(file => files[file]) && (!edition.training || trainingReady);
-          return <article key={edition.code} className={styles.card}>
-            <div className={styles.cardArt} aria-hidden="true">
+          return <article key={edition.code} className={cards.card}>
+            <div className={cards.cardArt} aria-hidden="true">
               <img src={conversationsBook.image} alt="" width="340" height="440" loading="lazy" />
               {edition.files.includes("guide") && <img src={leadershipBook.image} alt="" loading="lazy" />}
-              {edition.training && <div className={styles.trainingArt}><img src="/training-portraits/coach.webp" alt="" loading="lazy" /><span>Elevate Leadership</span></div>}
+              {edition.training && <div className={cards.trainingArt}><img src="/training-portraits/coach.webp" alt="" loading="lazy" /><span>Elevate Leadership</span></div>}
             </div>
             <h3>{edition.label}</h3>
-            <p className={styles.price}>{currency.format(edition.unitAmount / 100)}</p>
+            <p className={cards.price}>{currency.format(edition.unitAmount / 100)}</p>
             <ul>
               <li>Difficult Conversations at Work PDF</li>
               {edition.files.includes("guide") && <li>Your First 90 Days as a Manager PDF</li>}
               {edition.training ? <li><Link href={`/${locale}${LEADERSHIP_COURSE_LISTING}`}>Elevate Leadership training</Link></li>
                 : <li>Instructional posters and reusable templates inside the handbook</li>}
             </ul>
-            <div className={styles.buy}>
+            <div className={cards.buy}>
               {owned && owned.rank >= edition.rank ? <strong>Available in your account</strong>
                 : accessError || !ready ? <p role="status">Temporarily unavailable</p>
                 : <PublicationPurchaseButton publication={edition.code} label="Buy this edition" />}

@@ -1,0 +1,19 @@
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.card { display: flex; flex-direction: column; gap: .65rem; padding: 1rem; border: 1px solid #d4dfea; border-radius: .9rem; background: #fff; }
+.card h3, .card p { margin: 0; }
+.card ul { margin: .15rem 0 .65rem; padding-left: 1.25rem; }
+.cardArt { display: flex; justify-content: center; align-items: center; gap: .5rem; aspect-ratio: 1.75; overflow: hidden; padding: .65rem; border-radius: .65rem; background: linear-gradient(145deg, #e5edf6, #f5f8fc); }
+.cardArt > img { max-width: 33%; height: 100%; object-fit: contain; width: auto; filter: drop-shadow(0 .25rem .3rem #12263e38); }
+.trainingArt { display: grid; justify-items: center; gap: .3rem; width: 30%; font-size: .72rem; line-height: 1.1; font-weight: 700; text-align: center; }
+.trainingArt img { max-width: 100%; max-height: 5rem; border-radius: .25rem; object-fit: contain; }
+.price { font-size: 1.6rem; font-weight: 750; color: #132d54; }
+.buy { margin-top: auto; }
+.buy button { white-space: normal; }
+.toolkitArt { display: grid; align-content: center; gap: .35rem; max-width: 33%; min-width: 0; padding: .5rem .4rem; border: 1px solid #c8d8e9; border-top: .25rem solid #196693; border-radius: .3rem; background: white; text-align: center; color: #132d54; box-shadow: 0 .2rem .4rem #12263e24; font-size: .65rem; line-height: 1.15; overflow-wrap: anywhere; }
+.completeArt { gap: .25rem; padding-inline: .45rem; }
+.completeArt > img { max-width: 23%; }
+.completeArt .toolkitArt, .completeArt .trainingArt { max-width: 26%; }
+@media (min-width: 1051px) { .four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 651px) and (max-width: 1050px) { .four.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }

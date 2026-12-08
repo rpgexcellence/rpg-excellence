@@ -1,7 +1,1 @@
-.editions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
-.edition { display: flex; flex-direction: column; gap: .65rem; border: 1px solid #d4dfea; border-radius: .8rem; padding: 1.25rem; background: #fff; }
-.edition h3, .edition p { margin: 0; }
-.price { font-size: 1.55rem; font-weight: 750; color: #132d54; }
-.purchase { margin-top: auto; padding-top: .55rem; }
-.purchase button { white-space: normal; }
 .access { margin: 1.45rem 0; padding: 1.1rem 1.3rem; border: 1px solid #c8dbf0; border-radius: .8rem; background: #eff6ff; }

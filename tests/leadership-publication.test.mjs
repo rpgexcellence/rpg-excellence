@@ -14,9 +14,9 @@ const intentFor = edition => ({
   latest_charge: { paid: true, amount_refunded: 0, refunded: false, disputed: false },
 });
 
-test("catalogue verifies three distinct prices, delivery files and account ownership", () => {
-  assert.deepEqual(LEADERSHIP_EDITIONS.map(e => getPublication(e.code).unitAmount), [1499, 2999, 7999]);
-  assert.deepEqual(LEADERSHIP_EDITIONS.map(e => e.files.length), [1, 3, 3]);
+test("catalogue verifies edition prices, delivery files and account ownership", () => {
+  assert.deepEqual(LEADERSHIP_EDITIONS.map(e => getPublication(e.code).unitAmount), [1499, 2999, 7999, 8999]);
+  assert.deepEqual(LEADERSHIP_EDITIONS.map(e => e.files.length), [1, 3, 3, 4]);
   for (const edition of LEADERSHIP_EDITIONS) {
     const intent = intentFor(edition);
     assert.equal(leadershipPaidEdition(intent, userId), edition);
@@ -58,4 +58,17 @@ test("Difficult Conversations packages grant only the files and training purchas
   } } };
   assert.equal(await getPurchasedLeadershipEdition(stripe, userId, "cs_test_example", CONVERSATIONS_STORE), CONVERSATIONS_EDITIONS[2]);
   assert.equal(await getPurchasedLeadershipEdition(stripe, userId, "cs_test_example"), LEADERSHIP_EDITIONS[2]);
+});
+
+
+test("Leadership Complete Bundle adds both books, the practitioner toolkit and Elevate Leadership", async () => {
+  const complete = LEADERSHIP_EDITIONS.at(-1);
+  assert.deepEqual(complete.files, ["guide", "conversations", "toolkit", "posters"]);
+  assert.equal(getPublication(complete.code).unitAmount, 8999);
+  assert.deepEqual(scenarioTracks(intentFor(complete), userId), ["lead"]);
+  const stripe = { paymentIntents: { async *search() {
+    yield intentFor(LEADERSHIP_EDITIONS[2]);
+    yield intentFor(complete);
+  } } };
+  assert.equal(await getPurchasedLeadershipEdition(stripe, userId), complete);
 });
