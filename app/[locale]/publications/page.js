@@ -1,4 +1,4 @@
-import { LEADERSHIP_SLUG, LEADERSHIP_EDITIONS, LEADERSHIP_COURSE_LISTING } from "../../../lib/leadership-publication.mjs";
+import { CONVERSATIONS_EDITIONS, conversationsBook, LEADERSHIP_SLUG, LEADERSHIP_EDITIONS, LEADERSHIP_COURSE_LISTING } from "../../../lib/leadership-publication.mjs";
 import { publicationCatalogue } from "../../../lib/publication-catalogue.mjs";
 import { ISO19011_PUBLICATION as auditGuide } from "../../../lib/iso19011-publication.mjs";
 import { ISO45001_PUBLICATION as healthSafetyGuide } from "../../../lib/iso45001-publication.mjs";
@@ -18,7 +18,7 @@ export const metadata = {
 };
 
 const standards = [
-  { id: "leadership", name: "Leadership", guidance: [["Elevate Leadership training", LEADERSHIP_COURSE_LISTING]], books: [LEADERSHIP_SLUG] },
+  { id: "leadership", name: "Leadership", guidance: [["Elevate Leadership training", LEADERSHIP_COURSE_LISTING]], books: [conversationsBook.slug, LEADERSHIP_SLUG] },
   {
     id: "iso-9001",
     name: "ISO 9001",
@@ -78,7 +78,9 @@ const standards = [
 
 const prices = new Map(Object.values(PUBLICATIONS).map(({ slug, unitAmount }) => [slug, unitAmount]));
 
-const featured = [LEADERSHIP_SLUG, globalGuide.slug, environmentalGuide.slug, "decoding-iso-17025-2017", healthSafetyGuide.slug];
+const featured = [conversationsBook.slug, LEADERSHIP_SLUG, globalGuide.slug, environmentalGuide.slug, "decoding-iso-17025-2017", healthSafetyGuide.slug];
+
+const editionPrices = new Map([[LEADERSHIP_SLUG, LEADERSHIP_EDITIONS[0].unitAmount], [conversationsBook.slug, CONVERSATIONS_EDITIONS[0].unitAmount]]);
 
 const storefrontBooks = publicationCatalogue.map(book => ({
   slug: book.slug,
@@ -86,8 +88,8 @@ const storefrontBooks = publicationCatalogue.map(book => ({
   desc: book.desc,
   pages: book.pages,
   format: book.format ?? "PDF",
-  amount: book.slug === LEADERSHIP_SLUG ? LEADERSHIP_EDITIONS[0].unitAmount : book.slug === qualityPerformance.slug ? qualityPerformance.amount : prices.get(book.slug),
-  fromPrice: book.slug === LEADERSHIP_SLUG,
+  amount: editionPrices.get(book.slug) ?? (book.slug === qualityPerformance.slug ? qualityPerformance.amount : prices.get(book.slug)),
+  fromPrice: editionPrices.has(book.slug),
   image: book.image ?? null,
   landscape: Boolean(book.landscape) || book.slug === "decoding-environmental-aspects",
   standard: standards.find(standard => standard.books?.includes(book.slug))?.id ?? "iso-9001",

@@ -212,9 +212,9 @@ export async function POST(request) {
         return Response.json({ error: "Your account already has complimentary access." }, { status: 409 });
       }
       const [files, trainingReady, purchase] = await Promise.all([
-        getLeadershipFileAvailability(),
+        getLeadershipFileAvailability(leadershipEdition.files),
         leadershipEdition.training ? scenarioTrainingIsReady() : true,
-        getPurchasedLeadershipEdition(stripe, user.id),
+        getPurchasedLeadershipEdition(stripe, user.id, null, leadershipEdition.store),
       ]);
       if (purchase && purchase.rank >= leadershipEdition.rank) {
         return Response.json({ error: "Your account already has access to this edition." }, { status: 409 });
