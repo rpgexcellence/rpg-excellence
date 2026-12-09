@@ -18,7 +18,7 @@ export const metadata = {
 
 const scenes = [
   {
-    heading: "Day One — The reality of leadership",
+    heading: "Day One - The reality of leadership",
     phase: "Day 1",
     image: "day-one",
     alt: "A newly appointed manager sits at a crowded desk while colleagues wait for answers.",
@@ -30,7 +30,7 @@ const scenes = [
     lesson: "Diagnose before you prescribe.",
   },
   {
-    heading: "Understand", phase: "Days 1–30", image: "understand", w: 800, h: 800,
+    heading: "Understand", phase: "Days 1-30", image: "understand", w: 800, h: 800,
     alt: "A manager listens to colleagues on a factory floor.",
     paragraphs: [
       "By Day 30, you’ve spoken with employees, watched how work moves across shifts and checked the performance records. Responsibilities are unclear, training has gaps and competing priorities draw on the same people.",
@@ -39,7 +39,7 @@ const scenes = [
     lesson: "Trust grows when people see you listen and act consistently.",
   },
   {
-    heading: "Align", phase: "Days 31–60", image: "align", w: 800, h: 533,
+    heading: "Align", phase: "Days 31-60", image: "align", w: 800, h: 533,
     alt: "Colleagues discuss responsibilities in front of a 30-, 60- and 90-day planning board.",
     paragraphs: [
       "By Day 60, turn priorities into agreements people can work from. Give each action an owner, delegate decisions with clear limits and use one-to-ones to identify where people need coaching or support.",
@@ -48,7 +48,7 @@ const scenes = [
     lesson: "Alignment takes shared expectations and clear accountability.",
   },
   {
-    heading: "Deliver", phase: "Days 61–90", image: "deliver", w: 1000, h: 565,
+    heading: "Deliver", phase: "Days 61-90", image: "deliver", w: 1000, h: 565,
     alt: "A manager presents a performance review to senior colleagues.",
     paragraphs: [
       "At Day 90, you’re presenting to senior management. Show what improved, what remains unresolved and what resources the team needs.",
