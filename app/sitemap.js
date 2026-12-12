@@ -27,6 +27,7 @@ export default function sitemap() {
     "",
     "/about",
     "/industries",
+    "/consultancy",
     "/how-it-works",
     "/how-it-works/risk-assessments",
     "/how-it-works/incidents-and-near-misses",

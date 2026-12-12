@@ -1,0 +1,27 @@
+.consultancyPage { width: 100%; max-width: none; }
+.consultancyPage > section { width: min(1180px, 92%); margin-inline: auto; }.consultancyPage *{box-sizing:border-box}.consultancyPage{margin:0;background:#f4f8f8;color:#122a43;font:16px/1.55 system-ui,sans-serif}.consultancyPage a{color:inherit}.consultancyPage h1,.consultancyPage h2,.consultancyPage h3,.consultancyPage p{margin:0}.consultancyPage h1{font-size:clamp(2.75rem,6vw,4.7rem);line-height:1;letter-spacing:-.065em;margin:14px 0 20px}.consultancyPage h2{font-size:clamp(1.75rem,4vw,2.65rem);line-height:1.1;letter-spacing:-.045em;margin-bottom:14px}.consultancyPage h3{font-size:1.15rem;line-height:1.24;margin-bottom:8px}.consultancyPage p{color:#435a70}.consultancyPage .eyebrow{font-size:.75rem;color:#00746c;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.consultancyPage .hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px;padding:63px 0 48px}.consultancyPage .hero img{width:100%;height:390px;object-fit:cover;border-radius:16px;display:block}.consultancyPage .lead{font-size:1.12rem;max-width:54ch}.consultancyPage .actions{display:flex;align-items:center;gap:17px;flex-wrap:wrap;margin-top:22px}.consultancyPage .button{background:#2753d7;color:#fff;border-radius:8px;padding:12px 17px;text-decoration:none;font-weight:700;display:inline-block}.consultancyPage .textlink{color:#00665e;font-weight:750}.consultancyPage .section{margin:44px 0}.consultancyPage .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}.consultancyPage .urgent{background:#102c49;color:white;border-radius:14px;padding:32px;display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:center}.consultancyPage .urgent p{color:#d6e5f1}.consultancyPage .urgent ol{margin:0;padding-left:22px}.consultancyPage .urgent li{padding:3px 0}.consultancyPage .standards{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.consultancyPage .standards span{background:white;border:1px solid #d2e4e4;border-radius:7px;padding:7px 12px;font-size:.89rem}.consultancyPage .close{background:#e3f1ef;border-radius:14px;padding:32px;margin:40px 0}.consultancyPage .close p{max-width:68ch}.consultancyPage a:focus-visible{outline:3px solid #00746c;outline-offset:4px}@media(max-width:780px){.consultancyPage .hero,.consultancyPage .urgent{grid-template-columns:1fr}.consultancyPage .hero{padding-top:38px;gap:23px}.consultancyPage .hero img{height:260px}.consultancyPage .grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:500px){.consultancyPage .grid{grid-template-columns:1fr}}
+
+.consultancyPage .service{display:grid;perspective:1200px;min-width:0}
+.consultancyPage .service-front,.consultancyPage .service-back{grid-area:1/1;min-width:0;border:1px solid #d9e4e6;border-radius:12px;background:#fff;overflow:hidden;backface-visibility:hidden;transition:transform .4s ease,visibility .4s}
+.consultancyPage .service-front{display:flex;flex-direction:column}
+.consultancyPage .service-back{transform:rotateY(180deg);visibility:hidden}
+.consultancyPage .service.is-flipped .service-front{transform:rotateY(-180deg);visibility:hidden}
+.consultancyPage .service.is-flipped .service-back{transform:rotateY(0);visibility:visible}
+.consultancyPage .service-poster{height:200px;position:relative;isolation:isolate;display:flex;align-items:end;background:#102c49}
+.consultancyPage .service-poster img,.consultancyPage .service-poster::after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.consultancyPage .service-poster img{object-position:center 40%}
+.consultancyPage .service-poster::after{content:"";background:linear-gradient(180deg,transparent 12%,rgba(9,29,51,.92))}
+.consultancyPage .service-poster p{font-size:1.55rem;line-height:1.1;font-weight:800;letter-spacing:-.03em;color:white;padding:20px;max-width:24ch}
+.consultancyPage .service-body{padding:20px;display:flex;flex-direction:column;gap:10px;flex:1}
+.consultancyPage .service-body h3{margin:0}.consultancyPage .service-body p{font-size:.93rem}
+.consultancyPage .service-body button{margin-top:auto;border:0;border-top:1px solid #dce7e8;background:transparent;text-align:left;color:#00665e;font:inherit;font-size:.91rem;font-weight:750;padding:12px 0 0;cursor:pointer}
+.consultancyPage .service-body button span{float:right}
+.consultancyPage .service-body ol{padding-left:20px;margin:0;font-size:.88rem;line-height:1.4;color:#435a70}
+.consultancyPage .service-body li+li{margin-top:8px}.consultancyPage .service-body li strong,.consultancyPage .output strong{color:#122a43}
+.consultancyPage .service-body .output{background:#e7f3f0;border-radius:7px;padding:9px 11px;font-size:.86rem}
+.consultancyPage .service-body .output strong{display:block;color:#00665e}
+.consultancyPage button:focus-visible{outline:3px solid #00746c;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){.consultancyPage .service-front,.consultancyPage .service-back{transition:none}}
+.consultancyPage .section, .consultancyPage .close { margin-inline: auto; }
+.consultancyPage .close { margin-bottom: 0; }
+.consultancyPage { padding-bottom: 40px; }

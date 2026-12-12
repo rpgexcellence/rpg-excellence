@@ -16,7 +16,7 @@ const ISO_AT_A_GLANCE = [
 ];
 export default function Header({ locale, nav, variant = "default", hideAccountIdentity = false }) {
   const resources = [{ title: "Resources", links: [["Insights", "/insights"], ["Publications", "/publications"], ["Newsletter", "/insights#newsletter"], ["Training", "/pricing#learning"]] }];
-  const company = [{ title: "About RPG", links: [["Our story & approach", "/about"], ["Industries", "/industries"], ["Partners", "/partners"]] }];
+  const company = [{ title: "About RPG", links: [["Our story & approach", "/about"], ["Industries", "/industries"], ["Consultancy", "/consultancy"], ["Partners", "/partners"]] }];
   return (
     <>
       <header className={"header " + (variant === "home" ? "homeHeader" : "")}>
@@ -104,6 +104,7 @@ export default function Header({ locale, nav, variant = "default", hideAccountId
           <WebsiteTopicMenu locale={locale} title="Resources" groups={resources} />
           <Link href={"/" + locale + "/pricing"}>{nav.pricing}</Link>
           <WebsiteTopicMenu locale={locale} title={nav.about} groups={company} />
+          <Link href={"/" + locale + "/consultancy"}>Consultancy</Link>
           <Link href={"/" + locale + "/partners"}>Partners</Link>
           <Link href={"/" + locale + "/contact"}>{nav.contact}</Link>
         </nav>
@@ -149,6 +150,7 @@ export default function Header({ locale, nav, variant = "default", hideAccountId
             <WebsiteTopicMenu locale={locale} title="Resources" groups={resources} mobile />
             <Link href={"/" + locale + "/pricing"}>{nav.pricing}</Link>
             <WebsiteTopicMenu locale={locale} title={nav.about} groups={company} mobile />
+            <Link href={"/" + locale + "/consultancy"}>Consultancy</Link>
             <Link href={"/" + locale + "/partners"}>Partners</Link>
           <Link href={"/" + locale + "/contact"}>{nav.contact}</Link>
 
