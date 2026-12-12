@@ -3,6 +3,12 @@ import catalogue from "./edition-catalogue.json";
 
 const issues = [
   {
+    number: "039",
+    title: "Internal audits that lead to improvement",
+    description: "Practical examples across ISO 9001, ISO 14001, ISO 45001, ISO/IEC 17025, ISO 22301 and ISO/IEC 27001, with an audit cycle poster and a worked effectiveness check.",
+    href: "internal-audit-effectiveness",
+  },
+  {
     number: "038",
     title: "Difficult Conversations at Work: The Leadership Challenge Nobody Prepares You For",
     description: "Five illustrated workplace scenes explore fair feedback, disputed evidence, executive pressure, conflict and rebuilding trust.",

@@ -2,6 +2,7 @@ import { publicationCatalogue } from "../lib/publication-catalogue.mjs";
 
 // Use the modification dates declared in the articles’ structured data.
 const lastModifiedDates = {
+  "/insights/internal-audit-effectiveness": "2026-12-12",
   "/insights/asset-management-at-the-point-of-work": "2026-11-08",
   "/insights/beyond-the-asset-register": "2026-10-13",
   "/insights/business-continuity-business-impact-analysis": "2026-10-07",
@@ -78,6 +79,7 @@ export default function sitemap() {
     "/insights/scenario-training-launch",
     "/insights/first-90-days-as-a-manager",
     "/insights/difficult-conversations-at-work",
+    "/insights/internal-audit-effectiveness",
     "/insights/quality-powering-performance",
     "/insights/quality-culture-speaking-up",
     "/insights/iso-9001-2026-technical-insights-publication",

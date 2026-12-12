@@ -1,4 +1,10 @@
 {
+  "039": {
+    "categories": ["Auditing & assurance"],
+    "tags": ["Internal auditing", "Corrective action", "ISO 9001", "ISO 14001", "ISO 45001", "ISO/IEC 17025", "ISO 22301", "ISO/IEC 27001"],
+    "image": "/insights/internal-audit-effectiveness-cover.webp",
+    "related": "/en/internal-audit"
+  },
   "038": {
     "categories": ["Leadership & governance"],
     "tags": ["Difficult conversations", "Leadership development", "Conflict resolution", "Professional integrity"],
