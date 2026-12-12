@@ -47,7 +47,7 @@ function ReportStatus({source}) {
   return <span className={styles.muted}>{sourceStates[source?.state] || 'Unavailable'}</span>;
 }
 
-export default function PublicationMarketingStrategy({result, tracked, copy}) {
+export default function PublicationMarketingStrategy({result, tracked, post, copy, onEdit, children}) {
   const {plan, evidence: {website, remote}} = result;
   const {impressions, clicks, sessions, purchases, amazonOrders} = plan.metrics;
   return <div className={styles.strategy}>
@@ -55,10 +55,19 @@ export default function PublicationMarketingStrategy({result, tracked, copy}) {
       <p className={styles.muted}>{plan.publication} · {plan.audience}</p>
       <h2>Start with {plan.channel}</h2>
       <p>{plan.reason}</p>
-      <h3>Campaign message</h3><p><strong>{plan.hook}</strong></p><p>{plan.need}</p><p>{plan.proof}</p>
-      <label htmlFor="strategy-campaign-link">Tracked LinkedIn campaign link</label>
-      <input id="strategy-campaign-link" readOnly value={tracked}/>
-      <div className={styles.controls}><button type="button" onClick={() => copy('strategy-campaign-link', 'Link copied.')}>Copy campaign link</button></div>
+      <h3>LinkedIn campaign</h3>
+      {post ? <>
+        <p className={styles.muted}>RPG handles this generated draft under the <a href="/en/privacy#linkedin-publishing">Privacy Notice</a>. Use Edit campaign to change it.</p>
+        <label htmlFor="strategy-campaign-post">Campaign message</label>
+        <textarea id="strategy-campaign-post" readOnly value={post}/>
+        <label htmlFor="strategy-campaign-link">Tracked LinkedIn campaign link</label>
+        <input id="strategy-campaign-link" readOnly value={tracked}/>
+      </> : <p>Add a practical example in the LinkedIn campaign editor to generate the draft.</p>}
+      <div className={styles.controls}>
+        {post && <button className={styles.primaryAction} type="button" onClick={() => copy('strategy-campaign-post', 'Campaign copied.')}>Copy full campaign</button>}
+        <button type="button" onClick={onEdit}>{post ? 'Edit campaign' : 'Create campaign'}</button>
+      </div>
+      {children}
     </section>
     <section className={styles.card}>
       <h2>What to do next</h2>

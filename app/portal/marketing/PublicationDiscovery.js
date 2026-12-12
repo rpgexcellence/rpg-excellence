@@ -1,15 +1,17 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {CATALOGUE_URL, campaignLink, catalogue, categories, publicationFor, readCatalogue, savedKey} from '../../../lib/publication-discovery.mjs';
+import {CATALOGUE_URL, catalogue, categories, publicationFor, readCatalogue, savedKey} from '../../../lib/publication-discovery.mjs';
 import styles from './publication-discovery.module.css';
+import LinkedInPublishing from './LinkedInPublishing';
 import PublicationMarketingStrategy, {collectMarketingEvidence} from './PublicationMarketingStrategy';
+import {buildLinkedInCampaign, formatLinkedInCampaign, linkedinCampaignAngles} from '../../../lib/linkedin-publication-campaign.mjs';
 import {buildPublicationStrategy} from '../../../lib/publication-marketing-strategy.mjs';
 
 const steps = [
   ['audience', 'Audience', 'Choose a publication and buyer', 'Pick a guide and choose a likely reader. Check what would help them decide to buy.'],
   ['search', 'Search discovery', 'Check Google and Amazon', 'Try the buyer’s search phrase, then the exact title. Check the author and edition on Amazon.'],
-  ['linkedin', 'LinkedIn', 'Try a LinkedIn post', 'Review the draft, pick where to post and publish it with the tracked RPG link.'],
+  ['linkedin', 'LinkedIn', 'Create a LinkedIn campaign', 'Choose an audience and post format, then review and copy the campaign.'],
   ['strategy', 'Marketing strategy', 'Generate a marketing strategy', 'Collect evidence and build a campaign plan for the selected buyer.'],
   ['results', 'Test results', 'Record the results', 'Use the same dates for search clicks, LinkedIn visits and sales. Enter Amazon orders separately.'],
 ];
@@ -31,6 +33,9 @@ export default function PublicationDiscovery({accountId}) {
   const [buyer, setBuyer] = useState(0);
   const [placement, setPlacement] = useState('personal');
   const [variant, setVariant] = useState('v1');
+  const [angle, setAngle] = useState('scenario');
+  const [briefs, setBriefs] = useState({});
+  const [drafts, setDrafts] = useState({});
   const [status, setStatus] = useState('');
   const [records, setRecords] = useState({});
   const [analysis, setAnalysis] = useState(null);
@@ -38,6 +43,37 @@ export default function PublicationDiscovery({accountId}) {
   const analysisRequest = useRef(null);
   useEffect(() => () => analysisRequest.current?.abort(), []);
   const storageKey = 'rpg-publication-discovery-v1:' + accountId;
+  const linkedinDraftKey = 'rpg-linkedin-connect-draft:' + accountId;
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get('linkedin');
+    if (!outcome) return;
+    try {
+      const raw = sessionStorage.getItem(linkedinDraftKey);
+      sessionStorage.removeItem(linkedinDraftKey);
+      if (raw) {
+        const {publicationSlug, audienceIndex, destination, format, version, campaignBrief, campaignDraft} = JSON.parse(raw);
+        setSelected(publicationSlug);
+        setBuyer(audienceIndex);
+        setPlacement(destination);
+        setAngle(format);
+        setVariant(version);
+        setBriefs(campaignBrief);
+        setDrafts(campaignDraft);
+      }
+    } catch {}
+    setView('linkedin');
+    setStatus({
+      connected: 'Your LinkedIn profile is connected. Review your campaign before publishing.',
+      cancelled: 'LinkedIn authorisation was cancelled.',
+      consent_required: 'Review and accept the LinkedIn data notice to connect your profile.',
+      setup: 'LinkedIn publishing needs to be configured for this workspace.',
+      failed: 'RPG could not connect to LinkedIn. Check the developer app settings and try again.',
+    }[outcome] || '');
+    url.searchParams.delete('linkedin');
+    window.history.replaceState(null, '', url);
+  }, [linkedinDraftKey]);
 
   useEffect(() => {
     try {setRecords(JSON.parse(localStorage.getItem(storageKey) || '{}') || {});} catch {}
@@ -70,9 +106,12 @@ export default function PublicationDiscovery({accountId}) {
   const publication = publicationFor(entry);
   const [audience, need, proof, googlePhrase, amazonPhrase] = publication.buyers[buyer];
   const bookUrl = new URL(publication.slug, CATALOGUE_URL).href;
-  const tracked = campaignLink(publication.slug, placement, buyer, variant);
-  const post = [publication.hooks[buyer], need, publication.title + ' offers a practical starting point. ' + proof,
-    'Explore the guide on RPG Excellence: ' + tracked].join('\n\n');
+  const brief = briefs[publication.slug] || {};
+  const campaign = buildLinkedInCampaign({publication, buyer, placement, angle, variant, ...brief});
+  const {tracked} = campaign;
+  const draft = drafts[tracked];
+  const body = draft?.source === campaign.body ? draft.body : campaign.body;
+  const post = formatLinkedInCampaign({...campaign, body});
   const resultKey = savedKey(publication.slug);
   const saved = records[resultKey] || {};
   const strategyKey = publication.slug + ':' + buyer;
@@ -85,6 +124,30 @@ export default function PublicationDiscovery({accountId}) {
   }
 
   function open(step) {setView(step);setStatus('');}
+  function saveForConnection() {
+    try {
+      sessionStorage.setItem(linkedinDraftKey, JSON.stringify({
+        publicationSlug: publication.slug, audienceIndex: buyer, destination: placement, format: angle,
+        version: variant, campaignBrief: briefs, campaignDraft: drafts,
+      }));
+    } catch {}
+  }
+  function updateBrief(field, value) {
+    setBriefs(previous => ({...previous, [publication.slug]: {...previous[publication.slug], [field]: value}}));
+    setStatus('');
+  }
+  function updateDraft(value) {
+    setDrafts(previous => ({...previous, [tracked]: {source: campaign.body, body: value}}));
+    setStatus('');
+  }
+  function resetDraft() {
+    setDrafts(previous => {
+      const next = {...previous};
+      delete next[tracked];
+      return next;
+    });
+    setStatus('Original draft restored.');
+  }
   async function generateStrategy() {
     open('strategy');
     analysisRequest.current?.abort();
@@ -97,10 +160,16 @@ export default function PublicationDiscovery({accountId}) {
     setAnalysis({key: strategyKey, evidence, plan: buildPublicationStrategy({publication, buyer, saved, ...evidence})});
     setRunning(false);
   }
-  async function copy(field, success) {
+  async function copy(field, success, value) {
     const input = document.getElementById(field);
-    try {await navigator.clipboard.writeText(input.value);setStatus(success);}
-    catch {input.focus();input.select();setStatus('Text selected. Use your usual copy shortcut.');}
+    try {await navigator.clipboard.writeText(value ?? input.value);setStatus(success);}
+    catch {
+      const target = value == null ? input : document.getElementById('discovery-full-post');
+      if (value != null) target.closest('details').open = true;
+      target.focus();
+      target.select();
+      setStatus('Text selected. Use your usual copy shortcut.');
+    }
   }
   function save(event) {
     event.preventDefault();
@@ -126,7 +195,7 @@ export default function PublicationDiscovery({accountId}) {
         </optgroup>)}
       </select>
       <p className={styles.muted} role="status">{entries.length} publications · {catalogueState}</p>
-      <div className={styles.controls}><button className={styles.primaryAction} type="button" disabled={running} onClick={generateStrategy}>
+      <div className={styles.controls}><button type="button" onClick={() => open('linkedin')}>Create LinkedIn campaign</button><button className={styles.primaryAction} type="button" disabled={running} onClick={generateStrategy}>
         {running ? 'Collecting evidence…' : 'Generate marketing strategy'}
       </button></div>
     </div>
@@ -160,22 +229,58 @@ export default function PublicationDiscovery({accountId}) {
         </div>
       </>}
       {view === 'linkedin' && <div className={styles.columns}>
-        <div className={styles.card}><h2>Tracked RPG book link</h2><p>Audience: {audience}</p>
-          <label htmlFor="discovery-placement">Where will you publish?</label>
-          <select id="discovery-placement" value={placement} onChange={e => setPlacement(e.target.value)}>
-            <option value="personal">Personal profile</option><option value="company">RPG company page</option><option value="newsletter">LinkedIn newsletter</option>
+        <div className={styles.card}>
+          <h2>LinkedIn campaign</h2>
+          <label htmlFor="linkedin-buyer">Audience</label>
+          <select id="linkedin-buyer" value={buyer} disabled={running} onChange={event => {setBuyer(Number(event.target.value));setStatus('');}}>
+            {publication.buyers.map(([name], index) => <option key={name} value={index}>{name}</option>)}
           </select>
-          <label htmlFor="discovery-variant">Post version</label><input id="discovery-variant" maxLength={40} value={variant} onChange={e => setVariant(e.target.value)}/>
+          <label htmlFor="discovery-placement">Where will you publish?</label>
+          <select id="discovery-placement" value={placement} onChange={event => {setPlacement(event.target.value);setStatus('');}}>
+            <option value="personal">Personal profile</option>
+            <option value="company">RPG company page</option>
+            <option value="newsletter">LinkedIn newsletter</option>
+          </select>
+          <label htmlFor="linkedin-angle">Campaign format</label>
+          <select id="linkedin-angle" value={angle} onChange={event => {setAngle(event.target.value);setStatus('');}}>
+            {linkedinCampaignAngles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <label htmlFor="discovery-variant">Tracking version</label>
+          <input id="discovery-variant" maxLength={40} value={variant} onChange={event => {setVariant(event.target.value);setStatus('');}}/>
           <label htmlFor="discovery-link">Campaign link</label><input id="discovery-link" readOnly value={tracked}/>
           <div className={styles.controls}><button type="button" onClick={() => copy('discovery-link', 'Link copied.')}>Copy link</button><LinkOut href={tracked}>Open link</LinkOut></div>
         </div>
-        <div className={styles.card}><h2>Draft post for review</h2><p>Check the wording before you publish.</p>
-          <label htmlFor="discovery-post">Post text</label><textarea id="discovery-post" readOnly value={post}/>
-          <div className={styles.controls}><button type="button" onClick={() => copy('discovery-post', 'Draft copied.')}>Copy draft</button></div>
+        <div className={styles.card}>
+          <h2>Campaign draft</h2>
+          <details key={publication.slug} open={campaign.requiresBrief || undefined}>
+            <summary>{campaign.requiresBrief ? 'Add a publication-specific example' : 'Use your own opening or example'}</summary>
+            <label htmlFor="linkedin-opening">Opening line</label>
+            <input id="linkedin-opening" maxLength={220} value={brief.opening || ''} onChange={event => updateBrief('opening', event.target.value)}/>
+            <label htmlFor="linkedin-example">Illustrative example</label>
+            <textarea id="linkedin-example" className={styles.shortInput} rows={3} maxLength={600} value={brief.example || ''} onChange={event => updateBrief('example', event.target.value)}/>
+          </details>
+          {campaign.body ? <>
+            <p className={styles.muted}>You can edit this generated draft. RPG handles it under the <a href="/en/privacy#linkedin-publishing">Privacy Notice</a>.</p>
+            <label htmlFor="discovery-post">Edit post text</label>
+            <textarea id="discovery-post" value={body} onChange={event => updateDraft(event.target.value)}/>
+            <p className={styles.muted}>The tracked link and any hashtags are included when you copy the post.</p>
+            <div className={styles.controls}>
+              <button className={styles.primaryAction} type="button" disabled={!post} onClick={() => copy('discovery-post', 'Campaign copied.', post)}>Copy full campaign</button>
+              {draft?.source === campaign.body && <button type="button" onClick={resetDraft}>Restore original draft</button>}
+            </div>
+            <details>
+              <summary>Preview full campaign</summary>
+              <label htmlFor="discovery-full-post">Post with tracked link</label>
+              <textarea id="discovery-full-post" readOnly value={post}/>
+            </details>
+          </> : <p>Enter an opening line and a short example to generate this campaign.</p>}
+          <LinkedInPublishing post={post} placement={placement} saveForConnection={saveForConnection}/>
         </div>
       </div>}
       {view === 'strategy' && (currentAnalysis
-        ? <PublicationMarketingStrategy result={currentAnalysis} tracked={tracked} copy={copy}/>
+        ? <PublicationMarketingStrategy result={currentAnalysis} tracked={tracked} post={post} copy={copy} onEdit={() => open('linkedin')}>
+            <LinkedInPublishing post={post} placement={placement} saveForConnection={saveForConnection}/>
+          </PublicationMarketingStrategy>
         : <section className={styles.card} aria-busy={running}>
             <h2>{running ? 'Collecting evidence' : 'Marketing strategy'}</h2>
             <p>{running ? 'Checking the book page, sitemap and available reporting connections.' : 'Generate a plan for the selected publication and buyer. The tool checks the page and connected data automatically.'}</p>
