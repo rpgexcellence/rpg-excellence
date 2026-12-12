@@ -22,3 +22,5 @@
 .strategy{display:grid;gap:12px}.strategy h3{margin-top:10px}.actionList{padding-left:1.45rem}.actionList li{padding-bottom:7px}
 .evidence{display:grid;gap:8px;margin:12px 0 0}.evidence>div{padding:9px 0;border-top:1px solid #d9e5ec}
 .evidence dt{font-weight:700}.evidence dd{margin:3px 0 0;overflow-wrap:anywhere}.evidence ul{margin:6px 0}
+
+.card details{margin-top:12px}.card summary{cursor:pointer;font-weight:650}.layout textarea.shortInput{min-height:90px}
