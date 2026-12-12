@@ -57,6 +57,7 @@ export default function PublicationMarketingStrategy({result, tracked, post, cop
       <p>{plan.reason}</p>
       <h3>LinkedIn campaign</h3>
       {post ? <>
+        <p className={styles.muted}>RPG handles this generated draft under the <a href="/en/privacy#linkedin-publishing">Privacy Notice</a>. Use Edit campaign to change it.</p>
         <label htmlFor="strategy-campaign-post">Campaign message</label>
         <textarea id="strategy-campaign-post" readOnly value={post}/>
         <label htmlFor="strategy-campaign-link">Tracked LinkedIn campaign link</label>

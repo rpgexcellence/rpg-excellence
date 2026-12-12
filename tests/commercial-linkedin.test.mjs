@@ -22,7 +22,7 @@ test('LinkedIn authorization binds the return to the requesting RPG user and exp
   assert.equal(origin, 'https://www.linkedin.com');
   assert.equal(searchParams.get('redirect_uri'), LINKEDIN_CALLBACK);
   assert.equal(searchParams.get('scope'), 'openid profile w_member_social');
-  assert.equal(verifyLinkedInAuthorization(cookie, state, 'first', config.key, now + 1000), true);
+  assert.equal(verifyLinkedInAuthorization(cookie, state, 'first', config.key, now + 1000).consentedAt, now);
   assert.equal(verifyLinkedInAuthorization(cookie, state, 'second', config.key, now), false);
   assert.equal(verifyLinkedInAuthorization(cookie, 'x'.repeat(43), 'first', config.key, now), false);
   assert.equal(verifyLinkedInAuthorization(cookie, state, 'first', config.key, now + 600000), false);

@@ -67,6 +67,7 @@ export default function PublicationDiscovery({accountId}) {
     setStatus({
       connected: 'Your LinkedIn profile is connected. Review your campaign before publishing.',
       cancelled: 'LinkedIn authorisation was cancelled.',
+      consent_required: 'Review and accept the LinkedIn data notice to connect your profile.',
       setup: 'LinkedIn publishing needs to be configured for this workspace.',
       failed: 'RPG could not connect to LinkedIn. Check the developer app settings and try again.',
     }[outcome] || '');
@@ -259,6 +260,7 @@ export default function PublicationDiscovery({accountId}) {
             <textarea id="linkedin-example" className={styles.shortInput} rows={3} maxLength={600} value={brief.example || ''} onChange={event => updateBrief('example', event.target.value)}/>
           </details>
           {campaign.body ? <>
+            <p className={styles.muted}>You can edit this generated draft. RPG handles it under the <a href="/en/privacy#linkedin-publishing">Privacy Notice</a>.</p>
             <label htmlFor="discovery-post">Edit post text</label>
             <textarea id="discovery-post" value={body} onChange={event => updateDraft(event.target.value)}/>
             <p className={styles.muted}>The tracked link and any hashtags are included when you copy the post.</p>

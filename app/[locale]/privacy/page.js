@@ -531,6 +531,25 @@ export default async function Privacy({ params }) {
             before submitting personal data to them.
           </p>
 
+          <h3 id="linkedin-publishing">LinkedIn publishing</h3>
+          <p>
+            If you choose to connect LinkedIn in Publication Discovery, RPG
+            receives your profile name, LinkedIn member identifier and access
+            token when you connect or reconnect. We use your name to show the
+            connected profile and store your token encrypted so we can send
+            the text and links you select for public posting when you click
+            Publish to LinkedIn. RPG keeps a fingerprint of the post text and
+            the outcome while the integration is connected to help prevent
+            duplicate publishing.
+          </p>
+          <p>
+            You can withdraw consent and remove the connection, stored
+            LinkedIn profile data, token and RPG publishing records by
+            selecting Disconnect and delete data in Publication Discovery.
+            You can also request deletion using the privacy contact below.
+            Manage posts already published from your LinkedIn account.
+          </p>
+
           <h2>17. Changes to this Privacy Notice</h2>
 
           <p>

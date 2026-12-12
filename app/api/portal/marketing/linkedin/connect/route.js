@@ -6,6 +6,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(request) {
   try {
     const ctx = await linkedInContext(request);
+    const input = await request.formData();
+    if (input.get('linkedinConsent') !== 'yes') return linkedInRedirect(linkedInReturnUrl('consent_required'));
     const config = linkedinConfiguration();
     if (!config) return linkedInRedirect(linkedInReturnUrl('setup'));
     const {error} = await memberConnection(ctx);

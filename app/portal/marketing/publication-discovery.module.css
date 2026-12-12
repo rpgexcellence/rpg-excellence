@@ -25,3 +25,4 @@
 
 .card details{margin-top:12px}.card summary{cursor:pointer;font-weight:650}.layout textarea.shortInput{min-height:90px}
 .linkedinPublishing{margin-top:16px;padding-top:12px;border-top:1px solid #d9e5ec}
+.layout .consent{display:flex;align-items:flex-start;gap:8px}.layout .consent input{width:auto;margin:4px 0 0}

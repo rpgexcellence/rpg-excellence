@@ -15,7 +15,8 @@ export async function GET(request) {
     const config = linkedinConfiguration();
     const params = new URL(request.url).searchParams;
     const cookie = (await cookies()).get(LINKEDIN_COOKIE)?.value;
-    if (!config || !verifyLinkedInAuthorization(cookie, params.get('state'), user.id, config.key)) throw Error();
+    const flow = config && verifyLinkedInAuthorization(cookie, params.get('state'), user.id, config.key);
+    if (!flow) throw Error();
     if (params.has('error')) {
       outcome = 'cancelled';
       throw Error();
@@ -27,7 +28,7 @@ export async function GET(request) {
     const {error} = await admin.from('commercial_linkedin_members').upsert({
       user_id: user.id, member_id: memberId, member_name: name,
       access_token: sealLinkedInToken(accessToken, config.key, user.id, memberId),
-      expires_at: expiresAt,
+      expires_at: expiresAt, consented_at: new Date(flow.consentedAt).toISOString(),
     });
     if (error) throw Error();
     outcome = 'connected';

@@ -38,10 +38,10 @@ export async function POST(request) {
       user_id: ctx.user.id, member_id: member.member_id, fingerprint: input.fingerprint, status: 'pending',
     });
     if (reservation?.code === '23505') {
-      const {data: existing, error: readError} = await record(attempts().select('status,post_urn')).maybeSingle();
+      const {data: existing, error: readError} = await record(attempts().select('status')).maybeSingle();
       if (readError) throw Error();
       if (existing?.status === 'published') {
-        return linkedInReply({published: true, reused: true, url: linkedInPostUrl(existing.post_urn)});
+        return linkedInReply({published: true, reused: true});
       }
       return linkedInReply({error: uncertain}, 409);
     }
@@ -50,7 +50,7 @@ export async function POST(request) {
     const result = await publishLinkedInMemberPost(accessToken, member.member_id, input.post);
     if (result.status === 'published') {
       const {error: receiptError} = await record(attempts().update({
-        status: 'published', post_urn: result.urn,
+        status: 'published',
       }));
       return linkedInReply({published: true, url: linkedInPostUrl(result.urn), receiptSaved: !receiptError});
     }

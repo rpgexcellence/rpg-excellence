@@ -65,7 +65,7 @@ export default function LinkedInPublishing({post, placement, saveForConnection})
       const response = await fetch(connectionUrl, {method: 'DELETE'});
       if (!response.ok) throw Error();
       setConnection({state: 'disconnected'});
-      setMessage({text: 'LinkedIn profile disconnected from RPG Intelligence.'});
+      setMessage({text: 'Your LinkedIn connection and RPG publishing records have been deleted.'});
     } catch {
       setMessage({text: 'The profile could not be disconnected. Try again.'});
     } finally {
@@ -87,8 +87,16 @@ export default function LinkedInPublishing({post, placement, saveForConnection})
     {state === 'unavailable' && <p>RPG couldn’t check the LinkedIn connection. Refresh the page to try again.</p>}
     {(state === 'disconnected' || state === 'expired') && <>
       <p>{state === 'expired' ? 'Your LinkedIn authorisation has expired. Reconnect your profile.' : 'Connect the personal profile you want to publish from.'}</p>
-      <form className={styles.controls} method="post" action={connectionUrl + '/connect'} onSubmit={saveForConnection}>
-        <button type="submit">{state === 'expired' ? 'Reconnect LinkedIn' : 'Connect LinkedIn'}</button>
+      <p>When you connect or reconnect, RPG receives your LinkedIn name, member ID and access token. RPG uses these to show your destination and send the post you choose to publish. The token is encrypted. Disconnect to withdraw consent and delete this data from RPG. See the <a href="/en/privacy#linkedin-publishing">Privacy Notice</a> and <a href="/en/terms">Terms</a>.</p>
+      <form method="post" action={connectionUrl + '/connect'} onSubmit={saveForConnection}>
+        <label className={styles.consent}>
+          <input type="checkbox" name="linkedinConsent" value="yes" required/>
+          I agree to connect LinkedIn and allow RPG to use my data as described above.
+        </label>
+        <div className={styles.controls}>
+          <button type="submit">{state === 'expired' ? 'Reconnect LinkedIn' : 'Connect LinkedIn'}</button>
+          {state === 'expired' && <button type="button" onClick={disconnect} disabled={busy}>Disconnect and delete data</button>}
+        </div>
       </form>
     </>}
     {state === 'connected' && <>
@@ -98,7 +106,7 @@ export default function LinkedInPublishing({post, placement, saveForConnection})
         <button type="button" className={styles.primaryAction} onClick={publish} disabled={busy || !post || length > 3000}>
           {busy ? 'Working…' : 'Publish to LinkedIn'}
         </button>
-        <button type="button" onClick={disconnect} disabled={busy}>Disconnect</button>
+        <button type="button" onClick={disconnect} disabled={busy}>Disconnect and delete data</button>
       </div>
     </>}
     {message && <p role="status">{message.text}{message.url && <> <a href={message.url} target="_blank" rel="noopener noreferrer">View post</a></>}</p>}
