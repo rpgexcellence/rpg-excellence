@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {CATALOGUE_URL, catalogue, categories, publicationFor, readCatalogue, savedKey} from '../../../lib/publication-discovery.mjs';
 import styles from './publication-discovery.module.css';
+import LinkedInPublishing from './LinkedInPublishing';
 import PublicationMarketingStrategy, {collectMarketingEvidence} from './PublicationMarketingStrategy';
 import {buildLinkedInCampaign, formatLinkedInCampaign, linkedinCampaignAngles} from '../../../lib/linkedin-publication-campaign.mjs';
 import {buildPublicationStrategy} from '../../../lib/publication-marketing-strategy.mjs';
@@ -42,6 +43,36 @@ export default function PublicationDiscovery({accountId}) {
   const analysisRequest = useRef(null);
   useEffect(() => () => analysisRequest.current?.abort(), []);
   const storageKey = 'rpg-publication-discovery-v1:' + accountId;
+  const linkedinDraftKey = 'rpg-linkedin-connect-draft:' + accountId;
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get('linkedin');
+    if (!outcome) return;
+    try {
+      const raw = sessionStorage.getItem(linkedinDraftKey);
+      sessionStorage.removeItem(linkedinDraftKey);
+      if (raw) {
+        const {publicationSlug, audienceIndex, destination, format, version, campaignBrief, campaignDraft} = JSON.parse(raw);
+        setSelected(publicationSlug);
+        setBuyer(audienceIndex);
+        setPlacement(destination);
+        setAngle(format);
+        setVariant(version);
+        setBriefs(campaignBrief);
+        setDrafts(campaignDraft);
+      }
+    } catch {}
+    setView('linkedin');
+    setStatus({
+      connected: 'Your LinkedIn profile is connected. Review your campaign before publishing.',
+      cancelled: 'LinkedIn authorisation was cancelled.',
+      setup: 'LinkedIn publishing needs to be configured for this workspace.',
+      failed: 'RPG could not connect to LinkedIn. Check the developer app settings and try again.',
+    }[outcome] || '');
+    url.searchParams.delete('linkedin');
+    window.history.replaceState(null, '', url);
+  }, [linkedinDraftKey]);
 
   useEffect(() => {
     try {setRecords(JSON.parse(localStorage.getItem(storageKey) || '{}') || {});} catch {}
@@ -92,6 +123,14 @@ export default function PublicationDiscovery({accountId}) {
   }
 
   function open(step) {setView(step);setStatus('');}
+  function saveForConnection() {
+    try {
+      sessionStorage.setItem(linkedinDraftKey, JSON.stringify({
+        publicationSlug: publication.slug, audienceIndex: buyer, destination: placement, format: angle,
+        version: variant, campaignBrief: briefs, campaignDraft: drafts,
+      }));
+    } catch {}
+  }
   function updateBrief(field, value) {
     setBriefs(previous => ({...previous, [publication.slug]: {...previous[publication.slug], [field]: value}}));
     setStatus('');
@@ -233,10 +272,13 @@ export default function PublicationDiscovery({accountId}) {
               <textarea id="discovery-full-post" readOnly value={post}/>
             </details>
           </> : <p>Enter an opening line and a short example to generate this campaign.</p>}
+          <LinkedInPublishing post={post} placement={placement} saveForConnection={saveForConnection}/>
         </div>
       </div>}
       {view === 'strategy' && (currentAnalysis
-        ? <PublicationMarketingStrategy result={currentAnalysis} tracked={tracked} post={post} copy={copy} onEdit={() => open('linkedin')}/>
+        ? <PublicationMarketingStrategy result={currentAnalysis} tracked={tracked} post={post} copy={copy} onEdit={() => open('linkedin')}>
+            <LinkedInPublishing post={post} placement={placement} saveForConnection={saveForConnection}/>
+          </PublicationMarketingStrategy>
         : <section className={styles.card} aria-busy={running}>
             <h2>{running ? 'Collecting evidence' : 'Marketing strategy'}</h2>
             <p>{running ? 'Checking the book page, sitemap and available reporting connections.' : 'Generate a plan for the selected publication and buyer. The tool checks the page and connected data automatically.'}</p>

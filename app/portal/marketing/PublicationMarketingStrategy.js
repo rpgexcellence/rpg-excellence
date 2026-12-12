@@ -47,7 +47,7 @@ function ReportStatus({source}) {
   return <span className={styles.muted}>{sourceStates[source?.state] || 'Unavailable'}</span>;
 }
 
-export default function PublicationMarketingStrategy({result, tracked, post, copy, onEdit}) {
+export default function PublicationMarketingStrategy({result, tracked, post, copy, onEdit, children}) {
   const {plan, evidence: {website, remote}} = result;
   const {impressions, clicks, sessions, purchases, amazonOrders} = plan.metrics;
   return <div className={styles.strategy}>
@@ -66,6 +66,7 @@ export default function PublicationMarketingStrategy({result, tracked, post, cop
         {post && <button className={styles.primaryAction} type="button" onClick={() => copy('strategy-campaign-post', 'Campaign copied.')}>Copy full campaign</button>}
         <button type="button" onClick={onEdit}>{post ? 'Edit campaign' : 'Create campaign'}</button>
       </div>
+      {children}
     </section>
     <section className={styles.card}>
       <h2>What to do next</h2>
