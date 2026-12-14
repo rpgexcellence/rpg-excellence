@@ -666,16 +666,19 @@ async function loadSupplierReportingSnapshot(ctx) {
     child('internal_audits', 'id,supplier_id,audit_reference,title,status,current_gate,planned_start_at,planned_end_at', 'audits'),
   ]);
   let regulatoryApprovals = null;
+  let regulatoryError = null;
   try {
     regulatoryApprovals = await child('supplier_regulatory_approvals', 'id,supplier_id,authority,framework,approval_reference,status,issue_date,expiry_date,next_verification,supplier_regulatory_verifications(outcome,verified_at),supplier_regulatory_surveillance(id,activity,due_date,status)', 'regulatory approvals', true);
   } catch (error) {
     // Keep the general supplier board available on installations awaiting migration.
     regulatoryApprovals = null;
+    regulatoryError = String(error?.message || 'Regulatory query failed');
+    console.error('Supplier regulatory snapshot:', regulatoryError);
   }
   return {
     asOf: new Date().toISOString().slice(0, 10), fetchedAt: new Date().toISOString(),
     organization: { id: org.id, name: org.name || 'Organisation', country: org.country || null },
-    suppliers, reviews, actions, findings, subtiers, audits, regulatoryApprovals, warnings: [],
+    suppliers, reviews, actions, findings, subtiers, audits, regulatoryApprovals, regulatoryError, warnings: [],
     canExecutiveReport: hasPlanAccess(ctx.subscription, 'consultant'),
   };
 }
