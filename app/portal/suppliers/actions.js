@@ -654,13 +654,10 @@ function supplierReportFilters(fd, snapshot) {
   const supplierIds = [...new Set(fd.getAll('supplier_id').map(clean).filter(Boolean))];
   const allowedIds = new Set(snapshot.suppliers.map(s => s.id));
   if (supplierIds.some(id => !allowedIds.has(id))) throw new Error('A selected supplier is outside your authorised portfolio.');
-  const risk = clean(fd.get('risk')) || 'all';
-  if (!['all','critical','high','medium','low','unassessed'].includes(risk)) throw new Error('Invalid supplier risk filter.');
-  const category = clean(fd.get('category')) || 'all';
-  const standard = clean(fd.get('standard')) || 'all';
-  const values = key => new Set(snapshot.suppliers.flatMap(s => Array.isArray(s[key]) ? s[key] : []));
-  if (category !== 'all' && !values('supplier_types').has(category)) throw new Error('Invalid supplier category filter.');
-  if (standard !== 'all' && !values('applicable_standards').has(standard)) throw new Error('Invalid supplier standard filter.');
+  const selected = key => [...new Set(fd.getAll(key).map(clean).filter(v=>v&&v!=='all'))];
+  const risk=selected('risk'), category=selected('category'), standard=selected('standard');
+  if(risk.some(v=>!['critical','high','medium','low','unassessed'].includes(v))) throw new Error('Invalid supplier risk filter.');
+  if([...category,...standard].some(v=>v.length>150)) throw new Error('Invalid supplier filter.');
   return { from: clean(fd.get('from')), to: clean(fd.get('to')), supplierIds, risk, category, standard };
 }
 
