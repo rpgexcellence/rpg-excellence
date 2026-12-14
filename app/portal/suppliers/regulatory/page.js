@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { redirect, notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "../../../../lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+async function supplierContext(id) {
+  const db = await createClient();
+  const {data:{user}} = await db.auth.getUser();
+  if (!user) redirect("/portal/login");
+  const {data:supplier,error} = await db.from("suppliers").select("id,legal_name,organization_id,owner_id").eq("id",id).eq("owner_id",user.id).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!supplier) notFound();
+  return {db,user,supplier};
+}
+async function addApproval(fd) {
+  "use server";
+  const {db,user,supplier} = await supplierContext(String(fd.get("supplier_id")));
+  const fields = Object.fromEntries(["authority","framework","approval_reference","approved_entity","scope","limitations"].map(k=>[k,String(fd.get(k)||"").trim()]));
+  if(["authority","framework","approval_reference","approved_entity","scope"].some(k=>!fields[k])) throw new Error("Complete all required approval fields.");
+  const {error} = await db.from("supplier_regulatory_approvals").insert({...fields,supplier_id:supplier.id,organization_id:supplier.organization_id,owner_id:user.id,status:"unverified",issue_date:fd.get("issue_date")||null,expiry_date:fd.get("expiry_date")||null,next_verification:fd.get("next_verification")||null});
+  if(error) throw new Error(error.message);
+  revalidatePath("/portal/suppliers/regulatory");
+  redirect("/portal/suppliers/regulatory?id="+supplier.id);
+}
+export default async function RegulatoryPage({searchParams}) {
+  const {id} = await searchParams;
+  if(!id) redirect("/portal/suppliers");
+  const {db,supplier} = await supplierContext(id);
+  const {data:approvals,error} = await db.from("supplier_regulatory_approvals").select("*,supplier_regulatory_capabilities(*),supplier_regulatory_verifications(*)").eq("supplier_id",supplier.id).eq("organization_id",supplier.organization_id).order("created_at",{ascending:false});
+  if(error) throw new Error(error.message);
+  const today = new Date().toISOString().slice(0,10);
+  return <main style={{padding:24,maxWidth:1280,margin:"auto"}}>
+    <Link href={"/portal/suppliers?id="+supplier.id}>← Supplier assessment</Link>
+    <header style={{background:"#142b49",color:"white",padding:24,borderRadius:12,margin:"16px 0"}}><h1>Regulatory Approval &amp; Capability Register</h1><p>{supplier.legal_name} · Live authority approval records</p></header>
+    <p>Recorded approvals: {approvals.length}. Recording an approval does not establish verified compliance or authorise supply.</p>
+    {approvals.map(a=><article key={a.id} style={{border:"1px solid #94a3b8",borderRadius:10,padding:16,marginBottom:12}}><h2>{a.authority} · {a.framework}</h2><strong>{a.approval_reference}</strong><p>Entity: {a.approved_entity}</p><p>Scope: {a.scope}</p><p>Limitations: {a.limitations||"Not recorded"}</p><p>Recorded status: {a.expiry_date && a.expiry_date<today?"Expired":a.status} · Expiry: {a.expiry_date||"Not recorded"}</p><p>Next verification: {a.next_verification||"Not scheduled"}</p><p>Verification records: {a.supplier_regulatory_verifications?.length||0} · Capability records: {a.supplier_regulatory_capabilities?.length||0}</p></article>)}
+    <h2>Add authority approval</h2><form action={addApproval} style={{display:"grid",gap:12,maxWidth:800}}>
+    <input type="hidden" name="supplier_id" value={supplier.id}/>
+    {["authority","framework","approval_reference","approved_entity","scope","limitations"].map((k,i)=><label key={k} style={{display:"grid",gap:4}}>{["Authority (UK CAA, EASA, FAA, MAA, other)","Framework / approval type","Approval reference","Approved legal entity","Approved scope","Limitations"][i]}<input name={k} required={k!=="limitations"} style={{padding:8,border:"1px solid #94a3b8",borderRadius:5}}/></label>)}
+    {["issue_date","expiry_date","next_verification"].map(k=><label key={k}>{k.replaceAll("_"," ")} <input type="date" name={k}/></label>)}
+    <button type="submit" style={{background:"#142b49",color:"white",padding:12,borderRadius:6}}>Save unverified approval</button></form>
+  </main>;
+}
