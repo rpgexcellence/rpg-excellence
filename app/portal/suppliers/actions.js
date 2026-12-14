@@ -164,6 +164,35 @@ export async function saveSupplier(_state, fd) {
     };
   }
 
+  // Authority approval is required only for selected approval-bearing frameworks.
+  const regulatoryFrameworks = {
+    uk_part21: ["ukpart21","ukcaapart21"],
+    easa_part21: ["easapart21","eupart21"],
+    uk_part145: ["ukpart145","ukcaapart145"],
+    easa_part145: ["easapart145","eupart145"],
+    faa_part145: ["faapart145"],
+    maa_daos: ["maadaos","daos"],
+    maa_maos: ["maamaos","maos"],
+  };
+  const requiredApprovals = standards.filter(key => Object.prototype.hasOwnProperty.call(regulatoryFrameworks,key));
+  if (["approve","conditional"].includes(intent) && requiredApprovals.length) {
+    if (!id) return {error:"Save the supplier and record regulatory approvals before authorising supply."};
+    const {data: approvals,error: regulatoryError} = await supabase.from("supplier_regulatory_approvals")
+      .select("framework,status,issue_date,expiry_date,next_verification,supplier_regulatory_verifications(outcome,verified_at)")
+      .eq("supplier_id",id).eq("organization_id",organization.id).eq("owner_id",user.id);
+    if (regulatoryError) return {error:"Regulatory approval records could not be checked. Supplier approval is blocked."};
+    const today = new Date().toISOString().slice(0,10);
+    const normalize = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g,"");
+    const missing = requiredApprovals.filter(key => !(approvals || []).some(a => {
+      const latest = [...(a.supplier_regulatory_verifications || [])].sort((x,y)=>String(y.verified_at).localeCompare(String(x.verified_at)))[0];
+      return regulatoryFrameworks[key].includes(normalize(a.framework)) &&
+        a.status === "valid" && latest?.outcome === "verified" &&
+        (!a.issue_date || a.issue_date <= today) && (!a.expiry_date || a.expiry_date >= today) &&
+        a.next_verification && a.next_verification >= today;
+    }));
+    if (missing.length) return {error:"Regulatory approval gate: current verified authority approval required for "+missing.join(", ")+". Check the Regulatory Approval Register and framework designation."};
+  }
+
   if (intent === "approve" && id) {
     const { data: invitation, error: invitationLookupError } = await storageAdmin.from("supplier_assurance_invitations")
       .select("status").eq("supplier_id", id).eq("organization_id", organization.id).eq("owner_id", user.id)
