@@ -741,7 +741,7 @@ export default function SupplierAssuranceWorkspace({
                 </div>
 
                 <div className="saRegisterHead">
-                  <div><h3>Supplier sites and approved scope</h3><p>Add each operating location separately and control its approval status.</p></div>
+                  <div><h3>Supplier sites and approved scope</h3><p>Add each operating location separately and control its approval status.</p></div>{active?.id && <Link href={"/portal/suppliers/regulatory?id="+active.id}>Regulatory Approval &amp; Capability Register →</Link>}
                   <button type="button" onClick={addSite}>+ Add site</button>
                 </div>
                 <div className="saManagedList">
