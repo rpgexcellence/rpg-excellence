@@ -1,0 +1,37 @@
+"use server";
+import {pilotContext} from "./access";
+import {incidentContext,loadIncidentRegister} from "../../../../lib/incidents";
+import {scope,sources,selectEvidence} from "./evidence.mjs";
+
+export async function getOperations(workspace){
+  if(!Number.isInteger(workspace))throw new Error("Invalid workspace");
+  const indices=[-1,11].includes(workspace)?sources.map((_,i)=>i):scope[workspace];
+  if(!indices)throw new Error("Invalid workspace");
+  const {db,user,org,access}=await pilotContext();
+  const results=await Promise.all(indices.map(async i=>{
+    const [group,table,ref,title,status,date]=sources[i];
+    try {
+      if(!access.workspaceGroups?.includes(group))return {i,error:true};
+      const rows=[];
+      if(i===3){
+        const ctx=await incidentContext();
+        if(ctx.organization.id!==org.id)return {i,error:true};
+        for(const row of await loadIncidentRegister(ctx))rows.push(row);
+      }else{
+        const columns=[...new Set(["id",ref,title,status,date,...(i===2?["standard"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
+        for(;;){
+          let query=db.from(table).select(columns.join(",")).eq("organization_id",org.id).order("id").limit(500);
+          if(i!==2)query=query.eq("owner_id",user.id);
+          if(i===0)query=query.is("archived_at",null);
+          if(rows.length)query=query.gt("id",rows.at(-1).id);
+          const {data,error}=await query;
+          if(error||!data)throw new Error("Register unavailable");
+          if(!data.length)break;
+          rows.push(...data);
+        }
+      }
+      return {i,rows:selectEvidence(rows,i,workspace)};
+    }catch{return {i,error:true};}
+  }));
+  return {results,name:org.name,today:new Date().toISOString().slice(0,10)};
+}

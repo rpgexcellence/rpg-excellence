@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { getSupplierManagementBoardSnapshot } from "../../../suppliers/actions";
+import { getAviationSuppliers } from "../supplier-actions";
 import s from "../../../soa/management-board/board.module.css";
 export const dynamic="force-dynamic";
 export default async function AviationSupplierLive(){
- const snapshot=await getSupplierManagementBoardSnapshot();
+ const snapshot=await getAviationSuppliers();
  const {suppliers,actions,findings,asOf,organization}=snapshot;
  const expired=suppliers.filter(x=>x.approval_expiry&&x.approval_expiry<asOf);
  const due=suppliers.filter(x=>x.next_review_date&&x.next_review_date<=asOf);

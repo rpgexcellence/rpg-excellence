@@ -1,13 +1,12 @@
 "use server";
-import {createClient} from "../../../../lib/supabase/server";
+import {pilotContext} from "./access";
 export async function getAviationAuditSnapshot(){
- const db=await createClient();
- const {data:{user}}=await db.auth.getUser();
- if(!user) throw new Error("Authentication required");
+ const {db,user,org}=await pilotContext("audits");
  async function read(table,columns){
   let cursor=null;const rows=[];
   while(true){
    let q=db.from(table).select(columns).eq("owner_id",user.id).order("id").limit(500);
+   if(table==="internal_audits")q=q.eq("organization_id",org.id);
    if(cursor)q=q.gt("id",cursor);
    const {data,error}=await q;
    if(error)throw new Error("Audit data unavailable");
