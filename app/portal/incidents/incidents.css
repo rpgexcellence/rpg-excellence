@@ -393,3 +393,33 @@
 .incidentBadge.critical{background:#b42335;color:#fff}
 @media(max-width:750px){.incidentSeverityPanel{flex-direction:column;padding:22px;gap:12px}.incidentSeverityPanel>div:last-child{grid-template-columns:1fr 1fr;min-width:0}.incidentInsightStrip{grid-template-columns:1fr}.incidentProgress li{flex-basis:135px}.incidentDonutLayout{flex-wrap:wrap;gap:15px}.incidentChart{padding:20px}.incidentLegend{width:100%}.incidentDonut{width:170px;height:170px}.incidentDonut>div{width:128px;height:128px}}
 @media(max-width:650px){.incidentForm input[type=datetime-local]{min-width:0;max-width:100%}.incidentForm fieldset{min-width:0}.incidentOptional{padding:12px}.incidentChoices{gap:13px 18px}.incidentChoices label{max-width:100%}.incidentProgress{padding:16px}.incidentProgress li{font-size:11px}}
+
+/* Keep the routing fields in the submit row, outside optional disclosures. */
+.incidentSubmitRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-width: 0;
+}
+.incidentRouting {
+  flex: 1 1 720px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #cbdde6;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f4f9fc;
+  color: #123552;
+}
+.incidentRouting > div { padding: 12px 15px; overflow-wrap: anywhere; }
+.incidentRouting dt { font-size: 12px; font-weight: 600; color: #445f75; }
+.incidentRouting dd { font-size: 14px; line-height: 1.4; font-weight: 700; margin: 4px 0 0; }
+.incidentRouting > div:last-child { background: #fff5d9; color: #6c4105; }
+.incidentRouting > div:last-child dt { color: inherit; }
+@media (max-width: 1050px) {
+  .incidentSubmitRow { flex-direction: column; align-items: stretch; }
+  .incidentRouting { flex: auto; order: -1; }
+}

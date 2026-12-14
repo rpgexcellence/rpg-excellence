@@ -33,6 +33,7 @@ export default async function ConcernPage({ params }) {
       <section className="incidentCard">
         <IncidentIntakeForm
           action={reportZoneConcern}
+          publicLocation={zone.reference + " · " + zone.name}
           token={token}
           ticket={issueReportTicket(token)}
         />

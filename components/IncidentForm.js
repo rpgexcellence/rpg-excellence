@@ -89,7 +89,9 @@ export default function IncidentIntakeForm({
   ticket,
   sites = [],
   zones = [],
+  publicLocation,
 }) {
+  const [zoneId, setZoneId] = useState("");
   const [domains,setDomains] = useState([]);
   const [categoryChoices,setCategoryChoices] = useState({});
   const [reportType,setReportType] = useState("concern");
@@ -97,6 +99,10 @@ export default function IncidentIntakeForm({
   const [named, setNamed] = useState(false),
     [site, setSite] = useState(sites[0]?.id || ""),
     [state, formAction, pending] = useActionState(action, null);
+  const zone = zones.find(z => z.site_id === site && z.id === zoneId);
+  const location = publicLocation || (zone
+    ? zone.reference + " · " + zone.name
+    : sites.find(s => s.id === site)?.site_name || "Site-wide / digital service");
   const preserved = usePreservedForm(state);
   useEffect(()=>{if(!contextualReportTypes(domains,INCIDENT_TYPES).some(([key])=>key===reportType)) setReportType("concern");},[domains,reportType]);
   if (state?.reference)
@@ -148,7 +154,7 @@ export default function IncidentIntakeForm({
               name="site_id"
               required
               value={site}
-              onChange={(e) => setSite(e.target.value)}
+              onChange={(e) => { setSite(e.target.value); setZoneId(""); }}
             >
               {sites.map((s) => (
                 <option value={s.id} key={s.id}>
@@ -159,7 +165,7 @@ export default function IncidentIntakeForm({
           </label>
           <label>
             Building / zone
-            <select name="zone_id" key={site}>
+            <select name="zone_id" key={site} value={zoneId} onChange={e => setZoneId(e.target.value)}>
               <option value="">Site-wide / digital service</option>
               {zones
                 .filter((z) => z.site_id === site)
@@ -387,9 +393,21 @@ export default function IncidentIntakeForm({
           {state.error}
         </p>
       )}
-      <button disabled={pending}>
-        {pending ? "Submitting…" : "Submit report securely"}
-      </button>
+      <div className="incidentSubmitRow">
+        <button type="submit" disabled={pending} aria-describedby="incident-alert-summary">
+          {pending ? "Submitting…" : "Submit report securely"}
+        </button>
+        <dl className="incidentRouting" aria-label="Report destination and notifications" aria-live="polite" aria-atomic="true">
+          <div><dt>Location</dt><dd>{location}</dd></div>
+          <div><dt>Report destination</dt><dd>Company incident register</dd></div>
+          <div><dt>Review access</dt><dd>{domains.includes("information_security")
+            ? "Authorised reviewers with security access or incident admin rights"
+            : "Authorised company personnel"}</dd></div>
+          <div id="incident-alert-summary"><dt>Automatic notifications</dt>
+            <dd>None. Contact the responsible person directly.</dd>
+          </div>
+        </dl>
+      </div>
     </form>
   );
 }
