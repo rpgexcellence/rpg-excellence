@@ -1,4 +1,5 @@
 "use client";
+import AviationCheckpoint from "./AviationCheckpoint";
 import { INCIDENT_UPGRADE_URL } from "../lib/incident-policy.mjs";
 import { useActionState, useState, useRef, useEffect } from "react";
 import { EVENT_CATEGORIES, EVENT_OUTCOMES, BODY_PARTS, contextualReportTypes, incidentStages } from "../lib/incident-reporting.mjs";
@@ -90,7 +91,9 @@ export default function IncidentIntakeForm({
   sites = [],
   zones = [],
   publicLocation,
+  aviationPlan,
 }) {
+  const [aviation,setAviation]=useState(false);
   const [zoneId, setZoneId] = useState("");
   const [domains,setDomains] = useState([]);
   const [categoryChoices,setCategoryChoices] = useState({});
@@ -114,6 +117,7 @@ export default function IncidentIntakeForm({
           Your report is waiting for review. This service is not an emergency
           dispatch channel.
         </p>
+        {state.aviationNotice&&<p role="status" className="incidentNotice">{state.aviationNotice} No external submission was made by RPG.</p>}
         {state.photo_attached && (
           <p className="incidentMuted">
             Your photo has been attached privately to this report.
@@ -188,8 +192,10 @@ export default function IncidentIntakeForm({
               {v}
             </label>
           ))}
+          {aviationPlan&&<label><input type="checkbox" name="aviation_checkpoint" checked={aviation} onChange={e=>setAviation(e.target.checked)}/>Aviation occurrence / ECCAIRS2</label>}
         </div>
       </fieldset>
+      {aviationPlan&&aviation&&<AviationCheckpoint plan={aviationPlan}/>}
       {domains.length>0 && <div className="incidentGrid">
         {domains.map(domain=><label key={domain}>
           {INCIDENT_DOMAINS.find(([k])=>k===domain)?.[1]} — event category
@@ -404,7 +410,7 @@ export default function IncidentIntakeForm({
             ? "Authorised reviewers with security access or incident admin rights"
             : "Authorised company personnel"}</dd></div>
           <div id="incident-alert-summary"><dt>Automatic notifications</dt>
-            <dd>None. Contact the responsible person directly.</dd>
+            <dd>{aviation&&aviationPlan?(aviationPlan.configured&&aviationPlan.count?"Aviation email on submission · "+aviationPlan.count+" recipients. Check coverage above.":"No confirmed email route. Contact leadership now."):"None. Contact the responsible person directly."}</dd>
           </div>
         </dl>
       </div>

@@ -1,4 +1,6 @@
 "use server";
+import {pilotAllowed,alertAviation} from "../../../lib/aviation-mail";
+import {checkpoint} from "../../../lib/aviation-notice.mjs";
 import { assertIncidentCommand } from "../../../lib/incident-policy.mjs";
 import {
   prepareIncidentPhoto,
@@ -146,6 +148,10 @@ export async function submitInternalIncident(_state, fd) {
       immediate_danger: fd.get("immediate_danger") === "on",
       contact_consent: fd.get("contact_consent") === "on",
     });
+    if(fd.has("aviation_checkpoint")){
+      if(!await pilotAllowed(context))throw Error("Aviation pilot access required.");
+      values.intake_details.aviation=checkpoint(fd);
+    }
     const photoFile = fd.get("photo");
     const site = String(fd.get("site_id") || ""),
       zone = String(fd.get("zone_id") || "");
@@ -161,6 +167,7 @@ export async function submitInternalIncident(_state, fd) {
         p_contact: contact,
       }),
     );
+    const aviationNotice=values.intake_details.aviation?await alertAviation(context,result.id):null;
     revalidatePath("/portal/incidents");
     let photoAttached = false,
       photoWarning = "";
@@ -186,6 +193,7 @@ export async function submitInternalIncident(_state, fd) {
     }
     return {
       reference: result.reference,
+      aviationNotice,
       photo_attached: photoAttached,
       photo_warning: photoWarning,
     };

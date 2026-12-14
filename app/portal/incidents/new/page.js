@@ -1,3 +1,4 @@
+import {pilotAllowed,previewNotice} from "../../../../lib/aviation-mail";
 import IncidentIntakeForm from "../../../../components/IncidentForm";
 import { IncidentHeader } from "../../../../components/IncidentUI";
 import { incidentContext, checkResult } from "../../../../lib/incidents";
@@ -42,6 +43,7 @@ export default async function NewIncident() {
         {sites.length ? (
           <IncidentIntakeForm
             action={submitInternalIncident}
+            aviationPlan={await pilotAllowed(c)?await previewNotice(c):null}
             sites={sites}
             zones={zones}
           />

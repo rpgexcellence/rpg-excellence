@@ -12,10 +12,14 @@ export function selectEvidence(rows,index,workspace) {
   const [, ,ref,title,status,date]=sources[index];
   return rows.flatMap(r=>{
     const tags=[r[ref],r[title],r.standard,r.regulatory_authority,r.asset_type,r.asset_categories].join(" ").replaceAll("_"," ");
-    if(!aviation.test(tags))return [];
+    const checkpoint=index===3&&r.intake_details?.aviation;
+    if(!checkpoint&&!aviation.test(tags))return [];
     if(workspace===3&&!/\b(moe|poe|doa|exposition|handbook)\b/i.test(tags))return [];
     if(workspace===4&&!/approv|capabilit|licen[cs]|certificate|authoris|authoriz/i.test(tags))return [];
     if(workspace===6&&index===2&&!/product|conform|release|traceab|airworth|inspection|configuration/i.test(tags))return [];
+    if(checkpoint&&!r.regulatory_due_at&&!checkpoint.sent&&checkpoint.decision!=="Assessed as not reportable"&&!r.regulatory_reported_at&&r.regulatory_decision!=="not_required"){
+      r={...r,regulatory_due_at:checkpoint.due};
+    }
     const complete= /^(closed|cancelled|archived|obsolete|withdrawn|superseded|retired|completed)$/i.test(r[status]) ||
       (index===3 && (r.regulatory_reported_at || r.closed_at));
     return [{key:index+"-"+r.id,source:index,reference:r[ref],title:title===ref?"":r[title],status:r[status],

@@ -259,6 +259,14 @@ const CASE_FOCUS_CSS=".incidentCaseFocus{--ic-navy:#11354e;--ic-line:#d8e4ed;--i
       <span><small>Version {r.version}</small></span>
       {(critical||r.immediate_danger)&&<p>{r.immediate_danger?'Immediate danger / active compromise flagged. ':''}{critical?'Director approval is required before closure.':''}</p>}
     </div>
+    {details.aviation&&<section className="incidentCard">
+      <h2>Aviation · ECCAIRS2 checkpoint at intake</h2>
+      <p>{details.aviation.authority} · {details.aviation.finding} · {details.aviation.decision}</p>
+      <p>First aware · {details.aviation.aware} | 72-hour point · {details.aviation.due}</p>
+      {details.aviation.sent&&<p>Reported submission · {details.aviation.sent} · {details.aviation.reference} {details.aviation.late&&"· After 72 hours"}</p>}
+      {details.aviation.reason&&<p>{details.aviation.reason}</p>}
+      <p>Check the notification event in the audit trail. Record external reporting updates during triage.</p>
+    </section>}
     <nav className="icWorkflow" aria-label="Case workflow">{workflow.steps.map(([key,label],i)=><a key={key} href={'#case-'+STAGE_SECTIONS[key]} className={i<workflow.current?'done':i===workflow.current?'current':''} aria-current={i===workflow.current?'step':undefined}><i>{i<workflow.current?'✓':i+1}</i><span>{label}</span></a>)}</nav>
     <p className="icHint">{workflow.exception?'Report '+workflow.exception+'.':'Current stage: '+workflow.steps[workflow.current][1]+'.'} Select a stage or section to view its details. Viewing a section does not advance the case or submit changes.</p>
     <nav className="icTabs" aria-label="Case sections">{CASE_SECTIONS.map(([key,label])=><a key={key} href={'#case-'+key}>{label}</a>)}</nav>
@@ -497,6 +505,7 @@ const CASE_FOCUS_CSS=".incidentCaseFocus{--ic-navy:#11354e;--ic-line:#d8e4ed;--i
                 />
                 <datalist id="incident-reporting-channels">
                   <option value="RIDDOR — UK only" />
+                  {details.aviation&&<option value="ECCAIRS2" />}
                 </datalist>
               </label>
               <label>
