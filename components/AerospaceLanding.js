@@ -2,72 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import AerospaceJourney from "./AerospaceJourney";
 import styles from "./InternalAuditLanding.module.css";
 
-const journey = [
-  [
-    "hangar",
-    "Define the scope",
-    "Check which approvals cover the work.",
-    "#eef8ff",
-    "#157cb5",
-    "Identify the site, product and activity.",
-    "Check the applicable customer and regulatory requirements.",
-    "Review approval limits and the controlled exposition.",
-    "Find gaps before committing people and resources to a job.",
-    "Contract review, approval schedule and exposition."
-  ],
-  [
-    "check",
-    "Confirm who can act",
-    "Check responsibilities, deputies and authority.",
-    "#eafaf5",
-    "#087c76",
-    "Select the positions your operation needs.",
-    "Match each appointment to competence evidence.",
-    "Review expiry dates, restrictions and deputy cover.",
-    "See where an expiring appointment could interrupt the work.",
-    "Role register, authorisations and competence matrix."
-  ],
-  [
-    "quality",
-    "Trace the component",
-    "Check the paperwork against the part in front of you.",
-    "#f6f2ff",
-    "#69519b",
-    "Confirm the supplier’s approved scope.",
-    "Compare the batch number with the certificate and order.",
-    "Record discrepancies and identify affected deliveries.",
-    "Give the receiving team a reason to question a mismatch before acceptance.",
-    "Supplier approval, certificate and inspection record."
-  ],
-  [
-    "engineer",
-    "Assess the occurrence",
-    "Capture the facts and check reporting obligations.",
-    "#fff6e9",
-    "#a25d1a",
-    "Record when the organisation became aware.",
-    "Assess reportability separately from any finding grade.",
-    "Follow the applicable reporting route and record the reference.",
-    "Make reporting decisions visible to the team responsible for follow-up.",
-    "Incident record, reporting decision and external reference."
-  ],
-  [
-    "review",
-    "Verify the correction",
-    "Check what changed before closing a finding.",
-    "#ebf8fa",
-    "#007887",
-    "Assign the finding and agree the action.",
-    "Sample later work to check the result.",
-    "Record the verification decision and escalate unresolved risk.",
-    "Give management evidence that the problem is less likely to recur.",
-    "Audit finding, corrective action and effectiveness review."
-  ]
-];
-const stages=journey.map(([id,title,benefit,tint,accent,a,b,c,value,records])=>({id,title,benefit,tint,accent,steps:[a,b,c],value,records}));
 const areas = [
   [
     "Regulatory Compliance",
@@ -145,13 +82,6 @@ function BenefitIcon({ type }) {
 }
 
 export default function AerospaceLanding({ locale = "en" }) {
-  const [flipped, setFlipped] = useState(() => stages.map(() => false));
-  const frontButtons = useRef([]);
-  const backButtons = useRef([]);
-  const turnCard = (index, next) => {
-    setFlipped(current => current.map((value, i) => i === index ? next : value));
-    requestAnimationFrame(() => (next ? backButtons : frontButtons).current[index]?.focus());
-  };
   const contact = `/${locale}/contact`;
   return <main className={styles.page}>
     <section className={`${styles.container} ${styles.hero}`} aria-labelledby="aero-title">
@@ -178,22 +108,8 @@ export default function AerospaceLanding({ locale = "en" }) {
       </aside>
     </section>
     <section id="journey" style={{scrollMarginTop:110}} className={`${styles.container} ${styles.journey}`} aria-labelledby="journey-title">
-      <div className={styles.sectionHeading}><p className={styles.eyebrow}>THE AEROSPACE ASSURANCE JOURNEY</p><h2 id="journey-title">From approved scope to verified action</h2><p>Choose “View steps” to see what to check and which records to request.</p></div>
-      <div className={styles.cards}>{stages.map((stage,index) => <article key={stage.id} className={styles.card} style={{"--card-tint":stage.tint,"--card-accent":stage.accent}} aria-label={`${index+1}. ${stage.title}`} onKeyDown={event=>{if(event.key==="Escape" && flipped[index]){event.preventDefault();turnCard(index,false);}}}>
-        <div className={`${styles.cardInner} ${flipped[index] ? styles.isFlipped : ""}`}>
-          <div className={`${styles.face} ${styles.front}`} aria-hidden={flipped[index]} inert={flipped[index] ? true : undefined}>
-            <div className={styles.illustration}><Image src={`/aerospace/${stage.id}.webp`} fill sizes="(max-width: 600px) 92vw, (max-width: 1100px) 45vw, 31vw" alt=""/><span className={styles.number}>{String(index+1).padStart(2,"0")}</span></div>
-            <div className={styles.frontCopy}><h3>{stage.title}</h3><p>{stage.benefit}</p><button ref={node=>{frontButtons.current[index]=node;}} className={styles.flipButton} type="button" aria-label={`View steps for ${stage.title}`} onClick={()=>turnCard(index,true)}>View steps <span aria-hidden="true">↻</span></button></div>
-          </div>
-          <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped[index]} inert={!flipped[index] ? true : undefined}>
-            <span className={styles.backLabel}>YOUR NEXT STEPS · {String(index+1).padStart(2,"0")}</span><h3>{stage.title}</h3>
-            <ol className={styles.steps}>{stage.steps.map(step=><li key={step}>{step}</li>)}</ol>
-            <div className={styles.value}><strong>Business value</strong><p>{stage.value}</p></div>
-            <p className={styles.records}><strong>Supporting records</strong>{stage.records}</p>
-            <div className={styles.backActions}><Link className={styles.workspaceLink} href="#example">See the example <span aria-hidden="true">→</span></Link><button ref={node=>{backButtons.current[index]=node;}} className={styles.flipButton} type="button" aria-label={`Back to ${stage.title}`} onClick={()=>turnCard(index,false)}>Back <span aria-hidden="true">↶</span></button></div>
-          </div>
-        </div>
-      </article>)}</div>
+      <div className={styles.sectionHeading}><p className={styles.eyebrow}>THE AEROSPACE ASSURANCE JOURNEY</p><h2 id="journey-title">From approved scope to verified action</h2><p>Choose a stage, review the technical checks and test your judgement on a practical case.</p></div>
+      <AerospaceJourney/>
     </section>
 
     <section className={`${styles.container} ${styles.explore}`} aria-labelledby="audit-priority-title">

@@ -1,0 +1,37 @@
+.journey{color:#0a2348;margin:24px 0 12px}
+.rail{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(8px,1vw,18px)}
+.rail button{position:relative;isolation:isolate;overflow:hidden;min-width:0;height:clamp(180px,14vw,295px);text-align:left;border:0;border-radius:15px;background:#0b2a46;color:white;font:inherit;padding:0;cursor:pointer}
+.rail img{object-fit:cover;z-index:-2;transition:transform .3s}
+.rail button:hover img{transform:scale(1.045)}
+.rail button::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#041934fa,#061e3ab5 26%,transparent 70%);z-index:-1}
+.rail button[aria-pressed=true]{outline:3px solid #008598;outline-offset:3px}
+.number{position:absolute;top:13px;left:13px;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:white;color:#0a3656;font-size:14px;font-weight:850}
+.rail button[aria-pressed=true] .number{background:#007381;color:white}
+.caption{position:absolute;bottom:17px;left:16px;right:10px;font-size:clamp(16px,1.3vw,24px);font-weight:800;line-height:1.14;letter-spacing:-.025em}
+.panel{display:grid;grid-template-columns:1.5fr 1fr;gap:clamp(20px,3vw,54px);padding:clamp(18px,2.2vw,44px);margin-top:24px;border:1px solid #c9dfe8;background:linear-gradient(120deg,#fff 58%,#e9f7f9);border-radius:20px;box-shadow:0 12px 30px #1138540a;align-items:start}
+.kicker{color:#007685;font-size:12px;font-weight:850;text-transform:uppercase;letter-spacing:.1em}
+.copy h3{font-size:clamp(25px,2.1vw,38px);line-height:1.12;letter-spacing:-.035em;margin:12px 0}
+.copy p,.case p{font-size:clamp(15px,1vw,18px);line-height:1.55;margin:5px 0 0;color:#405875}
+.copy ol{padding:0;list-style:none;margin:20px 0;counter-reset:step}
+.copy li{position:relative;counter-increment:step;border-top:1px solid #dce8ee;padding:15px 0 13px 44px;font-size:18px}
+.copy li:before{content:counter(step);position:absolute;top:14px;left:0;background:#dff5f4;color:#026771;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:14px;font-weight:bold}
+.records,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.records span{padding:6px 10px;background:#eef5fa;border-radius:6px;color:#244763}
+.case{border-radius:16px;padding:clamp(20px,2vw,36px);background:linear-gradient(130deg,#0a2344,#0a4054);color:white;border-top:4px solid #26b9ba}
+.case .kicker{color:#8ee7df}
+.case p{color:#e1edf5;margin:15px 0 22px}
+.case fieldset{min-width:0;border:0;padding:0;margin:0}
+.case legend{font-size:clamp(19px,1.45vw,26px);font-weight:750;padding:0;line-height:1.2;margin-bottom:9px}
+.case label{display:flex;align-items:center;gap:12px;background:#ffffff0d;border:1px solid #ffffff4a;border-radius:9px;padding:14px;cursor:pointer;margin:8px 0;font-size:16px;line-height:1.35}
+.case input{accent-color:#047379;width:18px;height:18px;flex-shrink:0;margin:0}
+.case label:has(:checked){background:#e3fbf5;color:#09314a}
+.case label:hover{border-color:#81d9dc}
+.result{border-left:3px solid #e7c17a;padding:4px 0 4px 15px;margin-top:14px}
+.result p{margin:4px 0;font-size:15px}
+.actions{margin-top:22px;justify-content:space-between}
+.actions button{background:transparent;color:white;border:1px solid #ffffff60;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;padding:11px 15px}
+.actions button:last-child{background:white;color:#0a354a}
+.journey button:focus-visible,.case label:focus-within{outline:3px solid #edb24c;outline-offset:3px}
+@media(max-width:960px){.panel{grid-template-columns:1fr}.caption{left:10px;font-size:15px}.rail button{height:150px}}
+@media(max-width:760px){.rail{grid-template-columns:repeat(2,1fr);gap:12px}.rail button{height:105px}.rail button:last-child{grid-column:span 2}.number{width:25px;height:25px;top:8px;left:9px;font-size:12px}.caption{bottom:10px}.panel{padding:14px}.case{padding:16px}.copy li{padding-left:36px}.actions button{padding:10px}.rail button::after{background:linear-gradient(0deg,#041934fa,#061e3a99 45%,transparent)}}
+@media(prefers-reduced-motion:reduce){.rail img{transition:none}}
