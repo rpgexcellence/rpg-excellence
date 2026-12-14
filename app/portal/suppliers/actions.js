@@ -665,10 +665,17 @@ async function loadSupplierReportingSnapshot(ctx) {
     child('supplier_subtier_suppliers', 'id,supplier_id,legal_name,approval_status,certification_standard,certificate_expiry', 'sub-tier assurance'),
     child('internal_audits', 'id,supplier_id,audit_reference,title,status,current_gate,planned_start_at,planned_end_at', 'audits'),
   ]);
+  let regulatoryApprovals = null;
+  try {
+    regulatoryApprovals = await child('supplier_regulatory_approvals', 'id,supplier_id,authority,framework,approval_reference,status,issue_date,expiry_date,next_verification,supplier_regulatory_verifications(outcome,verified_at),supplier_regulatory_surveillance(id,activity,due_date,status)', 'regulatory approvals', true);
+  } catch (error) {
+    // Keep the general supplier board available on installations awaiting migration.
+    regulatoryApprovals = null;
+  }
   return {
     asOf: new Date().toISOString().slice(0, 10), fetchedAt: new Date().toISOString(),
     organization: { id: org.id, name: org.name || 'Organisation', country: org.country || null },
-    suppliers, reviews, actions, findings, subtiers, audits, warnings: [],
+    suppliers, reviews, actions, findings, subtiers, audits, regulatoryApprovals, warnings: [],
     canExecutiveReport: hasPlanAccess(ctx.subscription, 'consultant'),
   };
 }
