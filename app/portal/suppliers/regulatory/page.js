@@ -23,18 +23,36 @@ async function addApproval(fd) {
   revalidatePath("/portal/suppliers/regulatory");
   redirect("/portal/suppliers/regulatory?id="+supplier.id);
 }
+async function addCapability(fd) {
+  "use server";
+  const {db,user,supplier}=await supplierContext(String(fd.get("supplier_id")));
+  const approvalId=String(fd.get("approval_id")||"");
+  const siteId=String(fd.get("site_id")||"");
+  const {data:approval,error:ae}=await db.from("supplier_regulatory_approvals").select("id").eq("id",approvalId).eq("supplier_id",supplier.id).eq("organization_id",supplier.organization_id).eq("owner_id",user.id).maybeSingle();
+  if(ae||!approval) throw new Error("Approval not available.");
+  const {data:site,error:se}=await db.from("supplier_sites").select("id").eq("id",siteId).eq("supplier_id",supplier.id).eq("organization_id",supplier.organization_id).eq("owner_id",user.id).maybeSingle();
+  if(se||!site) throw new Error("Select an existing supplier site.");
+  const capability=String(fd.get("capability")||"").trim();
+  if(!capability) throw new Error("Capability is required.");
+  const {error}=await db.from("supplier_regulatory_capabilities").insert({approval_id:approval.id,site_id:site.id,capability,rating:String(fd.get("rating")||"").trim(),limitations:String(fd.get("limitations")||"").trim()});
+  if(error) throw new Error(error.message);
+  revalidatePath("/portal/suppliers/regulatory");
+  redirect("/portal/suppliers/regulatory?id="+supplier.id);
+}
 export default async function RegulatoryPage({searchParams}) {
   const {id} = await searchParams;
   if(!id) redirect("/portal/suppliers");
   const {db,supplier} = await supplierContext(id);
   const {data:approvals,error} = await db.from("supplier_regulatory_approvals").select("*,supplier_regulatory_capabilities(*),supplier_regulatory_verifications(*)").eq("supplier_id",supplier.id).eq("organization_id",supplier.organization_id).order("created_at",{ascending:false});
   if(error) throw new Error(error.message);
+  const {data:sites,error:sitesError}=await db.from("supplier_sites").select("id,site_name").eq("supplier_id",supplier.id).eq("organization_id",supplier.organization_id).eq("owner_id",supplier.owner_id).order("site_name");
+  if(sitesError) throw new Error(sitesError.message);
   const today = new Date().toISOString().slice(0,10);
   return <main style={{padding:24,maxWidth:1280,margin:"auto"}}>
     <Link href={"/portal/suppliers?id="+supplier.id}>← Supplier assessment</Link>
     <header style={{background:"#142b49",color:"white",padding:24,borderRadius:12,margin:"16px 0"}}><h1>Regulatory Approval &amp; Capability Register</h1><p>{supplier.legal_name} · Live authority approval records</p></header>
     <p>Recorded approvals: {approvals.length}. Recording an approval does not establish verified compliance or authorise supply.</p>
-    {approvals.map(a=><article key={a.id} style={{border:"1px solid #94a3b8",borderRadius:10,padding:16,marginBottom:12}}><h2>{a.authority} · {a.framework}</h2><strong>{a.approval_reference}</strong><p>Entity: {a.approved_entity}</p><p>Scope: {a.scope}</p><p>Limitations: {a.limitations||"Not recorded"}</p><p>Recorded status: {a.expiry_date && a.expiry_date<today?"Expired":a.status} · Expiry: {a.expiry_date||"Not recorded"}</p><p>Next verification: {a.next_verification||"Not scheduled"}</p><p>Verification records: {a.supplier_regulatory_verifications?.length||0} · Capability records: {a.supplier_regulatory_capabilities?.length||0}</p></article>)}
+    {approvals.map(a=><article key={a.id} style={{border:"1px solid #94a3b8",borderRadius:10,padding:16,marginBottom:12}}><h2>{a.authority} · {a.framework}</h2><strong>{a.approval_reference}</strong><p>Entity: {a.approved_entity}</p><p>Scope: {a.scope}</p><p>Limitations: {a.limitations||"Not recorded"}</p><p>Recorded status: {a.expiry_date && a.expiry_date<today?"Expired":a.status} · Expiry: {a.expiry_date||"Not recorded"}</p><p>Next verification: {a.next_verification||"Not scheduled"}</p><p>Verification records: {a.supplier_regulatory_verifications?.length||0} · Capability records: {a.supplier_regulatory_capabilities?.length||0}</p>{(a.supplier_regulatory_capabilities||[]).map(cap=><div key={cap.id} style={{padding:12,borderTop:"1px solid #cbd5e1"}}><strong>{cap.capability}</strong><p>Site: {sites.find(s=>s.id===cap.site_id)?.site_name||"Not assigned"} · Rating: {cap.rating||"Not recorded"}</p><p>Limitations: {cap.limitations||"Not recorded"}</p></div>)}{sites.length ? <details><summary>Add site capability</summary><form action={addCapability} style={{display:"grid",gap:8,padding:12}}><input type="hidden" name="supplier_id" value={supplier.id}/><input type="hidden" name="approval_id" value={a.id}/><label>Approved site <select name="site_id" required>{sites.map(s=><option key={s.id} value={s.id}>{s.site_name}</option>)}</select></label><label>Capability <input name="capability" required/></label><label>Rating <input name="rating"/></label><label>Limitations <input name="limitations"/></label><button type="submit">Save capability</button></form></details>:<p>Add a supplier site in Step 1 before recording capabilities.</p>}</article>)}
     <h2>Add authority approval</h2><form action={addApproval} style={{display:"grid",gap:12,maxWidth:800}}>
     <input type="hidden" name="supplier_id" value={supplier.id}/>
     {["authority","framework","approval_reference","approved_entity","scope","limitations"].map((k,i)=><label key={k} style={{display:"grid",gap:4}}>{["Authority (UK CAA, EASA, FAA, MAA, other)","Framework / approval type","Approval reference","Approved legal entity","Approved scope","Limitations"][i]}<input name={k} required={k!=="limitations"} style={{padding:8,border:"1px solid #94a3b8",borderRadius:5}}/></label>)}
