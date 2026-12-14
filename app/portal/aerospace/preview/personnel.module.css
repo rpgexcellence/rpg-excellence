@@ -1,0 +1,39 @@
+.root {color:#112f48;font:14px/1.5 Arial,sans-serif}
+.root section {padding:18px;border:1px solid #d5e2ea;border-radius:12px}
+.line,.tabs,.issue,.dialog footer {display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.line>h2,.line>strong,.issue>b {margin-right:auto}
+.root button,.checks button,.checks summary,.root input:not([type=checkbox]),.root select,.root textarea {font:inherit;color:#123451;background:white;border:1px solid #bbcfdc;border-radius:7px;padding:8px 11px;max-width:100%}
+.root button,.checks summary,.checks button {font-weight:600;cursor:pointer}
+.root button:hover,.checks summary:hover {border-color:#148182}
+.root button:disabled {opacity:.5;cursor:default}
+.root button[aria-pressed=true],.dialog button[type=submit] {background:#095662;color:white;border-color:#095662}
+.root button:focus-visible,.root button[aria-pressed=true] {outline:2px solid #19a4a3;outline-offset:2px}
+.cards,.grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0}
+.cards {grid-template-columns:repeat(4,minmax(0,1fr))}
+.root .cards button {color:white;padding:16px}
+.root .cards h3 {color:white;margin:0}
+.root .cards small {color:#dbeff4}
+.tabs {margin:16px 0}
+.scroll {overflow:auto;margin-top:14px}
+.root table {width:100%;border-collapse:collapse;text-align:left;min-width:720px}
+.root th,.root td,.issue {padding:12px;border-bottom:1px solid #dde7ed;vertical-align:top}
+.root th {background:#eaf2f7}
+.root small {display:block;color:#48647c}
+.root summary {cursor:pointer;color:#075f68}
+.root input[type=checkbox],.checks input {accent-color:#056977;width:17px;height:17px;vertical-align:middle;margin-right:7px}
+.badge {display:inline-block;background:#e8f1f7;color:#24435f;padding:4px 10px;border-radius:20px;font-weight:700;text-transform:capitalize}
+.badge[data-state=Vacant],.badge[data-state=expired],.badge[data-state=Conflict] {color:#90371e;background:#ffebdd}
+.badge[data-state=Filled],.badge[data-state=current] {color:#095f54;background:#dbf3eb}
+.grid article {padding:16px;border-radius:12px;background:#f3f8fb;border-top:3px solid #108482}
+.checks {position:relative}
+.checks>div {position:absolute;top:100%;right:0;z-index:5;background:white;padding:15px;width:245px;max-height:300px;overflow:auto;box-shadow:0 6px 22px #08263c33;border-radius:10px}
+.checks label {display:block;padding:6px;color:#123752}
+.dialog {width:min(720px,95vw);max-height:90dvh;border:0;border-radius:14px;color:#14354d;padding:24px}
+.dialog::backdrop {background:#03182eb0}
+.dialog label {display:block;margin:9px 0;font-weight:600}
+.dialog input:not([type=checkbox]),.dialog select,.dialog textarea {display:block;width:100%;box-sizing:border-box}
+.dialog fieldset {border:1px solid #d4e2e9;border-radius:9px;margin:16px 0}
+.dialog footer {position:sticky;bottom:0;background:white;padding:12px 0;justify-content:flex-end}
+.dialog [role=alert] {color:#9b3015}
+@media(max-width:900px){.cards {grid-template-columns:repeat(2,minmax(0,1fr))}.checks>div {position:static}}
+@media(max-width:500px){.cards {grid-template-columns:1fr}}

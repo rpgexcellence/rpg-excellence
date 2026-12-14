@@ -1,0 +1,131 @@
+"use client";
+import {useState} from "react";
+import Link from "next/link";
+import {roles,groups,lookup,frameworks,classify,due} from "../../../../lib/aviation-roles.mjs";
+import {functionLabel} from "../../../../lib/people-access";
+import {saveCoverage} from "./people-actions";
+import s from "../../soa/management-board/board.module.css";
+import art from "./aviation.module.css";
+import c from "./personnel.module.css";
+
+const tabs=["Roles & Responsibilities","Organisation Structure","Authorisation Register","Competence Matrix","Regulatory Appointments","Gaps & Actions"];
+const toggle=(list,x)=>list.includes(x)?list.filter(y=>y!==x):[...list,x];
+export function Checks({label,options,values,change}){
+ return <details className={c.checks}><summary>{label} · {values.length||"All"}</summary>
+ <div>{options.map(x=><label key={x}><input type="checkbox" checked={values.includes(x)} onChange={()=>change(toggle(values,x))}/>{x}</label>)}
+ <button type="button" onClick={()=>change([])}>Clear selection</button></div></details>
+}
+export default function Personnel({data,refresh}){
+ const [tab,T]=useState(0),[query,Q]=useState(""),[categories,C]=useState([]),[filters,F]=useState([]),[selected,S]=useState([]),[edit,E]=useState(null),[message,M]=useState(""),[busy,B]=useState(false),[metric,K]=useState("");
+ const {people,authorizations,requirements,asOf}=data;
+ const persons=new Map(people.map(p=>[p.id,p]));
+ const name=id=>{const p=persons.get(id);return p?[p.first_name,p.last_name].join(" "):"Unassigned"};
+ const preferred=typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("person");
+ const settings=k=>requirements.find(x=>x.role_key===k)||{applicability:"Review",requirement:""};
+ const entries=authorizations.map(a=>{
+  const person=persons.get(a.person_id),d=a.aviation_details||{},state=classify(a,person,asOf);
+  return {...a,d,state,person,label:functionLabel(a.function_key),gap:!a.competence_evidence?.trim(),pending:["Pending","Review","Rejected"].includes(d.acceptance),soon:state==="current"&&due(a,asOf)};
+ });
+ const positions=roles.map(r=>{
+  const list=entries.filter(a=>a.function_key===r.key);
+  const {applicability,requirement}=settings(r.key);
+  const filled=list.some(a=>a.state==="current");
+  return {...r,list,applicability,requirement,status:applicability==="Applicable"?filled?"Filled":"Vacant":applicability==="Excluded"&&filled?"Conflict":applicability};
+ });
+ const applicable=positions.filter(r=>r.applicability==="Applicable");
+ const cards=[
+ ["Applicable positions",0,r=>r.applicability==="Applicable"],
+ ["Filled positions",0,r=>r.status==="Filled"],
+ ["Vacant positions",0,r=>r.status==="Vacant"],
+ ["Current authorisations",2,a=>a.state==="current"],
+ ["Due within 30 days",2,a=>a.soon],
+ ["Expired authorisations",2,a=>a.state==="expired"],
+ ["Evidence gaps",3,a=>a.gap&&a.state!=="withdrawn"],
+ ["Acceptance to review",4,a=>a.pending&&a.state!=="withdrawn"]
+ ];
+ const clear=()=>{Q("");C([]);F([]);K("");S([])};
+ const open=(i,label="")=>{clear();T(i);K(label)};
+ const matches=xs=>xs.join(" ").toLowerCase().includes(query.trim().toLowerCase());
+ const predicate=cards.find(x=>x[0]===metric)?.[2]||(()=>true);
+ const visible=positions.filter(r=>(!categories.length||categories.includes(groups[r.group]))&&(!filters.length||filters.includes(r.status))&&matches([r.name,r.duty,...r.list.map(a=>name(a.person_id))])&&(tab!==0||predicate(r)));
+ const rows=entries.filter(a=>matches([a.label,name(a.person_id),...a.standards_scope||[]])&&(!categories.length||categories.includes(groups[lookup(a.function_key)?.group]||"Shared roles"))&&(!filters.length||filters.includes(a.state))&&predicate(a));
+ const launch=(key,a)=>{M("");E({key,a,person:a?.person_id||preferred||""})};
+ const change=async e=>{
+  e.preventDefault();if(busy)return;
+  B(true);M("");
+  try{
+   const error=await saveCoverage(new FormData(e.currentTarget));
+   if(error){M(error);return}
+   E(null);S([]);M("Saved. Updating coverage…");
+   await refresh();M("Saved and refreshed.");
+  }catch{M("Unable to confirm the result. Refresh before retrying.")}
+  finally{B(false)}
+ };
+ const assign=(r,a)=>lookup(r)?<button onClick={()=>launch(r,a)}>{a?"Review assignment":"Assign person"}</button>:<Link href={"/portal/company/people/"+a.person_id+"/edit"}>Edit shared function →</Link>;
+ const pill=x=><span className={c.badge} data-state={x}>{x}</span>;
+ const assignment=a=><div key={a.id} className={c.line}><b>{name(a.person_id)}</b>{pill(a.state)}{assign(a.function_key,a)}</div>;
+ const goRole=(key)=>{open(0);Q(lookup(key).name)};
+ return <div className={c.root}>
+ <section className={s.panel}><div className={c.line}><strong>{data.organization.name}</strong><span>{applicable.length} applicable · {positions.filter(r=>r.status==="Review").length} awaiting applicability review</span><Link href="/portal/company/people">Central personnel register →</Link><button disabled={busy} onClick={()=>refresh().catch(()=>M("Refresh failed"))}>Refresh</button></div>
+ <p>Roles record organisational responsibilities. They do not grant portal access, release privileges or regulatory acceptance.</p>
+ {persons.has(preferred)&&<p>Assigning roles for <strong>{name(preferred)}</strong>. Choose an applicable position below.</p>}</section>
+ <div className={c.cards}>{cards.map(([label,i,fn],j)=>{
+ const n=(i===0?positions:entries).filter(fn).length;
+ return <button key={label} aria-pressed={metric===label} className={[s.card,art.tile,n&&[2,5,6,7].includes(j)?art.warning:""].join(" ")} style={{"--scene":"var(--"+["inspection","flight","engine","orbit"][j%4]+")"}} onClick={()=>open(i,metric===label?"":label)}><h3>{label}</h3><strong>{n}</strong><small>View details →</small></button>
+ })}</div>
+ <nav className={c.tabs} aria-label="Personnel views">{tabs.map((x,i)=><button key={x} onClick={()=>open(i)} aria-pressed={tab===i}>{x}</button>)}</nav>
+ <section className={s.panel}>
+ <div className={c.line}><h2>{tabs[tab]}</h2>{metric&&pill(metric)}<input aria-label="Search roles or people" placeholder="Search roles or people" value={query} onChange={e=>Q(e.target.value)}/>
+ <Checks label="Role groups" options={tab===0?groups:[...groups,"Shared roles"]} values={categories} change={C}/>
+ {tab!==5&&<Checks label="Status" options={tab===0?["Review","Filled","Vacant","Excluded","Conflict"]:["current","scheduled","proposed","inactive","suspended","expired","withdrawn"]} values={filters} change={F}/>}
+ <button onClick={clear}>Reset</button></div>
+ {!edit&&message&&<p role="status">{message}</p>}
+ {tab===0&&<>
+ <p>Review which positions apply before assigning staff. Only current assignments count as filled. Shared functions appear in the authorisation register.</p>
+ <div className={c.line}><label><input type="checkbox" checked={!!visible.length&&visible.every(r=>selected.includes(r.key))} onChange={e=>S(e.target.checked?visible.map(r=>r.key):[])}/> Select visible ({visible.length})</label>
+ <button disabled={!selected.length} onClick={()=>{M("");E({keys:selected})}}>Review applicability ({selected.length})</button><button onClick={()=>S([])}>Clear selection</button></div>
+ <div className={c.scroll}><table><thead><tr>{["Position","Coverage","People & authorisations","Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+ {visible.map(r=><tr key={r.key}><td><label><input type="checkbox" checked={selected.includes(r.key)} onChange={()=>S(toggle(selected,r.key))}/><b>{r.name}</b></label><small>{groups[r.group]}</small><details><summary>Responsibilities</summary>{r.duty}<p>Competence required · {r.requirement||"To be defined"}</p></details></td>
+ <td>{pill(r.status)}</td><td>{r.list.length?r.list.map(assignment):"Unassigned"}</td><td><button onClick={()=>{M("");E({keys:[r.key]})}}>Applicability & criteria</button> {r.applicability==="Applicable"&&assign(r.key)}</td></tr>)}
+ </tbody></table></div>{!visible.length&&<p>No positions match these filters.</p>}</>}
+ {tab===1&&<div className={c.grid}>{rows.map(a=><article key={a.id}><small>{a.label}</small><h3>{name(a.person_id)}</h3>{pill(a.state)}<p>Line manager · {name(a.person.manager_person_id)}</p><p>Functional manager · {name(a.person.functional_manager_person_id)}</p><p>Role deputy · {name(a.d.deputy)}</p><p>Profile escalation contact · {name(a.person.deputy_person_id)}</p><p>Independence · {a.d.independence||"Review required"}</p>{assign(a.function_key,a)} <Link href={"/portal/company/people/"+a.person_id+"/edit"}>Reporting lines →</Link></article>)}</div>}
+ {[2,3,4].includes(tab)&&<div className={c.scroll}><table><thead><tr>{["Person & function","Status",...(tab===2?["Scope & limitations","Effective / expires"]:tab===3?["Requirement","Evidence & review"]:["Acceptance","Reference"]),"Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+ {rows.map(a=><tr key={a.id}><td><b>{name(a.person_id)}</b><small>{a.label}</small></td><td>{pill(a.state)}</td>
+ {tab===2?<><td>{a.standards_scope?.join(", ")||"Scope unspecified"}<small>{a.d.restrictions}</small></td><td>{a.d.effective||a.authorised_at?.slice(0,10)||"—"} / {a.expires_at||"No expiry recorded"}</td></>:tab===3?<><td>{settings(a.function_key).requirement||"Not defined"}</td><td>{a.competence_evidence||"Evidence missing"}<small>Review · {a.d.review||"Unscheduled"}</small></td></>:<><td>{a.d.acceptance||"Not assessed"}</td><td>{a.d.reference||"Unrecorded"}</td></>}
+ <td>{assign(a.function_key,a)}</td></tr>)}</tbody></table></div>}
+ {tab>0&&tab<5&&!rows.length&&<p>No matching assignments. Review applicability and assign people in Roles & Responsibilities.</p>}
+ {tab===5&&<>
+ <h3>Coverage decisions</h3>{visible.filter(r=>["Vacant","Review","Conflict"].includes(r.status)).map(r=><div className={c.issue} key={r.key}>{pill(r.status)}<b>{r.name}</b><button onClick={()=>goRole(r.key)}>Review position →</button></div>)}
+ <h3>Personnel follow-up</h3>{rows.filter(a=>a.state!=="withdrawn").map(a=>{
+ const issues=[a.state!=="current"&&a.state,a.gap&&"Missing evidence",a.soon&&"Expiry approaching",a.pending&&"Review acceptance",a.d.review&&a.d.review<=asOf&&"Review due",!a.d.deputy&&"Check deputy coverage"].filter(Boolean);
+ return issues.length?<div className={c.issue} key={a.id}><b>{name(a.person_id)} · {a.label}</b>{issues.join(" · ")}{assign(a.function_key,a)}</div>:null
+ })}<Link href="/portal/rca">Open corrective actions →</Link></>}
+ </section>
+ {edit&&<dialog className={c.dialog} ref={d=>{if(d&&!d.open)d.showModal()}} onCancel={e=>{e.preventDefault();if(!busy){E(null);M("")}}}>
+ <form onSubmit={change}><h2>{edit.keys?"Review applicability":lookup(edit.key).name}</h2>
+ {edit.keys?<><input type="hidden" name="mode" value="coverage"/>{edit.keys.map(k=><div key={k}><input type="hidden" name="role" value={k}/>{lookup(k).name}</div>)}
+ <label>Applicability<select name="applicability" required defaultValue={edit.keys.length===1?settings(edit.keys[0]).applicability:""}><option value="">Choose…</option>{["Review","Applicable","Excluded"].map(x=><option key={x}>{x}</option>)}</select></label>
+ {edit.keys.length===1&&<label>Required competence<textarea name="requirement" maxLength={1000} defaultValue={settings(edit.keys[0]).requirement}/></label>}
+ <p>Excluding a position does not withdraw an existing authorisation.</p></>:<Editor edit={edit} people={people} name={name} entries={entries}/>}
+ {message&&<p role="alert">{message}</p>}<footer><button type="button" disabled={busy} onClick={()=>{E(null);M("")}}>Cancel</button><button type="submit" disabled={busy}>{busy?"Saving…":"Save changes"}</button></footer></form></dialog>}
+ </div>
+}
+function Editor({edit,people,name,entries}){
+ const a=edit.a,d=a?.d||{};
+ const [person,P]=useState(edit.person);
+ const available=people.filter(p=>p.account_status==="active"||p.id===a?.person_id);
+ return <>
+ <p>{lookup(edit.key).duty}</p>
+ <input type="hidden" name="role" value={edit.key}/><input type="hidden" name="version" value={a?.updated_at||""}/>
+ <label>Person<select disabled={!!a} required value={person} onChange={e=>P(e.target.value)}><option value="">Select person…</option>{available.map(p=><option key={p.id} value={p.id} disabled={!a&&entries.some(x=>x.function_key===edit.key&&x.person_id===p.id)}>{name(p.id)} · {p.position}</option>)}</select></label>
+ <input type="hidden" name="person" value={person}/>
+ <label>Role deputy<select name="deputy" defaultValue={d.deputy||""}><option value="">Unassigned</option>{available.filter(p=>p.id!==person&&p.account_status==="active").map(p=><option key={p.id} value={p.id}>{name(p.id)}</option>)}</select></label>
+ <fieldset><legend>Regulatory frameworks · select all that apply</legend><div className={c.grid}>{frameworks.map(x=><label key={x}><input type="checkbox" name="framework" value={x} defaultChecked={a?.standards_scope?.includes(x)}/>{x}</label>)}</div></fieldset>
+ <div className={c.grid}>
+ <label>Status<select name="status" defaultValue={a?.status||"proposed"}>{["proposed","authorised","suspended","expired","withdrawn"].map(x=><option key={x}>{x}</option>)}</select></label>
+ <label>Authority acceptance<select name="acceptance" defaultValue={d.acceptance||"Review"}>{["Review","Not required","Pending","Accepted","Rejected"].map(x=><option key={x}>{x}</option>)}</select></label>
+ {[["effective","Effective date"],["expiry","Expiry date"],["review","Next review"]].map(([k,label])=><label key={k}>{label}<input type="date" name={k} defaultValue={(k==="expiry"?a?.expires_at:d[k])||""}/></label>)}
+ </div>
+ {[["reference","Approval or appointment reference"],["evidence","Competence evidence"],["restrictions","Privileges, sites and limitations"],["independence","Independence arrangements"]].map(([k,label])=><label key={k}>{label}<input name={k} maxLength={1000} defaultValue={(k==="evidence"?a?.competence_evidence:d[k])||""}/></label>)}
+ </>
+}

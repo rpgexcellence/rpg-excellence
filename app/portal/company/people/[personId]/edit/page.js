@@ -1,3 +1,4 @@
+import {getPortalAccess} from "../../../../../../lib/portal-access";
 import {loadCompanyStructure} from "../../../../../../lib/company-structure";
 import Link from "next/link";
 import CompanyPersonLocationFields from "../../../../../../components/CompanyPersonLocationFields";
@@ -40,6 +41,7 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
   const permissions = permissionsResult.data || [];
   const authorizationByKey = new Map(authorizations.map((item) => [item.function_key, item]));
   const permissionByKey = new Map(permissions.map((item) => [item.module_key, item]));
+  const pilot=(await getPortalAccess(user)).platformAdministrator;
   const editingSelf = person.user_id === user.id;
   const errorMessages = {
     identity: "Enter a valid name and email address.",
@@ -87,6 +89,7 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
 
           <section className="editSection">
             <header><span>02</span><div><h2>Professional credentials and functions</h2><p>Tick a function to retain or add it. Untick it to remove that credential from the profile.</p></div></header>
+            {pilot&&<p><Link href={"/portal/aerospace/preview?workspace=7&person="+person.id}>Manage aerospace roles, scope and deputies for this person →</Link></p>}
             <div className="functionGrid">
               {PROFESSIONAL_FUNCTIONS.map(([key, label, description]) => {
                 const current = authorizationByKey.get(key);

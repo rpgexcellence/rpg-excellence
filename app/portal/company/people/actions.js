@@ -663,8 +663,9 @@ export async function updatePersonAccess(formData) {
   if (editingSelf && !selectedFunctions.includes("company_administrator")) selectedFunctions = ["company_administrator", ...selectedFunctions];
   selectedFunctions = Array.from(new Set(selectedFunctions));
 
-  const { data: existingAuthorizations = [] } = await admin.from("organization_person_authorizations").select("id,function_key").eq("person_id", person.id);
-  const removedIds = existingAuthorizations.filter((item) => !selectedFunctions.includes(item.function_key)).map((item) => item.id);
+  const { data: existingAuthorizations = [], error: readError } = await admin.from("organization_person_authorizations").select("id,function_key,standards_scope").eq("organization_id",organization.id).eq("person_id", person.id);
+  if (readError) redirect(`/portal/company/people/${person.id}/edit?error=authorisations`);
+  const removedIds = existingAuthorizations.filter((item) => allowedFunctions.has(item.function_key) && !selectedFunctions.includes(item.function_key)).map((item) => item.id);
   if (removedIds.length) await admin.from("organization_person_authorizations").delete().in("id", removedIds);
 
   if (selectedFunctions.length) {
@@ -679,7 +680,7 @@ export async function updatePersonAccess(formData) {
         authorised_by: user.id,
         authorised_at: status === "authorised" ? new Date().toISOString() : null,
         expires_at: editingSelf && functionKey === "company_administrator" ? null : clean(formData.get(`function_expiry_${functionKey}`), 20) || null,
-        standards_scope: [],
+        standards_scope: existingAuthorizations.find(row=>row.function_key===functionKey)?.standards_scope || [],
         competence_evidence: clean(formData.get(`function_evidence_${functionKey}`), 1000) || null,
       };
     });
