@@ -147,10 +147,10 @@ export default function SupplierAssuranceWorkspace({
     "detectability": n(initial?.risk_inputs?.detectability)
   }));
   const [performance, setPerformance] = useDeviceDraftState("SupplierAssuranceWorkspace_performance", () => ({
-    "conformity": initial?.performance?.conformity ?? 100,
-    "delivery": initial?.performance?.delivery ?? 100,
-    "responsiveness": initial?.performance?.responsiveness ?? 100,
-    "correctiveAction": initial?.performance?.correctiveAction ?? 100
+    "conformity": initial?.performance?.conformity ?? "",
+    "delivery": initial?.performance?.delivery ?? "",
+    "responsiveness": initial?.performance?.responsiveness ?? "",
+    "correctiveAction": initial?.performance?.correctiveAction ?? ""
   }));
   const questions = useMemo(() => applicableQuestions(standards, types), [standards, types]);
   const result = useMemo(() => calculateSupplierAssurance({
@@ -169,7 +169,8 @@ export default function SupplierAssuranceWorkspace({
     "supplierName": data.legal_name || "the Supplier"
   }), [standards, types, data.legal_name]);
   const active = initial || null;
-  const averagePerformance = Math.round(Object.values(performance).reduce((sum, value) => sum + n(value, 0), 0) / 4);
+  const measuredPerformance = Object.values(performance).filter(value => value !== "" && value != null && Number.isFinite(Number(value)));
+  const averagePerformance = measuredPerformance.length ? Math.round(measuredPerformance.reduce((sum, value) => sum + Number(value), 0) / measuredPerformance.length) : null;
   const reviewBaseDate = active?.approved_at?.slice(0, 10) || new Date().toISOString().slice(0, 10);
   const selectedReviewMonths = Math.max(1, Number(data.review_frequency_months) || result.reviewMonths);
   const recommendedReviewDate = addMonths(reviewBaseDate, result.reviewMonths);
@@ -759,7 +760,7 @@ export default function SupplierAssuranceWorkspace({
 
             {step === 1 && <>
                 <div className="saSectionHead"><div><small>STEP 2</small><h2>Supplier contact details</h2><p>Maintain the supplier people authorised for correspondence, issue ownership and escalation.</p></div><Pill tone="purple">{contacts.filter(contact => contact.is_active !== false).length} active</Pill></div>
-                <div className="saRegisterHead"><div><h3>Contact register</h3><p>These contacts become available as Responsible Owner only when an NC source is Supplier issue.</p></div><button type="button" onClick={addContact}>+ Add contact</button></div>
+                <datalist id="supplier-specialist-contact-roles">{["Accountable Manager","Safety Manager","Compliance Monitoring Manager","Quality Manager","Design Authority Representative","Airworthiness Representative","Information Security Manager","Export Control Officer","Emergency Contact"].map(role => <option key={role} value={role}/>)}</datalist><div className="saRegisterHead"><div><h3>Contact register</h3><p>These contacts become available as Responsible Owner only when an NC source is Supplier issue.</p></div><button type="button" onClick={addContact}>+ Add contact</button></div>
                 <div className="saManagedList">
                   {contacts.length === 0 && <p className="saEmpty">No supplier contacts recorded. Add at least one contact before raising a supplier issue.</p>}
                   {contacts.map((contact, index) => <article key={contact.client_key}><header><b>Contact {index + 1}{(() => {
@@ -770,7 +771,7 @@ export default function SupplierAssuranceWorkspace({
                     })()}</b><button type="button" onClick={() => removeContact(contact.client_key)}>Remove</button></header><div className="saManagedGrid">
                     <label><span>First name *</span><input value={contact.first_name || ""} onChange={event => updateContact(contact.client_key, "first_name", event.target.value)} /></label>
                     <label><span>Surname</span><input value={contact.last_name || ""} onChange={event => updateContact(contact.client_key, "last_name", event.target.value)} /></label>
-                    <label><span>Business title</span><input value={contact.business_title || ""} onChange={event => updateContact(contact.client_key, "business_title", event.target.value)} /></label>
+                    <label><span>Business title</span><input list="supplier-specialist-contact-roles" value={contact.business_title || ""} onChange={event => updateContact(contact.client_key, "business_title", event.target.value)} /></label>
                     <label><span>Department / function</span><input value={contact.department || ""} onChange={event => updateContact(contact.client_key, "department", event.target.value)} /></label>
                     <label><span>Telephone</span><input value={contact.telephone || ""} onChange={event => updateContact(contact.client_key, "telephone", event.target.value)} /></label>
                     <label><span>Mobile</span><input value={contact.mobile || ""} onChange={event => updateContact(contact.client_key, "mobile", event.target.value)} /></label>
@@ -1133,7 +1134,7 @@ export default function SupplierAssuranceWorkspace({
                   <article>
                     <span>Performance</span>
                     <strong>
-                      {averagePerformance}%
+                      {averagePerformance === null ? "Not assessed" : `${averagePerformance}%`}
                     </strong>
                     <small>
                       Current weighted snapshot
@@ -1198,7 +1199,7 @@ export default function SupplierAssuranceWorkspace({
                       <span>{label}</span>
                       <input type="number" min="0" max="100" value={performance[key]} onChange={event => setPerformance(current => ({
                   ...current,
-                  [key]: n(event.target.value, 0)
+                  [key]: event.target.value === "" ? "" : n(event.target.value, 0)
                 }))} />
                       <b>%</b>
                     </label>)}
