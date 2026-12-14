@@ -108,7 +108,7 @@ export default function AerospaceLanding({ locale = "en" }) {
       </aside>
     </section>
     <section id="journey" style={{scrollMarginTop:110}} className={`${styles.container} ${styles.journey}`} aria-labelledby="journey-title">
-      <div className={styles.sectionHeading}><p className={styles.eyebrow}>THE AEROSPACE ASSURANCE JOURNEY</p><h2 id="journey-title">From approved scope to verified action</h2><p>Choose a stage, review the technical checks and test your judgement on a practical case.</p></div>
+      <div className={styles.sectionHeading}><p className={styles.eyebrow}>THE AEROSPACE ASSURANCE JOURNEY</p><h2 id="journey-title">From approved scope to verified action</h2><p>Select “View steps” to flip a card, review the technical checks and try the case.</p></div>
       <AerospaceJourney/>
     </section>
 

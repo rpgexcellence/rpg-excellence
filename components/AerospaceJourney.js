@@ -1,11 +1,12 @@
 "use client";
 import Image from "next/image";
-import {useState} from "react";
+import styles from "./InternalAuditLanding.module.css";
+import {useRef,useState} from "react";
 import s from "./AerospaceJourney.module.css";
 
 const stages = [
   {
-    image:"hangar", title:"Approval scope", label:"Contract review",
+    image:"hangar", tint:"#eef8ff", accent:"#157cb5", benefit:"Check which approvals cover the work.", title:"Approval scope", label:"Contract review",
     question:"Does the approval cover this order?",
     intro:"A supplier can hold a current AS9100 certificate while a particular site, process or customer approval still falls outside the scope you need. Start with the purchase order and identify the exact work being placed.",
     checks:[
@@ -20,7 +21,7 @@ const stages = [
     reason:"The order contains a site-specific condition. Confirm that the second site is covered or obtain the required customer decision before accepting the change."
   },
   {
-    image:"check", title:"People & privileges", label:"Part-145 · personnel",
+    image:"check", tint:"#eafaf5", accent:"#087c76", benefit:"Check responsibilities, deputies and authority.", title:"People & privileges", label:"Part-145 · personnel",
     question:"Who can sign for this work?",
     intro:"An appointment, a training record and an authorisation answer different questions. For a maintenance task, compare the actual work with the privileges and limitations recorded by the organisation.",
     checks:[
@@ -35,7 +36,7 @@ const stages = [
     reason:"The deputy appointment and course completion alone do not establish the required privilege. Check formal authorisation for the actual task and aircraft type."
   },
   {
-    image:"quality", title:"Part traceability", label:"AS9100 · product conformity",
+    image:"quality", tint:"#f6f2ff", accent:"#69519b", benefit:"Check the paperwork against the part in front of you.", title:"Part traceability", label:"AS9100 · product conformity",
     question:"Can you trace this part back to its batch?",
     intro:"A traceability check should work in both directions. Start with a physical component and find the records supporting its acceptance. Then start with the supplier’s batch and identify every affected receipt, assembly and shipment.",
     checks:[
@@ -50,7 +51,7 @@ const stages = [
     reason:"Start with the full affected delivery until evidence narrows the scope. Reconcile all 24 parts and escalate the shipped population through the applicable customer and safety procedures."
   },
   {
-    image:"engineer", title:"Occurrence reporting", label:"Safety · ECCAIRS2",
+    image:"engineer", tint:"#fff6e9", accent:"#a25d1a", benefit:"Capture the facts and check reporting obligations.", title:"Occurrence reporting", label:"Safety · ECCAIRS2",
     question:"When did the reporting clock start?",
     intro:"Keep the time of the event, the time the organisation became aware and the time of external submission separate. An authority finding grade and an occurrence reporting decision serve different purposes.",
     checks:[
@@ -65,7 +66,7 @@ const stages = [
     reason:"The interval starts on Friday at 14:30 UTC and includes the weekend. Monday at 14:30 is the outer checkpoint in this example. Report sooner and observe any immediate duties."
   },
   {
-    image:"review", title:"Corrective action", label:"8D · effectiveness review",
+    image:"review", tint:"#ebf8fa", accent:"#007887", benefit:"Check what changed before closing a finding.", title:"Corrective action", label:"8D · effectiveness review",
     question:"Did the correction prevent a repeat?",
     intro:"A replacement certificate can correct one delivery. It does not explain how the wrong document reached the receiving team or why the discrepancy escaped inspection. Test both causes before accepting closure.",
     checks:[
@@ -85,30 +86,38 @@ export default function AerospaceJourney(){
  const [index,select]=useState(0);
  const [answers,setAnswers]=useState({});
  const stage=stages[index],answer=answers[index];
- const move=i=>select((i+stages.length)%stages.length);
- return <div className={s.journey}>
-  <div className={s.rail} role="group" aria-label="Choose an assurance stage">
-   {stages.map((item,i)=><button type="button" key={item.image} aria-pressed={index===i} aria-controls="aero-detail" onClick={()=>move(i)}>
-    <Image src={`/aerospace/${item.image}.webp`} alt="" fill sizes="(max-width:760px) 42vw,20vw"/>
-    <span className={s.number}>0{i+1}</span><span className={s.caption}>{item.title}</span>
-   </button>)}
-  </div>
-  <div id="aero-detail" className={s.panel}>
-   <div className={s.copy}>
-    <div className={s.kicker}>0{index+1} / 05 &nbsp; · &nbsp; {stage.label}</div>
-    <h3 aria-live="polite">{stage.question}</h3><p>{stage.intro}</p>
-    <ol>{stage.checks.map(([title,text])=><li key={title}><strong>{title}</strong><p>{text}</p></li>)}</ol>
-    <div className={s.records}><strong>Evidence to review</strong>{stage.records.map(r=><span key={r}>{r}</span>)}</div>
-   </div>
-   <aside className={s.case}>
-    <div className={s.kicker}>Practical example &nbsp; / &nbsp; 0{index+1}</div>
+  const [flipped, setFlipped] = useState(() => stages.map(() => false));
+  const frontButtons = useRef([]);
+  const backButtons = useRef([]);
+  const turnCard = (index, next) => {
+    setFlipped(current => current.map((value, i) => i === index ? next : value));
+    requestAnimationFrame(() => (next ? backButtons : frontButtons).current[index]?.focus());
+  };
+  const dialog=useRef(null);
+  return <>
+      <div className={`${styles.cards} ${s.cards}`}>{stages.map((stage,index) => <article key={stage.image} className={styles.card} style={{"--card-tint":stage.tint,"--card-accent":stage.accent}} aria-label={`${index+1}. ${stage.title}`} onKeyDown={event=>{if(event.key==="Escape" && flipped[index]){event.preventDefault();turnCard(index,false);}}}>
+        <div className={`${styles.cardInner} ${flipped[index] ? styles.isFlipped : ""}`}>
+          <div className={`${styles.face} ${styles.front}`} aria-hidden={flipped[index]} inert={flipped[index] ? true : undefined}>
+            <div className={styles.illustration}><Image src={`/aerospace/${stage.image}.webp`} fill sizes="(max-width: 600px) 92vw, (max-width: 1100px) 45vw, 31vw" alt=""/><span className={styles.number}>{String(index+1).padStart(2,"0")}</span></div>
+            <div className={styles.frontCopy}><h3>{stage.title}</h3><p>{stage.benefit}</p><button ref={node=>{frontButtons.current[index]=node;}} className={styles.flipButton} type="button" aria-label={`View steps for ${stage.title}`} onClick={()=>turnCard(index,true)}>View steps <span aria-hidden="true">↻</span></button></div>
+          </div>
+          <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped[index]} inert={!flipped[index] ? true : undefined}>
+            <span className={styles.backLabel}>{stage.label} · {String(index+1).padStart(2,"0")}</span><h3>{stage.question}</h3>
+            <ol className={styles.steps}>{stage.checks.map(([title,text])=><li key={title}><span><strong>{title}. </strong>{text}</span></li>)}</ol>
+            <div className={styles.value}><strong>Evidence to review</strong><p>{stage.records.join(" · ")}</p></div>
+            <div className={styles.backActions}><button type="button" className={styles.flipButton} onClick={()=>{select(index); dialog.current.showModal();}}>Try the case <span aria-hidden="true">→</span></button><button ref={node=>{backButtons.current[index]=node;}} className={styles.flipButton} type="button" aria-label={`Back to ${stage.title}`} onClick={()=>turnCard(index,false)}>Back <span aria-hidden="true">↶</span></button></div>
+          </div>
+        </div>
+      </article>)}</div>
+   <dialog ref={dialog} className={s.case} aria-labelledby="case-title">
+    <div id="case-title" className={s.kicker}>{stage.title} · Practical example</div>
+    <p>{stage.intro}</p>
     <p>{stage.example}</p>
     <fieldset key={stage.image}><legend>{stage.prompt}</legend>
      {stage.answers.map((text,i)=><label key={i}><input type="radio" name="case-answer" checked={answer===i} onChange={()=>setAnswers({...answers,[index]:i})}/>{text}</label>)}
     </fieldset>
     <div role="status">{answer!==undefined&&<div className={s.result}><strong>{answer===stage.correct?"Correct":"Review your decision"}</strong><p>{stage.reason}</p></div>}</div>
-    <div className={s.actions}><button type="button" onClick={()=>move(index-1)}>← Previous</button><button type="button" onClick={()=>move(index+1)}>{index===4?"First stage":"Next stage"} →</button></div>
-   </aside>
-  </div>
- </div>
+    <div className={s.actions}><button type="button" onClick={()=>dialog.current.close()}>Return to card</button></div>
+   </dialog>
+  </>
 }
