@@ -162,7 +162,7 @@ export default function SupplierManagementBoard({ snapshot }) {
     <MultiFilter title="Categories" value={values.category} onChange={v=>onChange("category",v)} options={[...new Set([...SUPPLIER_TYPES.map(x=>x[0]),...categories])].map(id=>({id,label:SUPPLIER_TYPES.find(x=>x[0]===id)?.[1]||label(id)}))}/>
     <MultiFilter title="Standards" value={values.standard} onChange={v=>onChange("standard",v)} options={[...new Set([...SUPPLIER_STANDARDS.map(x=>x.id),...standards])].map(id=>({id,label:SUPPLIER_STANDARDS.find(x=>x.id===id)?.label||id}))}/>
     <MultiFilter title="Risk bands" value={values.risk} onChange={v=>onChange("risk",v)} options={Object.keys(COLORS).map(id=>({id,label:label(id)}))}/>
-    <MultiFilter title="Suppliers" value={values.supplierIds} onChange={v=>onChange("supplierIds",v)} options={allSuppliers.map(s=>({id:s.id,label:nameOf(s)}))}/>;
+    <MultiFilter title="Suppliers" value={values.supplierIds} onChange={v=>onChange("supplierIds",v)} options={allSuppliers.map(s=>({id:s.id,label:nameOf(s)}))}/></>;
   }
   function renderRecords(rows, kind) {
     if (!rows?.length) return <Empty/>;
