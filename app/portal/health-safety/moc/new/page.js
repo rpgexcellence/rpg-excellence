@@ -1,3 +1,4 @@
+import {companyDocumentContext} from "../../../../../lib/company-documents";
 import {loadCompanyStructure} from "../../../../../lib/company-structure";
 import {requireSiteDepartment} from "../../../../../lib/site-departments.mjs";
 import { randomUUID } from "node:crypto";
@@ -29,7 +30,20 @@ function parseList(value, message) {
   }
 }
 
-async function createMoc(formData) {
+async function linkedReview(review,org) {
+  if (!review) return null;
+  const ctx=await companyDocumentContext();
+  if(ctx.organization.id!==org.id || !ctx.canAuthor)throw new Error('Document access required');
+  const {data:e}=await ctx.client.from('company_document_events').select('id,document_id,details').eq('id',review).eq('organization_id',org.id).eq('event_type','periodic_review').maybeSingle();
+  if(e?.details?.outcome!=='moc') throw new Error('Change request unavailable');
+  const {data:d}=await ctx.client.from('company_documents').select('id,document_number,revision,title').eq('id',e.document_id).eq('organization_id',org.id).maybeSingle();
+  if(!d)throw new Error('Document unavailable');
+  const {data:existing,error}=await createAdminClient().from('hs_moc_changes').select('id').eq('organization_id',org.id).eq('source_document_review_id',e.id).maybeSingle();
+  if(error)throw new Error('Unable to check the change register');
+  if(existing)redirect('/portal/health-safety/moc/'+existing.id);
+  return {id:e.id,doc:d.id,title:d.document_number+' Rev '+d.revision+' – '+d.title,reason:e.details.reason};
+}
+async function createMoc(reviewId,formData) {
   "use server";
 
   const { user, organization } = await requireOrganizationAccess(
@@ -38,6 +52,7 @@ async function createMoc(formData) {
     "/portal/health-safety/moc/new",
   );
   const admin = createAdminClient();
+  const source=await linkedReview(reviewId,organization);
   const t = (name) => clean(formData, name);
   const screening = parseList(t("screening_answers"), "The MOC screening selections could not be read.");
   const pathAnswers = parseList(t("path_answers"), "The change-path selections could not be read.");
@@ -111,6 +126,7 @@ async function createMoc(formData) {
     .insert({
       owner_id: user.id,
       organization_id: organization.id,
+      source_document_review_id: source?.id||null,
       moc_reference: mocReference,
       title: t("title"),
       requestor_person_id: requestor.id,
@@ -193,6 +209,7 @@ export default async function NewMoc({ searchParams }) {
     "/portal/health-safety/moc/new",
   );
   const params = await searchParams;
+  const review=await linkedReview(String(params?.review||''),organization);
   const requestedAssetId = String(params?.asset || "").trim();
   const admin = createAdminClient();
 
@@ -227,8 +244,9 @@ export default async function NewMoc({ searchParams }) {
           </div>
           <Link className="mb" href="/portal/health-safety/moc">← MOC Register</Link>
         </header>
+        {review && <p>Source document · <Link href={'/portal/documents/'+review.doc}>{review.title}</Link> · Review the text before sharing it with change reviewers.</p>}
         <MocInitiationForm
-          action={createMoc}
+          action={createMoc.bind(null,review?.id||null)} review={review}
           assessments={assessments}
           assets={assets}
           selectedAsset={selectedAsset}

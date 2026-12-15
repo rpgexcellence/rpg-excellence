@@ -1,3 +1,4 @@
+import ReviewDocument from './ReviewDocument';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -41,6 +42,13 @@ function HistoryEntry({ event, actor }) {
   return <li>
     <div className={s.recordHistoryHeading}><strong className={s.recordEventBadge} data-tone={tone}>{label}</strong><span>{actor}</span></div>
     <time dateTime={event.created_at}>{dateTime(event.created_at)}</time>
+    {event.event_type==='periodic_review' && <>
+      <strong>{({no_change:'No change required',revision:'New revision required',moc:'Management of Change required',follow_up:'Further review required',withdraw:'Obsolete – withdrawn'})[event.details.outcome]}</strong>
+      {event.details.next_date && <p>Next review · {day(event.details.next_date)} · Previously {day(event.details.previous_date)}</p>}
+      {event.details.draft && <p><Link href={root+'/'+event.details.draft}>Open new revision →</Link></p>}
+      {event.details.outcome==='moc' && <p><Link href={'/portal/health-safety/moc/new?review='+event.id}>Open linked change or continue request →</Link></p>}
+      {event.details.evidence && <p><a href={root+'/'+event.document_id+'/review-evidence?event='+event.id}>Download evidence · {event.details.evidence}</a></p>}
+    </>}
     {event.details?.reason && <p className={s.recordProse}>{event.details.reason}</p>}
   </li>;
 }
@@ -163,6 +171,7 @@ export default async function DocumentPage({ params, searchParams }) {
         <span className={s.recordStatus} data-status={d.status}>{d.status === 'current' && <RecordIcon name="check"/>}{status}</span>
         {editable && <><button className={s.recordButton} form="editable-document" name="intent" value="draft">Save Draft</button>
           <button className={s.recordPrimary} form="editable-document" name="intent" value="submit">Submit for Review</button></>}
+        {canEdit && d.status==='current' && <ReviewDocument id={id} stamp={d.updated_at} reference={d.document_number+' · Rev '+d.revision} reviewer={name(me)} owner={name(people.get(d.owner_person_id))} today={new Date().toISOString().slice(0,10)}/>}
         {file && <a className={s.recordButton} href={download}><RecordIcon name="download"/>{/\.pdf$/i.test(file) ? 'Download PDF' : 'Download controlled copy'}</a>}
         {canPreview && <a className={s.recordButton} href={preview} target="_blank" rel="noopener noreferrer"><RecordIcon name="open"/>Open</a>}
         <details className={s.recordMenu}><summary className={s.recordButton} aria-label="More document actions"><RecordIcon name="more"/></summary>

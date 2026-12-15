@@ -84,3 +84,35 @@ export async function saveDocumentDraft(_state,form) {
   return {error:error.message?.slice(0,300)||'The document could not be saved.'};
  }
 }
+
+export async function recordPeriodicReview(form){
+ const {client,organization,canAuthor}=await companyDocumentContext();
+ const id=text(form,'id'),event=randomUUID();
+ if(!canAuthor||!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Document edit access required');
+ const url='/portal/documents/'+id;
+ const fail=message=>redirect(url+'?error='+encodeURIComponent(message));
+ const payload=Object.fromEntries(['outcome','reason','months','date','revision','impact','confirm'].map(k=>[k,text(form,k)]));
+ const file=form.get('evidence');
+ let path;
+ if(file?.size){
+   const {data:d}=await client.from('company_documents').select('id').eq('id',id).eq('organization_id',organization.id).eq('status','current').maybeSingle();
+   if(!d)fail('Current document unavailable.');
+   if(file.size>3*1024*1024)fail('Evidence exceeds 3 MB.');
+   const bytes=Buffer.from(await file.arrayBuffer());
+   const ext=file.name.split('.').pop().toLowerCase();
+   const signature={pdf:'255044462d',png:'89504e470d0a1a0a',jpg:'ffd8ff',jpeg:'ffd8ff'}[ext];
+   if(typeof signature!=='string'||!bytes.subarray(0,8).toString('hex').startsWith(signature))fail('Choose a valid PDF, PNG or JPEG.');
+   payload.evidence=safeName(file.name).slice(-160);
+   path=[organization.id,id,'reviews',event,'evidence'].join('/');
+   const {error}=await createAdminClient().storage.from(COMPANY_DOCUMENT_BUCKET).upload(path,bytes,{contentType:'application/octet-stream',upsert:false});
+   if(error)fail('Evidence upload failed. The review was not saved.');
+ }
+ const {data:target,error}=await client.rpc('record_document_periodic_review',{p_org:organization.id,p_id:id,p_expected:text(form,'stamp'),p_event:event,p_data:payload});
+ if(error){
+   if(path&&error.code==='P0001')await createAdminClient().storage.from(COMPANY_DOCUMENT_BUCKET).remove([path]);
+   fail(error.code==='P0001'?error.message:'Review could not be confirmed. Check Revision History before retrying.');
+ }
+ for(const route of [url,'/portal/documents','/portal/tasks','/portal','/portal/aerospace/preview'])revalidatePath(route);
+ if(payload.outcome==='moc')redirect('/portal/health-safety/moc/new?review='+event);
+ redirect('/portal/documents/'+target+'?saved=review_'+payload.outcome);
+}
