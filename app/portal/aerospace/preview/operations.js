@@ -30,6 +30,23 @@ export async function getOperations(workspace){
           rows.push(...data);
         }
       }
+      // An ISO assessment can have aviation scope without changing its question bank.
+      // Only consider explicit evidence tags on the owner's accessible assessments.
+      if(i===0){
+        for(let start=0;start<rows.length;start+=100){
+          const batch=rows.slice(start,start+100);
+          const {data,error}=await db.from("assessment_answers")
+            .select("assessment_id,evidence").eq("owner_id",user.id)
+            .in("assessment_id",batch.map(row=>row.id))
+            .ilike("evidence","[Aviation]%");
+          if(error)throw new Error("Assessment scope unavailable");
+          const tagged=new Map(data.map(item=>[item.assessment_id,item.evidence.match(/^\[Aviation\](?: \[UAT-\d+\])?/i)?.[0]]));
+          for(const row of batch){
+            const tag=tagged.get(row.id);
+            if(tag)row.standard=tag+" "+row.standard;
+          }
+        }
+      }
       return {i,rows:selectEvidence(rows,i,workspace)};
     }catch{return {i,error:true};}
   }));
