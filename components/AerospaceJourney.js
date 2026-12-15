@@ -79,6 +79,21 @@ const stages = [
     prompt:"Is the action ready for closure?",
     answers:["Close on the ten clean deliveries","Keep it open and address the failed test"], correct:1,
     reason:"The clean deliveries show that no discrepancy was observed in that sample. The challenge demonstrates that the revised control can still miss one."
+  },
+  {
+    image:"crew", tint:"#eef3ff", accent:"#345997", title:"Document control", label:"Drawings & revision control",
+    question:"Which drawing revision applies to this serial number?",
+    intro:"Trace a drawing change from engineering approval to the records for each unit built.",
+    checks:[
+      ["Identify the approved revision","Match the drawing number and revision to the order, parts list and applicable serial or batch range. Check the release date and any customer approval conditions."],
+      ["Control the change","Record the reason, approver and affected units on the change notice. Review work in progress and stock. Update work instructions and inspection plans, then withdraw obsolete copies from affected workstations."],
+      ["Preserve traceability","Link each serial or lot number to the drawing revision used, the inspection results and any approved deviation. Retain superseded versions and their approval history for later review."]
+    ],
+    records:["Drawing register","Engineering change notice","Job card","As-built record"],
+    example:"Drawing A-217 revision C changes a hole tolerance from serial 501 onwards. The job card for serial 498 still specifies revision B.",
+    prompt:"Which revision should the inspector use for unit 498?",
+    answers:["Revision B, after confirming the approved serial range","Revision C, because it was released most recently"], correct:0,
+    reason:"The change takes effect at serial 501. Unit 498 remains on revision B. Record B against the inspection result so a later review can trace the tolerance used."
   }
 ];
 

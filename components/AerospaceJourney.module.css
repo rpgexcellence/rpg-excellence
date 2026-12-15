@@ -17,3 +17,6 @@
 .quiz label:focus-within{outline:3px solid #edb24c;outline-offset:2px}
 .result{border-left:3px solid #e7c17a;padding-left:12px;margin-top:14px}
 .cards .result p{margin-bottom:0}
+
+/* Six cards fill both rows without the shared five-card offset. */
+.cards.cards > article:nth-child(n+4){left:auto}

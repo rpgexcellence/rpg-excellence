@@ -98,7 +98,7 @@ export default function AerospaceLanding({ locale = "en" }) {
           <li><strong>People and cover</strong><span>Who can act if the lead is unavailable?</span></li>
           <li><strong>Open findings</strong><span>What evidence is still needed for closure?</span></li></ul>
         </aside>
-        <div className={styles.actions}><Link className={styles.primary} href={contact}>Register interest →</Link><a className={styles.textLink} href="#journey">Explore the five stages →</a></div>
+        <div className={styles.actions}><Link className={styles.primary} href={contact}>Register interest →</Link><a className={styles.textLink} href="#journey">Explore the six stages →</a></div>
       </div>
       <aside className={styles.heroPanel} aria-label="Aerospace Hub preview">
         <div className={styles.heroPhoto}><Image src="/aerospace/crew.webp" fill sizes="(max-width:950px) 95vw,46vw" priority alt="Two engineers reviewing a tablet beside an aircraft engine"/><span className={styles.photoTag}>AEROSPACE ASSURANCE · PILOT</span></div>
