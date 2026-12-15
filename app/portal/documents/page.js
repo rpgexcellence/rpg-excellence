@@ -238,8 +238,8 @@ export default async function DocumentsPage({ searchParams }) {
           emptyLabel="Document number or title" search={{ name: 'q', value: documentInput, placeholder: 'Document number or title' }}/>
         <DocumentRegisterFilter label="Owner" name="owner_id" choices={ownerChoices} selected={filters.owner_id}
           emptyLabel="All owners" search={{ name: 'owner', value: ownerInput, placeholder: 'First or last name' }}/>
-        <DocumentRegisterFilter label="Family" name="family" choices={familyChoices} selected={filters.family} emptyLabel="All families"/>
-        <DocumentRegisterFilter label="Status" name="status" choices={statusChoices} selected={filters.status} emptyLabel="All accessible records"/>
+        <DocumentRegisterFilter label="Family" searchOptions name="family" choices={familyChoices} selected={filters.family} emptyLabel="All families"/>
+        <DocumentRegisterFilter label="Status" searchOptions name="status" choices={statusChoices} selected={filters.status} emptyLabel="All accessible records"/>
         <div className={s.hubFilterActions}><button className={s.hubApply}>Apply</button>{canCreate && <Link className={s.hubCreate} href={root + '?section=create#create-document'}>+ Create document</Link>}</div>
       </form>
       <div className={s.hubScope}><span>{visible.length} of {records.length} accessible revisions{attention ? ' · ' + attentionLabels[attention] : ''}{stage ? ' · Awaiting approval' : ''}</span>
