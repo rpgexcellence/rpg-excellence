@@ -49,6 +49,7 @@ function AnswerSection({ title, fields, values }) {
 
 export default function SupplierSubmissionRevision({ submission, questionnaire, revision, initiallyOpen, evidenceUrl }) {
   const answers = submission.answers ?? {};
+  const declaration=answers.declarations;
   const controls = Object.entries(answers.controls ?? {});
   const questions = new Map((questionnaire ?? []).map(({ id, question }) => [id, question]));
   const evidence = submission.evidence ?? [];
@@ -83,6 +84,12 @@ export default function SupplierSubmissionRevision({ submission, questionnaire, 
         <AnswerSection key={key} title={title} fields={fields} values={answers[key]} />
       )}
       <section className="saSubmissionSection">
+        {declaration&&<section style={{overflowWrap:"anywhere"}}>
+          <h4>Aviation declarations · supplier reported</h4>
+          <p>Safety · {declaration.safety}</p><p>Compliance · {declaration.compliance}</p>
+          {declaration.none&&<p>No applicable approvals declared</p>}
+          {declaration.approvals.map(a=><p key={a.scheme}><b>{a.scheme} · {a.reference}</b> · {a.scope} · {a.expiry||"No fixed expiry"}</p>)}
+        </section>}
         <h4>Supporting evidence <span className="saSubmissionMeta">({evidence.length})</span></h4>
         {evidence.length ? <ul className="saSubmissionFiles">
           {evidence.map(file => <li key={file.id}><a href={evidenceUrl(file.id)}>{file.name}</a></li>)}

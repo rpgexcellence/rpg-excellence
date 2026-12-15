@@ -6,14 +6,7 @@ import { SupplierResponseForm, SupplierSignIn } from "./SupplierResponseForm";
 export const dynamic = "force-dynamic";
 export const metadata = { title:"Supplier assessment | RPG Excellence", referrer:"no-referrer", robots:{ index:false, follow:false } };
 
-function Frame({ children }) {
-  return <main className="supplierAccess" style={{ maxWidth:960,margin:"24px auto",padding:"0 18px 32px",fontFamily:"Arial,sans-serif",color:"#102748" }}>
-    <header style={{ background:"linear-gradient(110deg,#102748,#075b5d)",color:"white",padding:20,borderRadius:10 }}>
-      <strong>RPG Excellence</strong><h1>Supplier assurance assessment</h1>
-    </header>
-    {children}
-  </main>;
-}
+import Frame from "./AssessmentFrame";
 export default async function SupplierAccessPage({ params, searchParams }) {
   const { token } = await params;
   const query = await searchParams;

@@ -8,6 +8,7 @@ import {
   saveInvitation, verifiedSupplierInvitation,
 } from "../../../lib/supplier-invitation-store";
 
+import {readDeclarations,categories} from "../../../lib/supplier-onboarding.mjs";
 const limit = 2500;
 const text = (data, key) => String(data.get(key) || "").trim().slice(0, limit);
 
@@ -72,7 +73,10 @@ export async function saveSupplierResponse(token, _state, data) {
       }
       controls[question.id] = { response, evidence };
     }
+    const specialist=row.questionnaire.some(q=>q.onboarding===2 && /^AAD/.test(q.id));
+    const declarations=specialist?readDeclarations(data,intent==="submit",invitationError):null;
     const answers = {
+      declarations,
       responseVersion: responseVersion + 1,
       profile: { legalName:text(data,"legalName"), registration:text(data,"registration"), address:text(data,"address"), scope:text(data,"scope"), sites:text(data,"sites") },
       contact: { primaryName:text(data,"primaryName"), title:text(data,"title"), email:row.recipient, telephone:text(data,"telephone"), escalation:text(data,"escalation") },
@@ -85,7 +89,11 @@ export async function saveSupplierResponse(token, _state, data) {
       !answers.standards.certifications || !answers.risk.dependencies || !answers.monitoring.contact || !answers.acknowledgement?.signatory)) {
       throw invitationError("Complete the required supplier details and sign the issued Code of Conduct acknowledgement.");
     }
+    if(data.getAll("evidence").length>1)throw invitationError("Upload one file per request.");
     const file = await validatedUpload(data);
+    const category=data.get("category")||"Supporting evidence";
+    if(!categories.includes(category))throw invitationError("Select an evidence type.");
+    if(intent==="submit"&&declarations?.approvals.length&&!row.attachments.some(f=>f.category==="Approval certificate")&&!(file&&category==="Approval certificate"))throw invitationError("Attach evidence under Approval certificate for the declared approvals.");
     const attachments = [...row.attachments];
     if (file) {
       if (attachments.length >= 12) throw invitationError("This invitation already has 12 evidence files.");
@@ -93,7 +101,7 @@ export async function saveSupplierResponse(token, _state, data) {
       const path = row.organization_id + "/" + row.id + "/" + id + "." + file.kind;
       const { error } = await admin.storage.from(EVIDENCE_BUCKET).upload(path, file.bytes, { contentType:file.kind === "pdf" ? "application/pdf" : "image/" + file.kind, upsert:false });
       if (error) throw invitationError("The evidence file could not be saved. Try again.");
-      uploadedPath = path; attachments.push({ id, name:file.name, path });
+      uploadedPath = path; attachments.push({ id, name:category+" - "+file.name, category, path });
     }
     const submitting = intent === "submit";
     const date = new Date().toISOString();
@@ -105,8 +113,8 @@ export async function saveSupplierResponse(token, _state, data) {
       history:[...row.history, event(submitting ? "Supplier submitted assessment" : "Supplier saved a draft",user.email)],
     }, { requireCurrent: true });
     uploadedPath = null;
-    revalidatePath("/supplier-access/" + token);
-    return { message:submitting ? "Your assessment has been submitted to RPG Excellence." : "Your assessment draft has been saved." };
+    if(!file || submitting)revalidatePath("/supplier-access/" + token);
+    return { version:answers.responseVersion, saved:file?attachments.at(-1).name:null, message:submitting ? "Your assessment has been submitted to RPG Excellence." : "Your assessment draft has been saved." };
   } catch (error) {
     if (uploadedPath && admin) await admin.storage.from(EVIDENCE_BUCKET).remove([uploadedPath]).catch(()=>{});
     return { error:error.status ? error.message : "The assessment could not be saved. Please retry." };

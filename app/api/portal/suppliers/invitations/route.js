@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { microsoftAccessToken } from "../../../../../lib/commercial-microsoft-store";
 import { microsoftGraph, safeOutlookLink } from "../../../../../lib/commercial-microsoft.mjs";
 import { escapeEmailHtml, proposalEmailHtml } from "../../../../../lib/commercial-design.mjs";
-import { applicableQuestions } from "../../../../../lib/supplier-assurance";
+import { aviationQuestions } from "../../../../../lib/supplier-onboarding.mjs";
+import { ASSURANCE_QUESTIONS, applicableQuestions } from "../../../../../lib/supplier-assurance";
 import {
   EVIDENCE_BUCKET, INVITATION_ORIGIN, INVITATION_TABLE, emailAddress, event, hashToken, invitationError,
   invitationIdPattern, readInvitationDocument, saveInvitation, supplierInvitationContext,
@@ -108,8 +109,8 @@ async function createDraft(ctx, input) {
     id, supplier_id: supplier.id, organization_id: supplier.organization_id, owner_id: user.id,
     recipient: fields.recipient, contact_name: fields.contact, expires_at: fields.expiresAt,
     token_hash: hashToken(token), document_id: document.id, status: "creating",
-    questionnaire: applicableQuestions(supplier.applicable_standards || [], supplier.supplier_types || [])
-      .map(({ id, question, evidence, blocker }) => ({ id, question, evidence, blocker })),
+    questionnaire: aviationQuestions(applicableQuestions(supplier.applicable_standards || [], supplier.supplier_types || []), ASSURANCE_QUESTIONS, supplier.supplier_types || [])
+      .map(({ id, question, evidence, blocker }) => ({ id, question, evidence, blocker, onboarding: 2 })),
     history: [event("Outlook draft requested", user.email)],
   }).select("*").single();
   if (error) throw invitationError(error.code === "23505" ?
