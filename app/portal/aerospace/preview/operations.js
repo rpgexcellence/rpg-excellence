@@ -18,7 +18,7 @@ export async function getOperations(workspace){
         if(ctx.organization.id!==org.id)return {i,error:true};
         for(const row of await loadIncidentRegister(ctx))rows.push(row);
       }else{
-        const columns=[...new Set(["id",ref,title,status,date,...(i===2?["standard"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
+        const columns=[...new Set(["id",ref,title,status,date,...(i===2?["standard","document_type"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
         for(;;){
           let query=db.from(table).select(columns.join(",")).eq("organization_id",org.id).order("id").limit(500);
           if(i!==2)query=query.eq("owner_id",user.id);

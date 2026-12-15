@@ -16,7 +16,7 @@ export function selectEvidence(rows,index,workspace) {
     if(!checkpoint&&!aviation.test(tags))return [];
     if(workspace===3&&!/\b(moe|poe|doa|exposition|handbook)\b/i.test(tags))return [];
     if(workspace===4&&!/approv|capabilit|licen[cs]|certificate|authoris|authoriz/i.test(tags))return [];
-    if(workspace===6&&index===2&&!/product|conform|release|traceab|airworth|inspection|configuration/i.test(tags))return [];
+    if(workspace===6&&index===2&&r.document_type!=="Drawing"&&!/drawing|product|conform|release|traceab|airworth|inspection|configuration/i.test(tags))return [];
     if(checkpoint&&!r.regulatory_due_at&&!checkpoint.sent&&checkpoint.decision!=="Assessed as not reportable"&&!r.regulatory_reported_at&&r.regulatory_decision!=="not_required"){
       r={...r,regulatory_due_at:checkpoint.due};
     }
