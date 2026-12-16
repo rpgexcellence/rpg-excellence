@@ -1,4 +1,5 @@
 "use client";
+import AerospacePermission from "./AerospacePermission";
 
 import CompanyPersonLocationFields from "../../../../components/CompanyPersonLocationFields";
 
@@ -354,6 +355,7 @@ export default function PeopleAccessForm({ people, sites = [], departments = [],
               </label>
             );
           })}
+          <AerospacePermission invitation />
         </div>
       </section>
 

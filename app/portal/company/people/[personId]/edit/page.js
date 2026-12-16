@@ -1,3 +1,4 @@
+import AerospacePermission from "../../AerospacePermission";
 import {getPortalAccess} from "../../../../../../lib/portal-access";
 import {loadCompanyStructure} from "../../../../../../lib/company-structure";
 import Link from "next/link";
@@ -120,6 +121,7 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
                 if (key === "asset_management" && person.account_type !== "system") return <label key={key}><span>{label}</span><input type="hidden" name="module_asset_management" value="none" /><select disabled defaultValue="none"><option value="none">System User account required</option></select></label>;
                 return <label key={key}><span>{label}{protectedPermission ? " · protected" : ""}</span>{PLATFORM_ACCESS_DETAILS[key] && <small>{PLATFORM_ACCESS_DETAILS[key]}</small>}{protectedPermission && <input type="hidden" name={`module_${key}`} value="admin" />}<select name={protectedPermission ? undefined : `module_${key}`} defaultValue={protectedPermission ? "admin" : permissionByKey.get(key)?.access_level || (key === "documents" && person.account_type === "system" ? "view" : "none")} disabled={protectedPermission}>{platformAccessLevels(key).map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select></label>;
               })}
+              <AerospacePermission owner={Boolean(person.user_id && person.user_id === organization.owner_id)} confirmed={editingSelf && pilot} />
               <label>
                 <span>Executive Workspace · protected</span>
                 <select disabled value={executiveMode}>
