@@ -10,16 +10,16 @@ export default function Setup({site,people,eventKey,initial,revision,save,live,m
  const panels=['first','follow'].map((field,n)=>{
  const plan=resolve(draft[field],people,site);
  if(!plan.people.length||plan.missing.length)blocked=true;
- return <div key={field}><h3>{n?'02　Escalate if unacknowledged':'01　Notify immediately'}</h3><div className={c.roles}>{choices.map(i=><label key={i}><input type="checkbox" name={field} value={i} checked={draft[field].includes(i)} onChange={e=>{test(false);set({...draft,[field]:e.target.checked?[...draft[field],i]:draft[field].filter(x=>x!==i)})}}/>{labels[i]}</label>)}</div>
- <p><b>{plan.people.length} eligible</b>　{plan.people.map(p=>p.name+' ('+p.matched.join(', ')+')').join(' · ')}</p>
+ return <div key={field}><h3><span>0{n+1}</span>{n?'Escalate if unacknowledged':'Notify immediately'}</h3><div className={c.roles}>{choices.map(i=><label key={i}><input type="checkbox" name={field} value={i} checked={draft[field].includes(i)} onChange={e=>{test(false);set({...draft,[field]:e.target.checked?[...draft[field],i]:draft[field].filter(x=>x!==i)})}}/>{labels[i]}</label>)}</div>
+ <div className={c.people}><b>{plan.people.length} eligible</b>{plan.people.map((p,i)=><div key={i}>{p.name} <span>· {p.matched.join(', ')}</span></div>)}</div>
  {!!plan.missing.length&&<aside>Missing coverage · {plan.missing.join(', ')}</aside>}</div>
  });
- return <><nav>{groups.map((g,i)=><Link key={g} aria-current={group===i} href={href(Object.keys(events).find(k=>events[k][0]===i))}>{g}</Link>)}</nav>
- <nav>{Object.keys(events).filter(k=>events[k][0]===group).map(k=><Link key={k} aria-current={k===eventKey} href={href(k)}>{events[k][1]}</Link>)}</nav>
+ return <><div className={c.routes}><nav aria-label="Communication category">{groups.map((g,i)=><Link key={g} aria-current={group===i} href={href(Object.keys(events).find(k=>events[k][0]===i))}>{g}</Link>)}</nav>
+ <nav aria-label="Event type">{Object.keys(events).filter(k=>events[k][0]===group).map(k=><Link key={k} aria-current={k===eventKey} href={href(k)}>{events[k][1]}</Link>)}</nav></div>{group===3&&<aside>An active aviation rule replaces the default aviation email route for this site.</aside>}
  {message&&<aside role="status">{message}</aside>}
- <form action={save} className={c.cols}><section><h2>{title} · {site.site_name}</h2><b>{live}</b>{panels}</section>
- <section><h2>Delivery settings</h2><label>Escalate after <select name="delay" value={draft.delay} onChange={e=>{test(false);set({...draft,delay:Number(e.target.value)})}}>{[15,30,60,240].map(x=><option value={x} key={x}>{x} minutes</option>)}</select></label>
- <p>Email and portal · One notification per address per stage. Acknowledgement stops escalation but does not close the incident.</p>
+ <form action={save} className={c.cols}><section><div className={c.heading}><div><small>{site.site_name}</small><h2>{title}</h2></div><b data-live={live!=='Inactive'}>{live}</b></div>{panels}</section>
+ <section className={c.delivery}><small>Email & portal</small><h2>Delivery settings</h2><label>Escalate after <select name="delay" value={draft.delay} onChange={e=>{test(false);set({...draft,delay:Number(e.target.value)})}}>{[15,30,60,240].map(x=><option value={x} key={x}>{x} minutes</option>)}</select></label>
+ <p>Each address receives one notification per stage. Acknowledging the alert stops escalation and leaves the incident open.</p>
  <button type="button" onClick={()=>test(true)}>Simulate notification</button>
  {sim&&<aside>{blocked?'Missing recipients. Review both stages.':'RPG Excellence | New alert · '+title+' — Sign in to review and acknowledge. Escalation after '+draft.delay+' min.'} No email sent.</aside>}
  <input type="hidden" name="site" value={site.id}/><input type="hidden" name="event" value={eventKey}/><input type="hidden" name="revision" value={revision}/>

@@ -1,1 +1,50 @@
-.box{color:#102e4c;padding:20px 20px 85px;font:14px/1.55 Arial,sans-serif}.box header{background:linear-gradient(110deg,#0c2949,#08696b);border-radius:14px;padding:24px;color:white}.box h1{color:white;margin:5px 0}.box h2{font:700 21px Georgia;margin:0 0 12px}.box nav,.box form{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.box nav a,.box button,.box select,.roles label,.box textarea{border:1px solid #cbdae4;background:white;padding:10px;border-radius:8px;color:#163959;font-weight:600;cursor:pointer}.box nav a[aria-current=true],.box button{background:#08686d;color:white}.box button:disabled{opacity:.48}.box section{background:white;border:1px solid #d5e3ed;border-radius:13px;padding:20px;min-width:0;overflow-wrap:anywhere}.box .cols,.roles{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;align-items:start}.roles{grid-template-columns:1fr 1fr;gap:8px}.roles label{display:flex;align-items:center;gap:8px}.roles label:has(:checked){background:#e5f6f4;border-color:#67b9b3}.roles input{accent-color:teal;width:17px;height:17px}.box aside{background:#fff3d9;color:#78440e;padding:12px;margin:10px 0;border-radius:9px}.box textarea{width:100%;min-height:80px}.box select{max-width:100%}@media(max-width:950px){.box .cols,.roles{grid-template-columns:1fr}.box{padding:8px 8px 85px}}
+.box{color:#102e4c;padding:20px 20px 85px;font:14px/1.55 Arial,sans-serif}.box header{background:linear-gradient(110deg,#0c2949,#08696b);border-radius:14px;padding:24px;color:white}.box h1{color:white;margin:5px 0}.box h2{font:700 21px Georgia;margin:0 0 12px}.box nav,.box form{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.box nav a,.box button,.box select,.roles label,.box textarea{border:1px solid #cbdae4;background:white;padding:10px;border-radius:8px;color:#163959;font-weight:600;cursor:pointer}.box nav a[aria-current=true],.box button{background:#08686d;color:white}.box button:disabled{opacity:.48}.box section{background:white;border:1px solid #d5e3ed;border-radius:13px;padding:20px;min-width:0;overflow-wrap:anywhere}.box .cols,.roles{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;align-items:start}.roles{grid-template-columns:1fr 1fr;gap:8px}.roles label{display:flex;align-items:center;gap:8px}.roles label:has(:checked){background:#e5f6f4;border-color:#67b9b3}.roles input{accent-color:teal;width:17px;height:17px}.box aside{background:#fff3d9;color:#78440e;padding:12px;margin:10px 0;border-radius:9px}.box textarea{width:100%;min-height:80px}.box select{max-width:100%}
+.box{font:inherit;font-size:14px;line-height:1.55;container-type:inline-size}
+.box *{box-sizing:border-box}
+.box .hero,.heading,.box .site,.site label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.box .hero,.heading{justify-content:space-between}
+.box .hero{padding:clamp(22px,3vw,44px);background:radial-gradient(circle at 84% 142%,transparent 19%,#77ddd72b 19.1%,transparent 19.3%,transparent 24%,#77ddd726 24.1%,transparent 24.3%,transparent 29%,#77ddd721 29.1%,transparent 29.3%),linear-gradient(108deg,#071d37,#10385a 60%,#086768);border-bottom:3px solid #c9ab68}
+.box .hero small,.heading small,.delivery small{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#09686c}
+.box .hero small{color:#b7eae9}
+.box .hero h1{font-family:inherit;font-weight:800;font-size:clamp(26px,3.2vw,42px);line-height:1.15;letter-spacing:-.035em;margin:10px 0}
+.hero p{color:#e3effa;margin:0;max-width:65ch;font-size:15px}
+.hero a,.box button{display:inline-flex;justify-content:center;align-items:center;min-height:42px;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:700}
+.hero a{background:white;color:#103653}
+.box .site{margin:16px 0 0;background:white;padding:16px 20px;border:1px solid #d5e3ed;border-bottom:none;border-radius:12px 12px 0 0}
+.site label,.delivery label{font-weight:700;min-width:0}
+.site select{min-width:min(260px,60cqw)}
+.box button{background:#133759;border:0;color:white}
+.routes{background:white;border:1px solid #d5e3ed;border-radius:0 0 12px 12px;padding:14px 20px 0}
+.routes nav{margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.routes nav a{text-decoration:none;text-align:center;background:#edf3f9;border:1px solid transparent;overflow-wrap:anywhere}
+.routes nav:first-child a[aria-current=true]{background:#11365b}
+.routes nav+nav{display:flex;gap:6px;margin:10px 0 0}
+.routes nav+nav a{background:white;color:#465e75;border-radius:0;border-bottom:3px solid transparent}
+.routes nav+nav a[aria-current=true]{color:#006766;border-bottom-color:#008584}
+.box nav a:hover,.hero a:hover{box-shadow:inset 0 0 0 2px #5dbdb8}
+.box button:enabled:hover{background:#075d62}
+.box :focus-visible{outline:3px solid #3888ce;outline-offset:2px}
+.box section{padding:clamp(16px,1.6vw,26px);box-shadow:0 4px 14px #16334906}
+.box h2{font-family:inherit;font-weight:800;font-size:22px;margin:4px 0 16px}
+.heading{border-bottom:1px solid #deebf4;padding-bottom:16px}
+.heading h2{margin-bottom:0}
+.heading b,.box h3 span{color:#466079;background:#edf3f8;border-radius:24px;padding:5px 12px;font-size:12px}
+.heading b[data-live=true],.box h3 span{background:#def5ee;color:#00655e}
+.box h3{display:flex;align-items:center;gap:10px;font-family:inherit;font-size:16px;margin:20px 0 12px}
+.roles label{cursor:pointer;font-size:13px;min-height:46px}
+.roles input{flex:none}
+.people{margin-top:12px;background:#f5f9fc;padding:12px 16px;border-radius:8px;font-size:13px}
+.people b{color:#066765}
+.people div{margin-top:5px}
+.people span,.delivery p{color:#465f74}
+.delivery select,.delivery textarea{display:block;width:100%;margin-top:6px;font:inherit;cursor:auto}
+.delivery select{cursor:pointer}
+.delivery textarea{min-height:108px;resize:vertical}
+.delivery button[type=button]{background:#ecf7f8;color:#075863;border:1px solid #95cece;width:100%}
+.delivery button[value=active]{background:#00716e}
+.delivery button:disabled{cursor:not-allowed}
+.delivery button[name]{margin:0 4px 6px 0}
+.delivery p:last-child{font-size:13px;margin-bottom:0}
+@container(max-width:950px){.box .cols{grid-template-columns:1fr}.routes nav{grid-template-columns:1fr 1fr}}
+@container(max-width:580px){.roles{grid-template-columns:1fr}.site label,.site select,.site button{width:100%}.routes nav+nav{display:grid;grid-template-columns:1fr 1fr}.routes nav a{padding:10px 4px;font-size:13px}.box .routes{padding:10px 10px 0}}
+@media(max-width:760px){.box{padding:10px 10px 90px}}
