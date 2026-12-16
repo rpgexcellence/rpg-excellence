@@ -10,7 +10,7 @@ export default function ServiceCard({ id, title, poster, summary, children }) {
   function showScope(show) {
     setExpanded(show);
     requestAnimationFrame(() => {
-      (show ? scopeHeading : overviewButton).current?.focus({ preventScroll: true });
+      (show ? scopeHeading : overviewButton).current?.focus();
     });
   }
 

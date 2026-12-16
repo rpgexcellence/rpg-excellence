@@ -1,13 +1,12 @@
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
 import { locales } from "../../../lib/i18n";
-import industryStyles from "../industries/page.module.css";
 import ServiceCard from "./ServiceCard";
 import "./consultancy.css";
 
 export const metadata = {
   title: "ISO Consultancy and Audit Support",
-  description: "RPG Excellence provides ISO consultancy, internal and supplier audits, corrective action, business continuity exercises and information security support.",
+  description: "RPG Excellence supports ISO implementation, internal and supplier audits, health, safety and environmental management, incident investigation, business continuity and information security.",
   alternates: { canonical: "/en/consultancy" },
 };
 
@@ -18,9 +17,14 @@ export default async function ConsultancyPage({ params }) {
   return <PageShell locale={locale}>
     <main className="consultancyPage" id="consultancy">
 
-<section className={`${industryStyles.wrap} consultancyHero`}><div><p className="eyebrow">RPG Excellence · Consultancy</p><h1>ISO consultancy and audit support</h1><p className="lead">Hands-on support for engineering, manufacturing, laboratories and technical services. Prepare for an assessment, build your management system or work through findings with your team.</p><div className="actions"><a className="button" href={`/${locale}/contact`}>Discuss your project →</a><a className="textlink" href="#services">Explore services ↓</a></div></div><img src="/images/how-it-works/operations.webp" alt="Engineering team reviewing operational evidence on a workshop floor" /></section>
-<section className={`${industryStyles.wrap} urgent`} aria-labelledby="recovery"><div><h2 id="recovery">Facing an audit deadline or a major finding?</h2><p>Bring your audit report, response deadline and actions taken so far. We can help prioritise the response, agree responsibilities and prepare evidence for review.</p><div className="actions"><a className="button" href={`/${locale}/contact`}>Discuss urgent support →</a></div></div><ol><li>Review the finding and agree containment</li><li>Investigate root causes and set actions</li><li>Verify effectiveness and prepare evidence</li></ol></section>
-<section className={`${industryStyles.wrap} section`} id="services"><h2>Consultancy services</h2><p>Scope a focused piece of work, a full implementation project or ongoing support.</p><div className="grid"><ServiceCard id="scope-1" title="Gap assessment and readiness" poster={(<div className="service-poster"><img src="/images/how-it-works/laboratory.webp" alt="" loading="lazy" /><p>See where you stand before assessment.</p></div>)} summary={(<p>Identify evidence gaps and leave with a sequenced readiness plan.</p>)}>
+<section className="consultancyWrap consultancyHero"><div><p className="eyebrow">RPG Excellence · Consultancy</p><h1>ISO consultancy and audit support</h1><p className="lead">Hands-on support for engineering, manufacturing, laboratories and technical services. Prepare for an assessment, build your management system, improve workplace controls or investigate incidents with your team.</p><div className="actions"><a className="button" href={`/${locale}/contact`}>Discuss your project →</a><a className="textlink" href="#services">Explore services ↓</a></div></div><img src="/images/how-it-works/operations.webp" alt="Engineering team reviewing operational evidence on a workshop floor" /></section>
+<section className="consultancyWrap urgent" aria-labelledby="recovery"><div><h2 id="recovery">Facing an audit deadline or a major finding?</h2><p>Bring your audit report, response deadline and actions taken so far. We can help prioritise the response, agree responsibilities and prepare evidence for review.</p><div className="actions"><a className="button" href={`/${locale}/contact`}>Discuss urgent support →</a></div></div><ol><li>Review the finding and agree containment</li><li>Investigate root causes and set actions</li><li>Verify effectiveness and prepare evidence</li></ol></section>
+<section className="consultancyWrap section" id="services" aria-labelledby="consultancy-services">
+  <div className="services-heading">
+    <h2 id="consultancy-services">Consultancy services</h2>
+    <p>Choose a service to see the scope, how we work and what you receive.</p>
+  </div>
+  <div className="grid"><ServiceCard id="scope-1" title="Gap assessment and readiness" poster={(<div className="service-poster"><img src="/images/how-it-works/laboratory.webp" alt="" loading="lazy" /><p>See where you stand before assessment.</p></div>)} summary={(<p>Identify evidence gaps and leave with a sequenced readiness plan.</p>)}>
 <ol><li><strong>Agree scope</strong> Confirm the standards, sites, processes and assessment deadline.</li><li><strong>Review evidence</strong> Interview process owners and sample records, controls and how work is performed.</li><li><strong>Prioritise gaps</strong> Explain the exposure and agree actions, owners and dates.</li><li><strong>Recheck readiness</strong> Review agreed evidence and flag issues that still need attention.</li></ol><p className="output"><strong>You receive</strong> Gap report, prioritised action plan and readiness briefing.</p>
 </ServiceCard>
 <ServiceCard id="scope-2" title="Internal and supplier audits" poster={(<div className="service-poster"><img src="/insights/internal-audit-effectiveness-cover.webp" alt="" loading="lazy" /><p>Build the programme. Follow the evidence.</p></div>)} summary={(<p>Create, implement and run an audit programme, then verify the response to findings.</p>)}>
@@ -59,9 +63,35 @@ export default async function ConsultancyPage({ params }) {
 <p className="output"><strong>You receive</strong> ISMS roadmap, risk register and treatment plan, SoA, incident workflow and an executive readiness briefing.</p>
 <a className="textlink" href={`/${locale}/information-security`}>Explore the Information Security Hub →</a>
 </ServiceCard>
+<ServiceCard
+  id="scope-9"
+  title="Health, Safety & Environment (HSE)"
+  poster={(
+    <div className="service-poster">
+      <img src="/hs-journey/identify.png" alt="" loading="lazy" />
+      <p>Control workplace risks. Investigate incidents.</p>
+    </div>
+  )}
+  summary={(
+    <p>Strengthen HSE controls and investigate accidents, near misses and environmental incidents through to verified action.</p>
+  )}
+>
+  <ol>
+    <li><strong>Review workplace controls.</strong> Assess risks and environmental aspects, consult workers and review inspections, permits to work and management of change.</li>
+    <li><strong>Set up reporting and escalation.</strong> Agree reporting routes, immediate response, accountabilities and how applicable notification decisions will be recorded.</li>
+    <li><strong>Investigate incidents and near misses.</strong> Establish what happened, preserve evidence, interview witnesses and test causes, including human and organisational factors.</li>
+    <li><strong>Implement and verify actions.</strong> Assign owners and dates, check effectiveness in the workplace and share lessons with other teams and sites.</li>
+  </ol>
+  <p className="output"><strong>You receive</strong> An agreed HSE improvement plan, investigation report and evidence log, plus a corrective-action tracker with effectiveness checks.</p>
+  <div className="service-links">
+    <a className="textlink" href={`/${locale}/hs-hub`}>Explore the Health &amp; Safety Hub →</a>
+    <a className="textlink" href={`/${locale}/how-it-works/incidents-and-near-misses`}>See incident and near-miss reporting →</a>
+    <a className="textlink" href={`/${locale}/capa-8d`}>Explore the CAPA-8D Hub →</a>
+  </div>
+</ServiceCard>
 </div></section>
-<section className={`${industryStyles.wrap} section`}><h2>Standards we can scope with you</h2><div className="standards"><span>ISO 9001 · Quality</span><span>ISO 14001 · Environment</span><span>ISO 45001 · Health and safety</span><span>ISO/IEC 17025 · Laboratories</span><span>ISO 22301 · Business continuity</span><span>ISO/IEC 27001 · Information security</span></div></section>
-<section className={`${industryStyles.wrap} close`}><h2>Tell us what you need to deliver</h2><p>Share your sector, sites, standards and deadline. We’ll discuss the scope, how we can work with your team and what you’ll receive in the proposal.</p><div className="actions"><a className="button" href={`/${locale}/contact`}>Request a consultancy proposal →</a><a className="textlink" href={`/${locale}/industries`}>Explore your industry →</a><a className="textlink" href={`/${locale}/about`}>Meet RPG Excellence →</a></div></section>
+<section className="consultancyWrap section"><h2>Standards we can scope with you</h2><div className="standards"><span>ISO 9001 · Quality</span><span>ISO 14001 · Environment</span><span>ISO 45001 · Health and safety</span><span>ISO/IEC 17025 · Laboratories</span><span>ISO 22301 · Business continuity</span><span>ISO/IEC 27001 · Information security</span></div></section>
+<section className="consultancyWrap close"><h2>Tell us what you need to deliver</h2><p>Share your sector, sites, standards and deadline. We’ll discuss the scope, how we can work with your team and what you’ll receive in the proposal.</p><div className="actions"><a className="button" href={`/${locale}/contact`}>Request a consultancy proposal →</a><a className="textlink" href={`/${locale}/industries`}>Explore your industry →</a><a className="textlink" href={`/${locale}/about`}>Meet RPG Excellence →</a></div></section>
 
     </main>
   </PageShell>;
