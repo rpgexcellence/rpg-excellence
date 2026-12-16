@@ -1,5 +1,5 @@
 {
-  "crons": [
+  "crons": [{"path":"/api/communication-followup","schedule":"*/5 * * * *"},
     {
       "path": "/api/internal-auditor-quarterly-selection",
       "schedule": "0 8 1 1,4,7,10 *"

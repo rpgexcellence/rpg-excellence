@@ -1,0 +1,40 @@
+import {context,read,directory} from '../../../../lib/communication-server';
+import {events,resolve} from '../../../../lib/communication-model.mjs';
+import {redirect} from 'next/navigation';
+import Link from 'next/link';
+import css from './setup.module.css';
+const root='/portal/company/communications';
+async function save(fd){
+ 'use server';
+ const {db,org,user}=await context(),{sites,people}=await directory(db,org);
+ const site=sites.find(s=>s.id===fd.get('site')),key=fd.get('event'),state=fd.get('state'),reason=String(fd.get('reason')||'').trim();
+ if(!site||!Object.hasOwn(events,key)||!['draft','active','paused'].includes(state)||!reason||reason.length>400)throw Error('Invalid rule');
+ const settings={delay:Number(fd.get('delay'))};
+ if(![15,30,60,240].includes(settings.delay))throw Error('Invalid delay');
+ const url=root+'?site='+site.id+'&event='+key;
+ for(const field of ['first','follow']){
+ const ids=[...new Set(fd.getAll(field).map(Number))];
+ if(ids.some(i=>!events[key][2].includes(i)))throw Error('Invalid role');
+ const plan=resolve(ids,people.filter(p=>events[key][0]!==2||p.secure),site);
+ if(state==='active'&&(!ids.length||plan.missing.length))redirect(url+'&msg=coverage');
+ settings[field]=ids;
+ }
+ const latest=await read(db.from('communication_rules').select('revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).order('revision',{ascending:false}).limit(1));
+ const revision=(latest[0]?.revision||0)+1;
+ if(revision!==Number(fd.get('revision')))redirect(url+'&msg=conflict');
+ const {error}=await db.from('communication_rules').insert({organization_id:org,site_id:site.id,event_key:key,revision,state,settings,actor:user,reason});
+ redirect(url+'&msg='+(error?'conflict':state));
+}
+export default async function Page({searchParams}){
+ const s=await searchParams,{db,org}=await context(),{sites,people}=await directory(db,org);
+ if(!sites.length)return <p>Create an active site in Company Setup first.</p>;
+ const site=sites.find(x=>x.id===s.site)||sites[0],key=Object.hasOwn(events,s.event)?s.event:'incident';
+ const rules=await read(db.from('communication_rules').select('id,settings,revision,created_at,state,reason,communication_runs(ack_at,stage,communication_receipts(accepted))').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).order('revision',{ascending:false}).limit(30));
+ const live=await read(db.from('communication_rules').select('state,revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).neq('state','draft').order('revision',{ascending:false}).limit(1));
+ const picked=rules.find(x=>String(x.revision)===s.restore)||rules[0];
+ return <div className={css.box}><header><small>ADMINISTRATION　 /　 IMS MANAGER ONLY</small><h1>Communication Setup</h1>Configure internal incident alerts by site. Existing aviation notices remain separate.</header>
+ <form method="get"><label>Site <select name="site" defaultValue={site.id}>{sites.map(x=><option key={x.id} value={x.id}>{x.site_name}</option>)}</select></label> <input type="hidden" name="event" value={key}/><button>Switch site</button></form>
+ <Setup key={site.id+key+picked?.revision+s.restore} {...{site,people:people.filter(p=>events[key][0]!==2||p.secure).map(({user,...p})=>({...p,email:p.email})),eventKey:key,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check coverage for both stages.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated.',paused:'New notifications paused. Existing cases retain their rules.'})[s.msg]}/>
+ <section><h2>Version history & delivery</h2>{!rules.length&&'No saved versions.'}{rules.map(r=><p key={r.id}><b>v{r.revision} · {r.state}</b> · {r.created_at.slice(0,16)} UTC · {r.reason} <Link href={root+'?site='+site.id+'&event='+key+'&restore='+r.revision}>Load version</Link>{r.communication_runs.map((x,i)=><small key={i}> · {x.ack_at?'Acknowledged':'Unacknowledged'} · {x.communication_receipts.filter(a=>a.accepted).length}/{x.communication_receipts.length} accepted by provider</small>)}</p>)}</section></div>
+}
+import Setup from './Setup';

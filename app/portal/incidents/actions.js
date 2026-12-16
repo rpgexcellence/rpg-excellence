@@ -1,4 +1,5 @@
 "use server";
+import {enqueue,processDue} from "../../../lib/communication-server";
 import {pilotAllowed,alertAviation} from "../../../lib/aviation-mail";
 import {checkpoint} from "../../../lib/aviation-notice.mjs";
 import { assertIncidentCommand } from "../../../lib/incident-policy.mjs";
@@ -167,7 +168,9 @@ export async function submitInternalIncident(_state, fd) {
         p_contact: contact,
       }),
     );
-    const aviationNotice=values.intake_details.aviation?await alertAviation(context,result.id):null;
+    let aviationNotice=null;
+    try{const routed=await enqueue(context.admin,context.organization.id,result.id);if(routed)aviationNotice="Configured aviation routing selected. Check communication receipts for provider acceptance.";await processDue(context.admin,result.id)}catch{console.error("Internal communication routing failed",result.id)}
+    if(values.intake_details.aviation&&!aviationNotice)aviationNotice=await alertAviation(context,result.id);
     revalidatePath("/portal/incidents");
     let photoAttached = false,
       photoWarning = "";
