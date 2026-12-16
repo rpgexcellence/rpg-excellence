@@ -65,7 +65,7 @@ export default async function InternalAuditCommandCentre({ searchParams }) {
         internal_audit_standard_catalogue (display_name)
       )
     `).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(30),
-    supabase.from("internal_audit_findings").select("id, status, finding_type")
+    supabase.from("internal_audit_findings").select("id, status, finding_type, requirement_standard_id, clause")
       .eq("owner_id", user.id).neq("status", "closed").neq("status", "withdrawn"),
     supabase.from("suppliers")
       .select("id, legal_name, supplier_reference, organization_id, approval_status")
@@ -89,6 +89,30 @@ export default async function InternalAuditCommandCentre({ searchParams }) {
   if (companyPeopleResult.error) throw new Error(companyPeopleResult.error.message);
   const companyPeople = companyPeopleResult.data ?? [];
   const standards = standardsResult.data ?? [];
+  // Use the same active questions and process links as fieldwork. Keep other
+  // standards available even if the optional AS9100 preview cannot load.
+  const aerospace = standards.find(row => row.standard_code === "AS9100");
+  let aerospaceBank = null;
+  if (aerospace) {
+    const [mapping, bank] = await Promise.all([
+      supabase.from("internal_audit_question_scope_links")
+        .select("question_id,scope_key,clause").eq("standard_id", aerospace.id)
+        .order("question_id").order("scope_key").order("clause").limit(1000),
+      supabase.from("internal_audit_questions")
+        .select("id,process_area").eq("standard_id", aerospace.id)
+        .eq("active",true).order("id").limit(1000),
+    ]);
+    if (!mapping.error && !bank.error && mapping.data.length < 1000 && bank.data.length < 1000) {
+      const topics = new Map(bank.data.map(row => [row.id,row.process_area]));
+      const open = new Set((findingsResult.data ?? [])
+        .filter(row => row.requirement_standard_id === aerospace.id)
+        .map(row => row.clause));
+      aerospaceBank = mapping.data.filter(row => topics.has(row.question_id)).map(row => ({
+        key: row.scope_key, clause: row.clause, topic: topics.get(row.question_id),
+        id: row.question_id, flagged: open.has(row.clause),
+      }));
+    }
+  }
   const audits = auditsResult.data ?? [];
   const openFindings = findingsResult.data ?? [];
   const approvedSuppliers = suppliersResult.data ?? [];
@@ -222,7 +246,7 @@ export default async function InternalAuditCommandCentre({ searchParams }) {
                 </div>
 
                 <div className="iaDivider" />
-                <ProcessScopeSelector standards={standards} />
+                <ProcessScopeSelector standards={standards} aerospaceBank={aerospaceBank} />
                 <div className="iaActionBar"><p><strong>Next:</strong> confirm detailed clauses, appoint an independent and competent audit team, then approve the risk-based audit plan.</p><button className="iaSubmit" type="submit">Create Audit & Open Scope Review →</button></div>
               </form>
               </AuditSupplierLinkProvider>
