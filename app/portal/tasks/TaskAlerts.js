@@ -28,7 +28,7 @@ export default async function TaskAlerts({run}){
  function flag(r){
    const x=r.communication_runs;
    return <article key={r.run_id} data-selected={run===r.run_id} data-state={x.ack_at?'done':r.stage===2?'urgent':'pending'}>
-    <strong>{x.ack_at?'Acknowledged':r.stage===2?'Escalated':'Awaiting acknowledgement'} · {events[x.communication_rules.event_key]?.[1]||'Incident'}</strong>
+    <strong>{x.communication_rules.revision<0?'TEST ONLY · ':''}{x.ack_at?'Acknowledged':r.stage===2?'Escalated':'Awaiting acknowledgement'} · {events[x.communication_rules.event_key]?.[1]||'Incident'}</strong>
     <div>{stamp(r.created_at)} · {r.run_id.slice(0,8)}</div>
     {x.ack_at&&<div>Acknowledged {stamp(x.ack_at)}</div>}
     <form action={acknowledge}><input type="hidden" name="id" value={r.run_id}/><Link href={'/portal/incidents/'+x.incident_id}>Open case →</Link>
