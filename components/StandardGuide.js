@@ -480,7 +480,7 @@ export default function StandardGuide({ guide, locale }) {
         <div>
           <span className="guideBadge">{guide.code} GUIDE</span>
           <h1>
-            {guide.code}{guide.code === "AS9100D" ? " - " : " — "}{guide.title}
+            {guide.code} - {guide.title}
           </h1>
           <p>{guide.summary}</p>
         </div>
@@ -552,7 +552,7 @@ export default function StandardGuide({ guide, locale }) {
             <div className="assessmentLinkBox">
               <div>
                 <span>RPG EXCELLENCE PUBLICATION</span>
-                <strong>Decoding ISO 14001:2026 — Practitioner Book</strong>
+                <strong>Decoding ISO 14001:2026 - Practitioner Book</strong>
                 <p>
                   24-page practical reference with seven clause-linked Pocket Guides,
                   worked examples and auditor questions.
@@ -568,7 +568,7 @@ export default function StandardGuide({ guide, locale }) {
             <div className="assessmentLinkBox">
               <div>
                 <span>RPG EXCELLENCE DIGITAL PUBLICATION</span>
-                <strong>Decoding ISO/IEC 17025:2017 — Technical Laboratory Competence Guide</strong>
+                <strong>Decoding ISO/IEC 17025:2017 - Technical Laboratory Competence Guide</strong>
                 <p>
                   Practical clause-by-clause guidance, worked laboratory examples,
                   impartiality risk controls, technical evidence, templates and posters.
