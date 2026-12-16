@@ -117,7 +117,9 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
   const initialRaise = query?.raise === "1" || sourceRequested;
   const initialRecordId = uuid(query?.record);
   if (pageMode === "record" && (!initialRecordId || !buildNonconformityRows(snapshot).some(row=>row.id===initialRecordId))) notFound();
-  return <NonconformityWorkspace
+  return <>
+    {!pageMode && <AsCoverage client={client} snapshot={snapshot} />}
+    <NonconformityWorkspace
     key={`${scope.userId}:${scope.organizationId}:${draftKey}:${initialRecordId || ""}:${initialRaise ? "raise" : "browse"}`}
     snapshot={snapshot}
     showInspectionSource={showInspectionSource}
@@ -127,6 +129,47 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
     initialRaise={initialRaise}
     initialRecordId={initialRecordId}
     manualForm={manualForm}
-  />;
+  /></>;
 }
 
+const asReferences = "4.1 4.2 4.3 4.4 4.4.1 4.4.2 5.1 5.1.1 5.1.2 5.2 5.2.1 5.2.2 5.3 6.1 6.1.1 6.1.2 6.2 6.2.1 6.2.2 6.3 7.1 7.1.1 7.1.2 7.1.3 7.1.4 7.1.5 7.1.5.1 7.1.5.2 7.1.6 7.2 7.3 7.4 7.5 7.5.1 7.5.2 7.5.3 7.5.3.1 7.5.3.2 8.1 8.1.1 8.1.2 8.1.3 8.1.4 8.2 8.2.1 8.2.2 8.2.3 8.2.3.1 8.2.3.2 8.2.4 8.3 8.3.1 8.3.2 8.3.3 8.3.4 8.3.4.1 8.3.5 8.3.6 8.4 8.4.1 8.4.1.1 8.4.2 8.4.3 8.5 8.5.1 8.5.1.1 8.5.1.2 8.5.1.3 8.5.2 8.5.3 8.5.4 8.5.5 8.5.6 8.6 8.7 8.7.1 8.7.2 9.1 9.1.1 9.1.2 9.1.3 9.2 9.2.1 9.2.2 9.3 9.3.1 9.3.2 9.3.3 10.1 10.2 10.2.1 10.2.2 10.3".split(" ");
+
+function asGroups(rows, standardId) {
+  const groups = new Map(asReferences.map(ref => [ref, []]));
+  for (const row of rows) {
+    if (row.requirementStandardId !== standardId) continue;
+    const ref = row.requirementReference || "Unspecified";
+    if (!groups.has(ref)) groups.set(ref, []);
+    groups.get(ref).push(row);
+  }
+  return groups;
+}
+
+async function AsCoverage({client, snapshot}) {
+  const standard = await client.from("internal_audit_standard_catalogue").select("id").eq("standard_code","AS9100").eq("active",true).eq("edition_label","Rev D / 9100:2016").maybeSingle();
+  if (standard.error) return <p>AS9100D catalogue unavailable.</p>;
+  if (!standard.data) return null;
+  const id = standard.data.id;
+  const result = await client.from("internal_audit_questions").select("clause,process_area").eq("standard_id",id).eq("active",true).order("display_order");
+  if (result.error) return <p>AS9100D coverage unavailable.</p>;
+  const topics = new Map(result.data.map(q=>[q.clause,q.process_area]));
+  const groups = asGroups(buildNonconformityRows(snapshot),id);
+  const covered = asReferences.filter(c=>topics.has(c)).length;
+  const repeated = asReferences.filter(c=>groups.get(c).length>1);
+  const ordered = [...groups].sort((a,b)=>b[1].length-a[1].length);
+  return <details style={{background:"white",border:"1px solid #d8e3eb",borderRadius:10,padding:16,margin:"16px 2%",color:"#12324c",font:"14px/1.6 Arial,sans-serif"}}>
+    <summary style={{cursor:"pointer",fontWeight:700}}>AS9100D · {covered}/{asReferences.length} catalogue references available · Multiple findings on {repeated.length} individual clauses</summary>
+    <p>All accessible findings with an explicit AS9100D link, across all dates and statuses. Register filters do not apply. Check multiple findings for recurrence. Catalogue availability does not establish audit completion or conformity.</p>
+    <div style={{maxHeight:420,overflow:"auto"}}>
+      <table style={{width:"100%",textAlign:"left",borderSpacing:"10px 6px"}}>
+        <thead><tr>{["Clause","Topic","Findings","Open","Linked CAPA","Source records"].map(h=><th key={h} style={{position:"sticky",top:0,background:"#edf4fa"}}>{h}</th>)}</tr></thead>
+        <tbody>{ordered.map(([ref,items])=><tr key={ref}>
+          <th scope="row">{ref}</th><td>{topics.get(ref)||"Unavailable"}</td>
+          <td>{items.length}</td><td>{items.filter(r=>!r.closed).length}</td>
+          <td>{new Set(items.filter(r=>r.linkedCapaAvailable && r.linkedCapaId).map(r=>r.linkedCapaId)).size}</td>
+          <td>{items.map((row,i)=><a style={{marginRight:10,textDecoration:"underline"}} key={row.id} href={row.recordHref}>{row.reference || "Finding "+(i+1)}</a>)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </details>;
+}
