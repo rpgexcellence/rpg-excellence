@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
 import { locales } from "../../../lib/i18n";
 import ServiceCard from "./ServiceCard";
+import ServiceValue from "./ServiceValue";
 import "./consultancy.css";
 
 export const metadata = {
@@ -22,45 +23,75 @@ export default async function ConsultancyPage({ params }) {
 <section className="consultancyWrap section" id="services" aria-labelledby="consultancy-services">
   <div className="services-heading">
     <h2 id="consultancy-services">Consultancy services</h2>
-    <p>Choose a service to see the scope, how we work and what you receive.</p>
+    <p>Explore the business benefits, what you receive and how each service is delivered.</p>
   </div>
-  <div className="grid"><ServiceCard id="scope-1" title="Gap assessment and readiness" poster={(<div className="service-poster"><img src="/images/how-it-works/laboratory.webp" alt="" loading="lazy" /><p>See where you stand before assessment.</p></div>)} summary={(<p>Identify evidence gaps and leave with a sequenced readiness plan.</p>)}>
-<ol><li><strong>Agree scope</strong> Confirm the standards, sites, processes and assessment deadline.</li><li><strong>Review evidence</strong> Interview process owners and sample records, controls and how work is performed.</li><li><strong>Prioritise gaps</strong> Explain the exposure and agree actions, owners and dates.</li><li><strong>Recheck readiness</strong> Review agreed evidence and flag issues that still need attention.</li></ol><p className="output"><strong>You receive</strong> Gap report, prioritised action plan and readiness briefing.</p>
+  <div className="grid"><ServiceCard id="scope-1" title="Gap assessment and readiness" poster={(<div className="service-poster"><img src="/images/how-it-works/laboratory.webp" alt="" loading="lazy" /><p>See where you stand before assessment.</p></div>)} summary={(<p>Know what could delay your assessment, what needs attention first and where to focus your resources.</p>)}>
+<ServiceValue service="readiness" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol><li><strong>Agree scope</strong> Confirm the standards, sites, processes and assessment deadline.</li><li><strong>Review evidence</strong> Interview process owners and sample records, controls and how work is performed.</li><li><strong>Prioritise gaps</strong> Explain the exposure and agree actions, owners and dates.</li><li><strong>Recheck readiness</strong> Review agreed evidence and flag issues that still need attention.</li></ol>
+</details>
 </ServiceCard>
-<ServiceCard id="scope-2" title="Internal and supplier audits" poster={(<div className="service-poster"><img src="/insights/internal-audit-effectiveness-cover.webp" alt="" loading="lazy" /><p>Build the programme. Follow the evidence.</p></div>)} summary={(<p>Create, implement and run an audit programme, then verify the response to findings.</p>)}>
-<ol><li><strong>Create the programme</strong> Set objectives, audit criteria, site and process coverage, frequency and risk-based priorities.</li><li><strong>Implement the programme</strong> Agree roles, auditor competence and impartiality, scheduling, templates and reporting.</li><li><strong>Conduct audits</strong> Plan the sample, interview teams, observe work and review objective evidence.</li><li><strong>Report and follow up</strong> Document findings, agree owners and dates, and review causes and corrective actions.</li><li><strong>Verify effectiveness</strong> Resample evidence, record the closure decision and feed repeat issues into the next programme review.</li></ol><p className="output"><strong>You receive</strong> Audit programme, individual plans and reports, findings tracker and follow-up evidence.</p>
+<ServiceCard id="scope-2" title="Internal and supplier audits" poster={(<div className="service-poster"><img src="/insights/internal-audit-effectiveness-cover.webp" alt="" loading="lazy" /><p>Build the programme. Follow the evidence.</p></div>)} summary={(<p>Focus assurance on the processes and suppliers that could disrupt delivery, and verify that findings are resolved.</p>)}>
+<ServiceValue service="audits" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol><li><strong>Create the programme</strong> Set objectives, audit criteria, site and process coverage, frequency and risk-based priorities.</li><li><strong>Implement the programme</strong> Agree roles, auditor competence and impartiality, scheduling, templates and reporting.</li><li><strong>Conduct audits</strong> Plan the sample, interview teams, observe work and review objective evidence.</li><li><strong>Report and follow up</strong> Document findings, agree owners and dates, and review causes and corrective actions.</li><li><strong>Verify effectiveness</strong> Resample evidence, record the closure decision and feed repeat issues into the next programme review.</li></ol>
+</details>
 </ServiceCard>
-<ServiceCard id="scope-3" title="Management system implementation" poster={(<div className="service-poster"><img src="/images/how-it-works/operations.webp" alt="" loading="lazy" /><p>Build the system around your operations.</p></div>)} summary={(<p>Put an individual or integrated management system into everyday use.</p>)}>
-<ol><li><strong>Design the system</strong> Map processes, interfaces, responsibilities and applicable requirements.</li><li><strong>Build controls</strong> Develop agreed policies, procedures and records with process owners.</li><li><strong>Roll out</strong> Brief teams, pilot controls and resolve issues as people start using them.</li><li><strong>Review performance</strong> Sample implementation evidence and prepare management review inputs.</li></ol><p className="output"><strong>You receive</strong> Implementation roadmap, process map, agreed controls and rollout evidence.</p>
+<ServiceCard id="scope-3" title="Management system implementation" poster={(<div className="service-poster"><img src="/images/how-it-works/operations.webp" alt="" loading="lazy" /><p>Build the system around your operations.</p></div>)} summary={(<p>Clarify responsibilities and put usable controls in place, with a roadmap your team can own.</p>)}>
+<ServiceValue service="implementation" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol><li><strong>Design the system</strong> Map processes, interfaces, responsibilities and applicable requirements.</li><li><strong>Build controls</strong> Develop agreed policies, procedures and records with process owners.</li><li><strong>Roll out</strong> Brief teams, pilot controls and resolve issues as people start using them.</li><li><strong>Review performance</strong> Sample implementation evidence and prepare management review inputs.</li></ol>
+</details>
 </ServiceCard>
-<ServiceCard id="scope-4" title="Risk, governance and compliance" poster={(<div className="service-poster"><img src="/images/health-safety-dashboard-team.webp" alt="" loading="lazy" /><p>Give each risk a clear owner.</p></div>)} summary={(<p>Turn risk assessments and applicable obligations into managed actions.</p>)}>
-<ol><li><strong>Set the scope</strong> Identify the activities, obligations and decision-makers to include.</li><li><strong>Assess risk</strong> Facilitate assessments and review existing controls with the people doing the work.</li><li><strong>Assign treatment</strong> Agree control improvements, owners and review dates.</li><li><strong>Monitor controls</strong> Define what evidence and measures management will review.</li></ol><p className="output"><strong>You receive</strong> Risk and obligations registers, treatment plan and reporting approach.</p>
+<ServiceCard id="scope-4" title="Risk, governance and compliance" poster={(<div className="service-poster"><img src="/images/health-safety-dashboard-team.webp" alt="" loading="lazy" /><p>Give each risk a clear owner.</p></div>)} summary={(<p>See which risks need action or investment, who owns them and when to escalate.</p>)}>
+<ServiceValue service="risk" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol><li><strong>Set the scope</strong> Identify the activities, obligations and decision-makers to include.</li><li><strong>Assess risk</strong> Facilitate assessments and review existing controls with the people doing the work.</li><li><strong>Assign treatment</strong> Agree control improvements, owners and review dates.</li><li><strong>Monitor controls</strong> Define what evidence and measures management will review.</li></ol>
+</details>
 </ServiceCard>
-<ServiceCard id="scope-5" title="Post-audit recovery and CAPA" poster={(<div className="service-poster"><img src="/images/partners/consultancy.png" alt="" loading="lazy" /><p>Find the cause. Verify the fix.</p></div>)} summary={(<p>Work through external or internal findings with clear ownership and evidence.</p>)}>
-<ol><li><strong>Triage and contain</strong> Review the finding, response deadline and immediate exposure.</li><li><strong>Investigate causes</strong> Test possible causes against records, observations and interviews.</li><li><strong>Implement actions</strong> Agree ownership, milestones and evidence needed for the response.</li><li><strong>Verify and prepare the response</strong> Check effectiveness and assemble evidence for the relevant reviewer.</li></ol><p className="output"><strong>You receive</strong> Recovery plan, root cause record and corrective action evidence pack.</p>
+<ServiceCard id="scope-5" title="Post-audit recovery and CAPA" poster={(<div className="service-poster"><img src="/images/partners/consultancy.png" alt="" loading="lazy" /><p>Find the cause. Verify the fix.</p></div>)} summary={(<p>Meet response deadlines with an evidence-led recovery plan and corrective actions you can defend.</p>)}>
+<ServiceValue service="recovery" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol><li><strong>Triage and contain</strong> Review the finding, response deadline and immediate exposure.</li><li><strong>Investigate causes</strong> Test possible causes against records, observations and interviews.</li><li><strong>Implement actions</strong> Agree ownership, milestones and evidence needed for the response.</li><li><strong>Verify and prepare the response</strong> Check effectiveness and assemble evidence for the relevant reviewer.</li></ol>
+</details>
 </ServiceCard>
-<ServiceCard id="scope-6" title="Ongoing assurance and improvement" poster={(<div className="service-poster"><img src="/images/about/rpg-assurance-team-1280.png" alt="" loading="lazy" /><p>Keep actions and performance in view.</p></div>)} summary={(<p>Give management a regular view of what needs attention and what has improved.</p>)}>
-<ol><li><strong>Agree the review cycle</strong> Set a cadence around risks, audit commitments and management priorities.</li><li><strong>Review evidence</strong> Track findings, actions, recurring issues and agreed performance measures.</li><li><strong>Support management review</strong> Summarise trends, decisions, resource needs and escalation points.</li><li><strong>Follow through</strong> Check action progress and adjust priorities as evidence changes.</li></ol><p className="output"><strong>You receive</strong> Review schedule, management briefing and improvement action tracker.</p>
-</ServiceCard><ServiceCard id="scope-7" title="Business Continuity and Emergency Preparedness" poster={(<div className="service-poster"><img src="/images/bcp-command-centre.png" alt="" loading="lazy" /><p>Prepare for disruption. Test your recovery.</p></div>)} summary={(<p>Build an ISO 22301-aligned continuity programme, prepare your teams to respond and test whether critical activities can recover within agreed timescales.</p>)}>
-<ol>
+<ServiceCard id="scope-6" title="Ongoing assurance and improvement" poster={(<div className="service-poster"><img src="/images/about/rpg-assurance-team-1280.png" alt="" loading="lazy" /><p>Keep actions and performance in view.</p></div>)} summary={(<p>Give leadership a recurring view of deteriorating controls, overdue actions and improvements that have worked.</p>)}>
+<ServiceValue service="assurance" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol><li><strong>Agree the review cycle</strong> Set a cadence around risks, audit commitments and management priorities.</li><li><strong>Review evidence</strong> Track findings, actions, recurring issues and agreed performance measures.</li><li><strong>Support management review</strong> Summarise trends, decisions, resource needs and escalation points.</li><li><strong>Follow through</strong> Check action progress and adjust priorities as evidence changes.</li></ol>
+</details>
+</ServiceCard><ServiceCard id="scope-7" title="Business Continuity and Emergency Preparedness" poster={(<div className="service-poster"><img src="/images/bcp-command-centre.png" alt="" loading="lazy" /><p>Prepare for disruption. Test your recovery.</p></div>)} summary={(<p>Find out what must recover first, who takes charge and whether your plans work under pressure.</p>)}>
+<ServiceValue service="continuity" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol>
 <li><strong>Scope the programme.</strong> Profile sites, agree roles and deputies, and assess credible disruption scenarios.</li>
 <li><strong>Set recovery priorities.</strong> Use a business impact analysis to identify critical activities, recovery times and dependencies such as suppliers, IT and facilities.</li>
 <li><strong>Prepare plans and response teams.</strong> Agree continuity strategies, activation triggers, escalation, communications and recovery actions.</li>
 <li><strong>Exercise and test.</strong> Run tabletop scenarios or practical drills, and test selected recovery arrangements against agreed objectives.</li>
 <li><strong>Review and improve.</strong> Debrief, assign and track actions, update plans and retest where needed.</li>
 </ol>
-<p className="output"><strong>You receive</strong> Business impact analysis, continuity and response plans, exercise records and an improvement tracker.</p>
+</details>
 <a className="textlink" href={`/${locale}/business-continuity`}>Explore the Business Continuity Hub →</a>
 </ServiceCard>
-<ServiceCard id="scope-8" title="Information Security and ISMS" poster={(<div className="service-poster"><img src="/images/isms-hub-command-centre.png" alt="" loading="lazy" /><p>Know your risks. Show how you manage them.</p></div>)} summary={(<p>Build or improve your information security management system and prepare for an ISO/IEC 27001 assessment.</p>)}>
-<ol>
+<ServiceCard id="scope-8" title="Information Security and ISMS" poster={(<div className="service-poster"><img src="/images/isms-hub-command-centre.png" alt="" loading="lazy" /><p>Know your risks. Show how you manage them.</p></div>)} summary={(<p>Turn security risks into defensible control decisions, an incident response route and evidence for assessment.</p>)}>
+<ServiceValue service="security" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
+  <ol>
 <li><strong>Scope and assess.</strong> Define boundaries, responsibilities and requirements, then identify gaps in the current ISMS.</li>
 <li><strong>Assess and treat risks.</strong> Agree criteria, owners, treatment actions and residual risk decisions.</li>
 <li><strong>Build the Statement of Applicability.</strong> Document necessary controls, reasons for inclusion, implementation status and justification for Annex A exclusions.</li>
 <li><strong>Prepare for incidents.</strong> Agree reporting, triage, escalation and post-incident review, then walk through a realistic scenario.</li>
 <li><strong>Review and prepare.</strong> Use management reporting, internal audit and evidence checks to track actions and assess readiness.</li>
 </ol>
-<p className="output"><strong>You receive</strong> ISMS roadmap, risk register and treatment plan, SoA, incident workflow and an executive readiness briefing.</p>
+</details>
 <a className="textlink" href={`/${locale}/information-security`}>Explore the Information Security Hub →</a>
 </ServiceCard>
 <ServiceCard
@@ -76,13 +107,16 @@ export default async function ConsultancyPage({ params }) {
     <p>Strengthen HSE controls and investigate accidents, near misses and environmental incidents through to verified action.</p>
   )}
 >
+  <ServiceValue service="hse" locale={locale} />
+<details className="service-method">
+  <summary>How we work</summary>
   <ol>
     <li><strong>Review workplace controls.</strong> Assess risks and environmental aspects, consult workers and review inspections, permits to work and management of change.</li>
     <li><strong>Set up reporting and escalation.</strong> Agree reporting routes, immediate response, accountabilities and how applicable notification decisions will be recorded.</li>
     <li><strong>Investigate incidents and near misses.</strong> Establish what happened, preserve evidence, interview witnesses and test causes, including human and organisational factors.</li>
     <li><strong>Implement and verify actions.</strong> Assign owners and dates, check effectiveness in the workplace and share lessons with other teams and sites.</li>
   </ol>
-  <p className="output"><strong>You receive</strong> An agreed HSE improvement plan, investigation report and evidence log, plus a corrective-action tracker with effectiveness checks.</p>
+</details>
   <div className="service-links">
     <a className="textlink" href={`/${locale}/hs-hub`}>Explore the Health &amp; Safety Hub →</a>
     <a className="textlink" href={`/${locale}/how-it-works/incidents-and-near-misses`}>See incident and near-miss reporting →</a>
