@@ -898,12 +898,35 @@ function catalogueKey(standardCode = "") {
     null
   );
 }
-export default function ProcessScopeSelector({ standards }) {
+const aerospaceRisks = [
+  ["Design or drawing change", ["design","configuration","contract-review","operational-risk"]],
+  ["New or changed supplier", ["supplier","counterfeit","traceability","contract-review"]],
+  ["First article or process change", ["production","configuration","special-process","traceability"]],
+  ["Safety concern or quality escape", ["product-safety","operational-risk","nonconforming-output","traceability","capa"]],
+  ["Foreign object risk", ["fod","production","product-safety"]],
+  ["Performance or competence gap", ["qms-governance","internal-audit","management-review","capa"]],
+];
+
+function aerospacePlan(bank, risks, selected) {
+  const keys = PROCESS_CATALOGUES.AS9100.map(row=>row[0]);
+  const byKey = new Map(keys.map(k=>[k,bank.filter(row=>row.key===k)]));
+  const suggested = new Set(bank.filter(row=>row.flagged).map(row=>row.key));
+  for (const [label,items] of aerospaceRisks) if (risks.includes(label)) items.forEach(k=>suggested.add(k));
+  const clauses = rows=>[...new Set(rows.map(r=>r.clause).filter(c=>/^\d+(\.\d+)+$/.test(c)))].sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));
+  const chosen = bank.filter(row=>selected.includes(row.key));
+  return {keys,byKey,suggested:keys.filter(k=>suggested.has(k)),clauses,
+    available:clauses(bank),covered:clauses(chosen),count:new Set(chosen.map(row=>row.id)).size};
+}
+export default function ProcessScopeSelector({ standards, aerospaceBank }) {
   const [selectedStandards, setSelectedStandards] = useState([]);
   const [selectedProcesses, setSelectedProcesses] = useState([]);
   const [query, setQuery] = useState("");
   const [includeOther, setIncludeOther] = useState(false);
   const [otherProcess, setOtherProcess] = useState("");
+  const [risks,setRisks] = useState([]);
+  const asActive = standards.some(row=>selectedStandards.includes(row.id) && row.standard_code==="AS9100");
+  const plan = useMemo(()=>aerospacePlan(asActive ? aerospaceBank || [] : [],risks,selectedProcesses),[asActive,aerospaceBank,risks,selectedProcesses]);
+  const addScope = keys=>setSelectedProcesses(old=>[...new Set([...old,...keys])]);
   const processes = useMemo(() => {
     const merged = new Map();
     for (const standardId of selectedStandards) {
@@ -934,11 +957,11 @@ export default function ProcessScopeSelector({ standards }) {
     const term = query.trim().toLowerCase();
     if (!term) return processes;
     return processes.filter((item) =>
-      ("" + item.name + " " + item.description + " " + item.focus)
+      ("" + item.name + " " + item.description + " " + item.focus + " " + (plan.byKey.get(item.key)||[]).map(r=>r.clause+" "+r.topic).join(" "))
         .toLowerCase()
         .includes(term),
     );
-  }, [processes, query]);
+  }, [processes, query, plan]);
   const selectedNames = selectedProcesses
     .map((key) => processes.find((process) => process.key === key)?.name)
     .filter(Boolean);
@@ -1057,13 +1080,32 @@ export default function ProcessScopeSelector({ standards }) {
               </span>
             </div>
           </div>
+          {asActive && <section aria-label="AS9100D audit selection" style={{background:"#f2f8fc",border:"1px solid #c6dbe7",borderRadius:14,padding:18,color:"#123451"}}>
+            <strong>AS9100D · Risk-based audit selection</strong>
+            <p>Choose relevant changes or risks. Suggestions also include processes with open findings linked to your AS9100D clauses. Review the scope before adding it.</p>
+            <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
+              {aerospaceRisks.map(([label])=><label key={label} style={{display:"flex",alignItems:"center",gap:7,background:"white",padding:10,borderRadius:8}}>
+                <input type="checkbox" style={{width:17,height:17}} checked={risks.includes(label)} onChange={()=>setRisks(old=>old.includes(label)?old.filter(v=>v!==label):[...old,label])}/>{label}
+              </label>)}
+            </div>
+            {!plan.count && !plan.available.length ? <p role="alert">Live AS9100D preview unavailable. Check the scope in fieldwork.</p> :
+              <p aria-live="polite"><b>{plan.covered.length} of {plan.available.length} individual clauses selected · {plan.count} mapped questions</b><br/>Includes grouped questions in the question count. Final coverage depends on fieldwork scope and exclusions.</p>}
+            {plan.suggested.length>0 && <p>Suggested processes · {PROCESS_CATALOGUES.AS9100.filter(([k])=>plan.suggested.includes(k)).map(row=>row[1]).join(" · ")}</p>}
+            <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+              <button type="button" className="processToolButton" style={{minHeight:42}} disabled={!plan.suggested.length} onClick={()=>addScope(plan.suggested)}>Add suggested processes ({plan.suggested.length})</button>
+              <button type="button" className="processToolButton" style={{minHeight:42}} onClick={()=>addScope(plan.keys)}>Add all AS9100D processes</button>
+            </div>
+            {selectedStandards.length>1 && <p>Shared processes also apply to other selected standards.</p>}
+            {plan.available.length>0 && <details style={{marginTop:12}}><summary style={{cursor:"pointer"}}>Review clauses outside the selected processes ({plan.available.length-plan.covered.length})</summary>
+              <div style={{lineHeight:1.8}}>{plan.available.filter(c=>!plan.covered.includes(c)).join(" · ") || "All individual catalogue references selected."}</div></details>}
+          </section>}
           <div className="processTools">
             <input
               className="processSearch"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search processes, controls or risk themes…"
+              placeholder="Search processes, clauses or risk themes…"
             />
             <button
               className="processToolButton"
@@ -1095,6 +1137,7 @@ export default function ProcessScopeSelector({ standards }) {
                 <span>
                   <strong>{process.name}</strong>
                   <small>{process.description}</small>
+                  {asActive && plan.byKey.get(process.key)?.length>0 && <small style={{color:"#006966",overflowWrap:"anywhere"}}>AS9100D · {plan.byKey.get(process.key).length} questions · {plan.clauses(plan.byKey.get(process.key)).join(" · ")}{plan.byKey.get(process.key).some(row=>row.flagged)?" · Open finding":""}</small>}
                 </span>
                 <span className="processFocus">{process.focus}</span>
               </label>
