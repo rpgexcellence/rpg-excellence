@@ -24,7 +24,7 @@ export default function Personnel({data,refresh}){
  const settings=k=>requirements.find(x=>x.role_key===k)||{applicability:"Review",requirement:""};
  const entries=authorizations.map(a=>{
   const person=persons.get(a.person_id),d=a.aviation_details||{},state=classify(a,person,asOf);
-  return {...a,d,state,person,label:functionLabel(a.function_key),gap:!a.competence_evidence?.trim()&&!documents.some(x=>x.status==="current"&&d.document_ids?.includes(x.id)),pending:["Pending","Review","Rejected"].includes(d.acceptance),soon:state==="current"&&due(a,asOf)};
+  return {...a,d,state,person,label:functionLabel(a.function_key),gap:!d.attachments?.length&&!a.competence_evidence?.trim()&&!documents.some(x=>x.status==="current"&&d.document_ids?.includes(x.id)),pending:["Pending","Review","Rejected"].includes(d.acceptance),soon:state==="current"&&due(a,asOf)};
  });
  const positions=roles.map(r=>{
   const list=entries.filter(a=>a.function_key===r.key);
@@ -54,7 +54,10 @@ export default function Personnel({data,refresh}){
   e.preventDefault();if(busy)return;
   B(true);M("");
   try{
-   const error=await saveCoverage(new FormData(e.currentTarget));
+   const payload=new FormData(e.currentTarget);
+   const files=payload.getAll("attachment").filter(f=>f.name);
+   if(files.length>10||files.reduce((n,f)=>n+f.size,0)>4000000){M("Choose up to 10 files totalling at most 4 MB per save.");return}
+   const error=await saveCoverage(payload);
    if(error){M(error);return}
    E(null);S([]);M("Saved. Updating coverage…");
    await refresh();M("Saved and refreshed.");
@@ -91,7 +94,7 @@ export default function Personnel({data,refresh}){
  {tab===1&&<div className={c.grid}>{rows.map(a=><article key={a.id}><small>{a.label}</small><h3>{name(a.person_id)}</h3>{pill(a.state)}<p>Line manager · {name(a.person.manager_person_id)}</p><p>Functional manager · {name(a.person.functional_manager_person_id)}</p><p>Role deputy · {name(a.d.deputy)}</p><p>Profile escalation contact · {name(a.person.deputy_person_id)}</p><p>Independence · {a.d.independence||"Review required"}</p>{assign(a.function_key,a)} <Link href={"/portal/company/people/"+a.person_id+"/edit"}>Reporting lines →</Link></article>)}</div>}
  {[2,3,4].includes(tab)&&<div className={c.scroll}><table><thead><tr>{["Person & function","Status",...(tab===2?["Scope & limitations","Effective / expires"]:tab===3?["Requirement","Evidence & review"]:["Acceptance","Reference"]),"Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
  {rows.map(a=><tr key={a.id}><td><b>{name(a.person_id)}</b><small>{a.label}</small></td><td>{pill(a.state)}</td>
- {tab===2?<><td>{a.standards_scope?.join(", ")||"Scope unspecified"}<small>{a.d.restrictions}</small><RecordLinks ids={a.d.site_ids} rows={sites} site/></td><td>{a.d.effective||a.authorised_at?.slice(0,10)||"—"} / {a.expires_at||"No expiry recorded"}</td></>:tab===3?<><td>{settings(a.function_key).requirement||"Not defined"}</td><td>{a.competence_evidence}{a.gap&&"No current evidence"}<RecordLinks ids={a.d.document_ids} rows={documents}/><small>Review · {a.d.review||"Unscheduled"}</small></td></>:<><td>{a.d.acceptance||"Not assessed"}</td><td>{a.d.reference||"Unrecorded"}</td></>}
+ {tab===2?<><td>{a.standards_scope?.join(", ")||"Scope unspecified"}<small>{a.d.restrictions}</small><RecordLinks ids={a.d.site_ids} rows={sites} site/></td><td>{a.d.effective||a.authorised_at?.slice(0,10)||"—"} / {a.expires_at||"No expiry recorded"}</td></>:tab===3?<><td>{settings(a.function_key).requirement||"Not defined"}</td><td>{a.competence_evidence}{a.gap&&"No current evidence"}<SavedFiles a={a}/><RecordLinks ids={a.d.document_ids} rows={documents}/><small>Review · {a.d.review||"Unscheduled"}</small></td></>:<><td>{a.d.acceptance||"Not assessed"}</td><td>{a.d.reference||"Unrecorded"}</td></>}
  <td>{assign(a.function_key,a)}</td></tr>)}</tbody></table></div>}
  {tab>0&&tab<5&&!rows.length&&<p>No matching assignments. Review applicability and assign people in Roles & Responsibilities.</p>}
  {tab===5&&<>
@@ -129,7 +132,7 @@ function Editor({sites,documents,edit,people,name,entries}){
  <input type="hidden" name="linksVersion" value="1"/>
  <label>Approval or appointment reference<input name="reference" maxLength={1000} defaultValue={d.reference||""}/></label>
  <label>Competence evidence and assessment notes<textarea name="evidence" rows={3} maxLength={1000} defaultValue={a?.competence_evidence||""} placeholder="Record the qualification, assessor, assessment date and outcome"/></label>
- <Picker rows={documents} initial={d.document_ids}/>
+ <Uploads a={a}/>{(d.document_ids||[]).map(id=><input key={id} type="hidden" name="document" value={id}/>)}<RecordLinks ids={d.document_ids} rows={documents}/>
  <Picker rows={sites} initial={d.site_ids} site/>
  <label>Privileges and limitations<textarea name="restrictions" rows={3} maxLength={1000} defaultValue={d.restrictions||""} placeholder="Specify permitted activities, locations and exclusions"/></label>
  <label>Independence arrangements<textarea name="independence" rows={2} maxLength={1000} defaultValue={d.independence||""}/></label>
@@ -154,5 +157,19 @@ function Picker({rows,initial=[],site=false}){
  <label>Search {site?"sites":"Document Control"}<input type="search" value={query} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} onChange={e=>search(e.target.value)} placeholder={site?"Site name or reference":"Document number, revision or title"}/></label>
  <div className={c.results}>{options.map(x=><label key={x.id}><input type="checkbox" checked={ids.includes(x.id)} onChange={()=>set(toggle(ids,x.id))}/>{caption(x,site)}</label>)}
  {!options.length&&<p>No matching {site?"active sites":"current documents"}.</p>}</div>
+ </fieldset>
+}
+
+function SavedFiles({a}){
+ return a?.d?.attachments?.map(f=><small key={f.id}><a href={"/portal/aerospace/preview/evidence-file?record="+a.id+"&file="+f.id}>Download {f.name}</a> · {f.added.slice(0,10)}</small>);
+}
+function Uploads({a}){
+ const [groups,set]=useState([0]);
+ return <fieldset className={c.picker}><legend>Objective evidence</legend>
+ <p>Attach training records, qualification certificates or practical assessment reports. Select multiple files together or add another selection.</p>
+ <SavedFiles a={a}/>
+ <p>PDF, JPEG or PNG · Up to 10 files and 4 MB combined per save. Files are added when you save changes.</p>
+ {groups.map((g,i)=><div key={g}><label>Evidence files {i+1}<input type="file" name="attachment" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={e=>{const list=e.currentTarget.parentElement.nextElementSibling;list.textContent=Array.from(e.target.files,f=>f.name).join(" · ")}}/></label><p aria-live="polite"/><button type="button" onClick={()=>set(groups.length===1?[g+1]:groups.filter(n=>n!==g))}>Clear selection {i+1}</button></div>)}
+ {groups.length<10&&<button type="button" onClick={()=>set([...groups,groups.at(-1)+1])}>+ Add more files</button>}
  </fieldset>
 }

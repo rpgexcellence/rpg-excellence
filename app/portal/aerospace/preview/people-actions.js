@@ -1,4 +1,5 @@
 "use server";
+import {prepare,attach,bucket} from "./attachments";
 import {pilotContext} from "./access";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {lookup,frameworks,scoped} from "../../../../lib/aviation-roles.mjs";
@@ -32,7 +33,7 @@ export async function saveCoverage(form){
  const val=k=>String(form.get(k)||"").trim();
  const keys=[...new Set(form.getAll("role"))].sort();
  if(!keys.length||keys.some(k=>!lookup(k)))return "Select at least one position.";
- const input={keys};
+ const input={keys};let pending=[];
  if(val("mode")==="coverage"){
   input.applicability=val("applicability");
   if(!["Review","Applicable","Excluded"].includes(input.applicability))return "Choose applicability.";
@@ -64,13 +65,16 @@ export async function saveCoverage(form){
   if(!active||!current)return "Site or evidence unavailable. Refresh and select active sites and current documents.";
   details.site_ids=sites;
   details.document_ids=docs;
+  details.attachments=[...(old.attachments||[])];
+  pending=await prepare(form.getAll("attachment").filter(x=>typeof x!=="string"&&(x.name||x.size)));
+  if(!pending)return "Choose up to 10 PDF, PNG or JPEG files totalling at most 4 MB.";
   const notes=val("evidence").slice(0,1000);
   if(status==="authorised"){
    const missing=[];
    if(!scope.length)missing.push("regulatory framework");
    if(!details.effective)missing.push("effective date");
    if(!details.reference)missing.push("appointment reference");
-   if(!notes&&!current.length)missing.push("competence notes or current evidence");
+   if(!notes&&!current.length&&!pending.length&&!details.attachments.length)missing.push("competence notes or current evidence");
    if(!["Accepted","Not required"].includes(details.acceptance))missing.push("authority acceptance (Accepted or Not required)");
    if(expiry&&expiry<new Date().toISOString().slice(0,10))missing.push("unexpired end date");
    if(active.length!==sites.length)missing.push("remove inactive sites");
@@ -78,6 +82,14 @@ export async function saveCoverage(form){
   }
   Object.assign(input,{person,deputy,status,details,expiry,frameworks:scope,evidence:notes,version:val("version")||null});
  }
- const {error}=await createAdminClient().rpc("save_aviation_coverage",{p_org:org.id,p_actor:user.id,p_input:input});
+ const admin=createAdminClient(),paths=[];
+ async function clean(){if(paths.length)await admin.storage.from(bucket).remove(paths)}
+ if(pending.length){
+  let ok=false;
+  try{ok=await attach(admin,org.id,input,pending,paths)}catch{}
+  if(!ok){await clean();return "Evidence upload failed. Check the files and retry. No appointment changes saved."}
+ }
+ const {error}=await admin.rpc("save_aviation_coverage",{p_org:org.id,p_actor:user.id,p_input:input});
+ if(error?.code&&/^[A-Z0-9]{5}$/.test(error.code))await clean();
  return error?"Could not save. Refresh and check applicability, staff status and concurrent edits.":"";
 }
