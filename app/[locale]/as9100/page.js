@@ -5,7 +5,7 @@ import { locales } from "../../../lib/i18n";
 import guide from "./guide";
 
 export const metadata = {
-  title: "AS9100D at a Glance | RPG Excellence",
+  title: "AS9100D at a Glance",
   description:
     "Practical AS9100D guidance for aviation, space and defense organisations. Explore clauses 4–10, product safety, configuration, supplier assurance and certification readiness.",
   alternates: { canonical: "/en/as9100" },
