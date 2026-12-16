@@ -6,6 +6,7 @@ import ISO9001ReleaseBar from "./ISO9001ReleaseBar";
 const AUDITOR_TRAINING = "/internal-audit-training";
 const ISO_AT_A_GLANCE = [
   ["ISO/IEC 17025:2017", "Testing and calibration laboratories", "iso-17025", "LAB"],
+  ["AS9100D", "Aviation, space and defense quality", "as9100", "AS"],
   ["ISO 9001:2015", "Quality management — Amendment 1:2024", "iso-9001-2015", "Q15"],
   ["ISO 9001:2026", "Quality management — 2026 edition", "iso-9001", "Q"],
   ["ISO 14001", "Environmental management", "iso-14001", "E"],
