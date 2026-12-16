@@ -17,14 +17,14 @@ export function Checks({label,options,values,change}){
 }
 export default function Personnel({data,refresh}){
  const [tab,T]=useState(0),[query,Q]=useState(""),[categories,C]=useState([]),[filters,F]=useState([]),[selected,S]=useState([]),[edit,E]=useState(null),[message,M]=useState(""),[busy,B]=useState(false),[metric,K]=useState("");
- const {people,authorizations,requirements,asOf}=data;
+ const {people,authorizations,requirements,asOf,sites=[],documents=[]}=data;
  const persons=new Map(people.map(p=>[p.id,p]));
  const name=id=>{const p=persons.get(id);return p?[p.first_name,p.last_name].join(" "):"Unassigned"};
  const preferred=typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("person");
  const settings=k=>requirements.find(x=>x.role_key===k)||{applicability:"Review",requirement:""};
  const entries=authorizations.map(a=>{
   const person=persons.get(a.person_id),d=a.aviation_details||{},state=classify(a,person,asOf);
-  return {...a,d,state,person,label:functionLabel(a.function_key),gap:!a.competence_evidence?.trim(),pending:["Pending","Review","Rejected"].includes(d.acceptance),soon:state==="current"&&due(a,asOf)};
+  return {...a,d,state,person,label:functionLabel(a.function_key),gap:!a.competence_evidence?.trim()&&!documents.some(x=>x.status==="current"&&d.document_ids?.includes(x.id)),pending:["Pending","Review","Rejected"].includes(d.acceptance),soon:state==="current"&&due(a,asOf)};
  });
  const positions=roles.map(r=>{
   const list=entries.filter(a=>a.function_key===r.key);
@@ -91,7 +91,7 @@ export default function Personnel({data,refresh}){
  {tab===1&&<div className={c.grid}>{rows.map(a=><article key={a.id}><small>{a.label}</small><h3>{name(a.person_id)}</h3>{pill(a.state)}<p>Line manager · {name(a.person.manager_person_id)}</p><p>Functional manager · {name(a.person.functional_manager_person_id)}</p><p>Role deputy · {name(a.d.deputy)}</p><p>Profile escalation contact · {name(a.person.deputy_person_id)}</p><p>Independence · {a.d.independence||"Review required"}</p>{assign(a.function_key,a)} <Link href={"/portal/company/people/"+a.person_id+"/edit"}>Reporting lines →</Link></article>)}</div>}
  {[2,3,4].includes(tab)&&<div className={c.scroll}><table><thead><tr>{["Person & function","Status",...(tab===2?["Scope & limitations","Effective / expires"]:tab===3?["Requirement","Evidence & review"]:["Acceptance","Reference"]),"Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
  {rows.map(a=><tr key={a.id}><td><b>{name(a.person_id)}</b><small>{a.label}</small></td><td>{pill(a.state)}</td>
- {tab===2?<><td>{a.standards_scope?.join(", ")||"Scope unspecified"}<small>{a.d.restrictions}</small></td><td>{a.d.effective||a.authorised_at?.slice(0,10)||"—"} / {a.expires_at||"No expiry recorded"}</td></>:tab===3?<><td>{settings(a.function_key).requirement||"Not defined"}</td><td>{a.competence_evidence||"Evidence missing"}<small>Review · {a.d.review||"Unscheduled"}</small></td></>:<><td>{a.d.acceptance||"Not assessed"}</td><td>{a.d.reference||"Unrecorded"}</td></>}
+ {tab===2?<><td>{a.standards_scope?.join(", ")||"Scope unspecified"}<small>{a.d.restrictions}</small><RecordLinks ids={a.d.site_ids} rows={sites} site/></td><td>{a.d.effective||a.authorised_at?.slice(0,10)||"—"} / {a.expires_at||"No expiry recorded"}</td></>:tab===3?<><td>{settings(a.function_key).requirement||"Not defined"}</td><td>{a.competence_evidence}{a.gap&&"No current evidence"}<RecordLinks ids={a.d.document_ids} rows={documents}/><small>Review · {a.d.review||"Unscheduled"}</small></td></>:<><td>{a.d.acceptance||"Not assessed"}</td><td>{a.d.reference||"Unrecorded"}</td></>}
  <td>{assign(a.function_key,a)}</td></tr>)}</tbody></table></div>}
  {tab>0&&tab<5&&!rows.length&&<p>No matching assignments. Review applicability and assign people in Roles & Responsibilities.</p>}
  {tab===5&&<>
@@ -106,11 +106,11 @@ export default function Personnel({data,refresh}){
  {edit.keys?<><input type="hidden" name="mode" value="coverage"/>{edit.keys.map(k=><div key={k}><input type="hidden" name="role" value={k}/>{lookup(k).name}</div>)}
  <label>Applicability<select name="applicability" required defaultValue={edit.keys.length===1?settings(edit.keys[0]).applicability:""}><option value="">Choose…</option>{["Review","Applicable","Excluded"].map(x=><option key={x}>{x}</option>)}</select></label>
  {edit.keys.length===1&&<label>Required competence<textarea name="requirement" maxLength={1000} defaultValue={settings(edit.keys[0]).requirement}/></label>}
- <p>Excluding a position does not withdraw an existing authorisation.</p></>:<Editor edit={edit} people={people} name={name} entries={entries}/>}
+ <p>Excluding a position does not withdraw an existing authorisation.</p></>:<Editor sites={sites} documents={documents} edit={edit} people={people} name={name} entries={entries}/>}
  {message&&<p role="alert">{message}</p>}<footer><button type="button" disabled={busy} onClick={()=>{E(null);M("")}}>Cancel</button><button type="submit" disabled={busy}>{busy?"Saving…":"Save changes"}</button></footer></form></dialog>}
  </div>
 }
-function Editor({edit,people,name,entries}){
+function Editor({sites,documents,edit,people,name,entries}){
  const a=edit.a,d=a?.d||{};
  const [person,P]=useState(edit.person);
  const available=people.filter(p=>p.account_status==="active"||p.id===a?.person_id);
@@ -126,6 +126,33 @@ function Editor({edit,people,name,entries}){
  <label>Authority acceptance<select name="acceptance" defaultValue={d.acceptance||"Review"}>{["Review","Not required","Pending","Accepted","Rejected"].map(x=><option key={x}>{x}</option>)}</select></label>
  {[["effective","Effective date"],["expiry","Expiry date"],["review","Next review"]].map(([k,label])=><label key={k}>{label}<input type="date" name={k} defaultValue={(k==="expiry"?a?.expires_at:d[k])||""}/></label>)}
  </div>
- {[["reference","Approval or appointment reference"],["evidence","Competence evidence"],["restrictions","Privileges, sites and limitations"],["independence","Independence arrangements"]].map(([k,label])=><label key={k}>{label}<input name={k} maxLength={1000} defaultValue={(k==="evidence"?a?.competence_evidence:d[k])||""}/></label>)}
+ <input type="hidden" name="linksVersion" value="1"/>
+ <label>Approval or appointment reference<input name="reference" maxLength={1000} defaultValue={d.reference||""}/></label>
+ <label>Competence evidence and assessment notes<textarea name="evidence" rows={3} maxLength={1000} defaultValue={a?.competence_evidence||""} placeholder="Record the qualification, assessor, assessment date and outcome"/></label>
+ <Picker rows={documents} initial={d.document_ids}/>
+ <Picker rows={sites} initial={d.site_ids} site/>
+ <label>Privileges and limitations<textarea name="restrictions" rows={3} maxLength={1000} defaultValue={d.restrictions||""} placeholder="Specify permitted activities, locations and exclusions"/></label>
+ <label>Independence arrangements<textarea name="independence" rows={2} maxLength={1000} defaultValue={d.independence||""}/></label>
  </>
+}
+function caption(x,site){
+ return site?[x.site_reference,x.site_name].filter(Boolean).join(" · "):x.document_number+" · Rev "+x.revision+" · "+x.title;
+}
+function RecordLinks({ids=[],rows,site=false}){
+ return ids.map(id=>{
+  const x=rows.find(r=>r.id===id);
+  return <small key={id}>{x?<a target="_blank" rel="noopener noreferrer" href={site?"/portal/company/sites/"+id+"/zones":"/portal/documents/"+id}>{caption(x,site)} · {x.status} ↗</a>:"Record unavailable"}</small>
+ });
+}
+function Picker({rows,initial=[],site=false}){
+ const [ids,set]=useState(initial),[query,search]=useState("");
+ const label=site?"Authorised sites":"Objective evidence",key=site?"site":"document";
+ const options=rows.filter(x=>x.status===(site?"active":"current")&&caption(x,site).toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>caption(a,site).localeCompare(caption(b,site)));
+ return <fieldset className={c.picker}><legend>{label} · {ids.length} selected</legend>
+ <p>{site?"Select all applicable company sites. An empty list means site scope is unspecified.":"Link current controlled revisions, such as certificates, witnessed assessments or appointment letters."}</p>
+ {ids.map(id=><div key={id} className={c.chosen}><input type="hidden" name={key} value={id}/><RecordLinks ids={[id]} rows={rows} site={site}/><button type="button" onClick={()=>set(toggle(ids,id))}>Remove</button></div>)}
+ <label>Search {site?"sites":"Document Control"}<input type="search" value={query} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}} onChange={e=>search(e.target.value)} placeholder={site?"Site name or reference":"Document number, revision or title"}/></label>
+ <div className={c.results}>{options.map(x=><label key={x.id}><input type="checkbox" checked={ids.includes(x.id)} onChange={()=>set(toggle(ids,x.id))}/>{caption(x,site)}</label>)}
+ {!options.length&&<p>No matching {site?"active sites":"current documents"}.</p>}</div>
+ </fieldset>
 }

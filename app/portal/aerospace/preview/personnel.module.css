@@ -37,3 +37,14 @@
 .dialog [role=alert] {color:#9b3015}
 @media(max-width:900px){.cards {grid-template-columns:repeat(2,minmax(0,1fr))}.checks>div {position:static}}
 @media(max-width:500px){.cards {grid-template-columns:1fr}}
+
+.dialog fieldset {min-width:0}
+.picker {background:#f5fafc;padding:14px;overflow-wrap:anywhere}
+.picker legend {font-weight:750;color:#086368}
+.picker p {font-size:14px;margin:4px 0 10px}
+.results {max-height:175px;overflow:auto;background:white;border-radius:8px}
+.results label {display:flex;align-items:center;gap:10px;padding:10px;margin:0;border-bottom:1px solid #e2ebef;cursor:pointer}
+.results label:hover {background:#e6f6f4}
+.chosen {display:flex;align-items:center;justify-content:space-between;gap:8px;background:#def3ee;padding:8px;margin:4px 0;border-radius:8px}
+.chosen a {color:#065a60;text-decoration:underline}
+.chosen button {flex-shrink:0}

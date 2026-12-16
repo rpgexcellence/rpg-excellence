@@ -16,17 +16,19 @@ export async function getAviationPeopleSnapshot(){
   }
   return rows;
  }
- const [people,authorizations,settings]=await Promise.all([
+ const [people,authorizations,sites,documents,settings]=await Promise.all([
   read("organization_people","id,first_name,last_name,position,account_status,manager_person_id,functional_manager_person_id,deputy_person_id"),
   read("organization_person_authorizations","id,person_id,function_key,status,standards_scope,authorised_at,authorised_by,expires_at,competence_evidence,aviation_details,updated_at"),
+  read("organization_sites","id,site_reference,site_name,status"),
+  read("company_documents","id,document_number,revision,title,status"),
   createAdminClient().from("aviation_role_requirements").select("role_key,applicability,requirement").eq("organization_id",org.id)
  ]);
  if(settings.error)throw new Error("Requirements unavailable");
  const ids=new Set(people.map(p=>p.id));
- return {organization:org,people,requirements:settings.data,authorizations:authorizations.filter(a=>ids.has(a.person_id)&&scoped(a)),asOf:new Date().toISOString().slice(0,10)};
+ return {organization:org,people,sites,documents,requirements:settings.data,authorizations:authorizations.filter(a=>ids.has(a.person_id)&&scoped(a)),asOf:new Date().toISOString().slice(0,10)};
 }
 export async function saveCoverage(form){
- const {org,user}=await pilotContext("people");
+ const {org,user,db}=await pilotContext("people");
  const val=k=>String(form.get(k)||"").trim();
  const keys=[...new Set(form.getAll("role"))].sort();
  if(!keys.length||keys.some(k=>!lookup(k)))return "Select at least one position.";
@@ -45,8 +47,36 @@ export async function saveCoverage(form){
   if(!["Review","Not required","Pending","Accepted","Rejected"].includes(details.acceptance))return "Check acceptance.";
   const expiry=val("expiry")||null;
   if(expiry&&expiry<details.effective)return "Expiry must follow the effective date.";
-  if(status==="authorised"&&(!val("evidence")||!scope.length||!details.effective||!details.reference||!["Accepted","Not required"].includes(details.acceptance)||expiry&&expiry<new Date().toISOString().slice(0,10)))return "Authorisation requires current dates, competence evidence, scope, a reference and confirmed acceptance or Not required.";
-  Object.assign(input,{person,deputy,status,details,expiry,frameworks:scope,evidence:val("evidence").slice(0,1000),version:val("version")||null});
+  const sites=[...new Set(form.getAll("site"))],docs=[...new Set(form.getAll("document"))];
+  if([sites,docs].some(ids=>ids.length>100||ids.some(id=>!/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(id))))return "Select up to 100 valid records per list.";
+  const {data:prior,error:failure}=await db.from("organization_person_authorizations").select("aviation_details").eq("organization_id",org.id).eq("person_id",person).eq("function_key",keys[0]).maybeSingle();
+  if(failure)return "Cannot verify previous scope. Refresh and try again.";
+  const old=prior?.aviation_details||{};
+  if(!form.has("linksVersion")&&(old.site_ids?.length||old.document_ids?.length))return "Refresh to load linked records before saving.";
+  async function verify(table,ids,state,original){
+   if(!ids.length)return [];
+   const {data,error}=await db.from(table).select("id,status").eq("organization_id",org.id).in("id",ids);
+   if(error||ids.some(id=>!data?.some(x=>x.id===id&&x.status===state)&&!original?.includes(id)))return null;
+   return data.filter(x=>x.status===state);
+  }
+  const active=await verify("organization_sites",sites,"active",old.site_ids);
+  const current=await verify("company_documents",docs,"current",old.document_ids);
+  if(!active||!current)return "Site or evidence unavailable. Refresh and select active sites and current documents.";
+  details.site_ids=sites;
+  details.document_ids=docs;
+  const notes=val("evidence").slice(0,1000);
+  if(status==="authorised"){
+   const missing=[];
+   if(!scope.length)missing.push("regulatory framework");
+   if(!details.effective)missing.push("effective date");
+   if(!details.reference)missing.push("appointment reference");
+   if(!notes&&!current.length)missing.push("competence notes or current evidence");
+   if(!["Accepted","Not required"].includes(details.acceptance))missing.push("authority acceptance (Accepted or Not required)");
+   if(expiry&&expiry<new Date().toISOString().slice(0,10))missing.push("unexpired end date");
+   if(active.length!==sites.length)missing.push("remove inactive sites");
+   if(missing.length)return "Check the following before authorising — "+missing.join(", ")+".";
+  }
+  Object.assign(input,{person,deputy,status,details,expiry,frameworks:scope,evidence:notes,version:val("version")||null});
  }
  const {error}=await createAdminClient().rpc("save_aviation_coverage",{p_org:org.id,p_actor:user.id,p_input:input});
  return error?"Could not save. Refresh and check applicability, staff status and concurrent edits.":"";
