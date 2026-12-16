@@ -20,3 +20,12 @@ for(const [key,e] of Object.entries(events))test("Route "+key,()=>{
  assert.deepEqual(classify({domains,report_type:key,intake_details:{categories:[{category}],aviation:key==="aviation"}}),[key]);
 });
 test("Mixed security event stays restricted",()=>assert.deepEqual(classify({domains:["health_safety","information_security"],report_type:"accident"}),["cyber"]));
+test("Deputy requires explicit selection, matching site and incident access",()=>{
+ const site={id:"A",organization_id:"org"};
+ const person={id:1,email:"info@rpgexcellence.com",org:"org",sites:["A","B"],roles:[{key:"aviation_deputy_accountable_manager",sites:["A"]}]};
+ assert(events.aviation[2].includes(21));
+ assert.deepEqual(resolve([21],[person],site).people[0].matched,["Deputy Accountable Manager"]);
+ assert.equal(resolve([18],[person],site).people.length,0);
+ assert.equal(resolve([21],[person],{...site,id:"B"}).people.length,0);
+ assert.equal(resolve([21],[{...person,sites:[]}],site).people.length,0);
+});
