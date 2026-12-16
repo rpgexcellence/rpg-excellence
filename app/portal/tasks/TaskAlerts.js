@@ -27,11 +27,11 @@ export default async function TaskAlerts({run}){
  const history=rows.filter(r=>r.communication_runs.ack_at);
  function flag(r){
    const x=r.communication_runs;
-   return <article key={r.run_id} data-selected={run===r.run_id} data-state={x.ack_at?'done':r.stage===2?'urgent':'pending'}>
+   return <article key={r.run_id} data-selected={run===r.run_id} data-state={x.ack_at?'done':(r.stage===2||x.finding_id)?'urgent':'pending'}>
     <strong>{x.communication_rules.revision<0?'TEST ONLY · ':''}{x.ack_at?'Acknowledged':r.stage===2?'Escalated':'Awaiting acknowledgement'} · {events[x.communication_rules.event_key]?.[1]||'Incident'}</strong>
     <div>{stamp(r.created_at)} · {r.run_id.slice(0,8)}</div>
     {x.ack_at&&<div>Acknowledged {stamp(x.ack_at)}</div>}
-    <form action={acknowledge}><input type="hidden" name="id" value={r.run_id}/><Link href={'/portal/incidents/'+x.incident_id}>Open case →</Link>
+    <form action={acknowledge}><input type="hidden" name="id" value={r.run_id}/>{x.finding_id?<Link href={'/portal/internal-audit-actions/'+x.finding_id}>Open finding →</Link>:<Link href={'/portal/incidents/'+x.incident_id}>Open case →</Link>}
     {!x.ack_at&&<button type="submit">Acknowledge</button>}</form>
    </article>
  }
@@ -39,7 +39,7 @@ export default async function TaskAlerts({run}){
    <SyncBadge count={pending.length}/>
    <h2 id="flag-title"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 22V3c5-4 9 4 15 0v11c-6 4-10-4-15 0"/></svg>My alerts <span data-active={pending.length>0}>{pending.length}</span>{pending.length>0&&<small>{pending.some(r=>r.stage===2)?'Escalated':'Action required'}</small>}</h2>
    {run&&!rows.some(r=>r.run_id===run)&&<p>This alert is unavailable to this account.</p>}
-   {pending.length?<><p>Acknowledgement stops escalation and leaves the case open.</p>{pending.sort((a,b)=>Number(b.run_id===run)-Number(a.run_id===run)||b.stage-a.stage).map(flag)}</>:<p>No alerts awaiting acknowledgement.</p>}
+   {pending.length?<><p>Acknowledgement stops escalation and leaves the record open.</p>{pending.sort((a,b)=>Number(b.run_id===run)-Number(a.run_id===run)||b.stage-a.stage).map(flag)}</>:<p>No alerts awaiting acknowledgement.</p>}
    {!!history.length&&<details open={history.some(r=>r.run_id===run)}><summary>Recently acknowledged ({history.length})</summary>{history.map(flag)}</details>}
  </section>
 }

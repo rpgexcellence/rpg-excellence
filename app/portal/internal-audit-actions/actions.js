@@ -1,4 +1,6 @@
 "use server";
+import {getPortalAccess} from '../../../lib/portal-access';
+import {processDue as dispatchFinding} from '../../../lib/communication-server';
 
 import { approvedThroughD8, gateDataProblems, independentlyEffective } from "../../../lib/rca-workflow.mjs";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -501,6 +503,14 @@ function ncSubmission(input, ctx) {
     if (typeof file !== 'object' || Array.isArray(file) || typeof file.name !== 'string' || !file.name.trim() || file.name.length > 180 || typeof file.type !== 'string' || !NC_EVIDENCE_TYPES.has(file.type) || !Number.isInteger(file.size) || file.size <= 0 || file.size > MAX_MANUAL_EVIDENCE_BYTES || typeof file.sha256 !== 'string' || !NC_SHA256.test(file.sha256)) throw ncFailure('invalid_evidence','Choose one supported evidence file up to 10 MB and retain the original file in your draft.');
     evidence = { name:file.name.trim(),type:file.type,size:file.size,sha256:file.sha256 };
   }
+  if(input.regime){
+    const grade={framework:ncText(input,'regime',32,true),level:ncText(input,'regLevel',1,true),origin:ncText(input,'regOrigin',32,true),site:ncText(input,'regSite',36,true),reference:ncText(input,'regRef',180,true),basis:ncText(input,'regBasis',1500,true)};
+    if(!['EASA Part-145','UK CAA Part-145'].includes(grade.framework)||!['1','2'].includes(grade.level)||!['Internal provisional','Authority-issued'].includes(grade.origin)||!NC_UUID.test(grade.site)||!['major_nc','minor_nc'].includes(payload.finding_type)||payload.source_category==='supplier'||!payload.agreed_date||!payload.clause)throw ncFailure('invalid_field','Check the Part-145 scope, clause and internal NC grade.');
+    payload.aviation_grade=grade;
+    payload.title='['+grade.framework+' · Level '+grade.level+' · '+grade.origin+'] '+payload.title;
+    payload.criteria+='\n\nApproval / finding: '+grade.reference+'\nSafety significance and action: '+grade.basis;
+    if(payload.title.length>220||payload.criteria.length>12000)throw ncFailure('invalid_field','Shorten the finding title or requirement to include the regulatory details.');
+  }
   const digest = createHash('sha256').update(JSON.stringify({ version:1, actor:ctx.user.id, organization:ctx.organization.id, payload, evidence })).digest('hex');
   return { requestId,payload,evidence,digest };
 }
@@ -573,6 +583,7 @@ async function ncEvidence(admin,ctx,submission,finding,allowUpload,replayed) {
 }
 async function ncProcessSubmission(input,allowCreate) {
   const ctx=await ncContext('contribute');
+  if(input.regime&&(!ctx.isOwner||!(await getPortalAccess(ctx.user)).platformAdministrator))throw ncFailure('module_access_required','Administrator pilot only.');
   const submission=ncSubmission(input,ctx);
   const admin=createAdminClient();
   let finding=await ncExisting(admin,ctx,submission),replayed=Boolean(finding);
@@ -622,7 +633,19 @@ async function ncProcessSubmission(input,allowCreate) {
     revalidatePath(NC_ROOT);revalidatePath('/portal/suppliers');
     if(auditQuestion)revalidatePath(`/portal/internal-audits/${auditQuestion.audit.id}`);
   }
-  return ncEvidence(admin,ctx,submission,finding,allowCreate,replayed);
+  const urgent=submission.payload.aviation_grade?.level==='1';
+  let note='';
+  if(urgent){
+    note='Check delivery in Communication Setup. Escalate directly if coverage is incomplete.';
+    try{
+      const run=await admin.from('communication_runs').select('id').eq('finding_id',finding.id).maybeSingle();
+      if(!run.data)note='No confirmed Level 1 route. Escalate immediately using site procedures.';
+      else if(!replayed)await dispatchFinding(admin,null,finding.id);
+    }catch{note='Delivery unconfirmed. Escalate immediately using site procedures.'}
+  }
+  const result=await ncEvidence(admin,ctx,submission,finding,allowCreate,replayed);
+  if(note&&result.finding)result.finding.alertNote=note;
+  return result;
 }
 export async function submitNonconformityDraft(input) {
   try { return await ncProcessSubmission(input,true); } catch(error) { return ncErrorResponse(error); }

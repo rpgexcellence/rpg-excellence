@@ -6,7 +6,7 @@ import css from './setup.module.css';
 const root='/portal/company/communications';
 async function save(fd){
  'use server';
- const {db,org,user}=await context(),{sites,people}=await directory(db,org);
+ const {db,org,user}=await context(),{sites,people}=await directory(db,org,fd.get('event')==='finding_l1');
  const site=sites.find(s=>s.id===fd.get('site')),key=fd.get('event'),state=fd.get('state'),reason=String(fd.get('reason')||'').trim();
  if(!site||!Object.hasOwn(events,key)||!['draft','active','paused'].includes(state)||!reason||reason.length>400)throw Error('Invalid rule');
  const settings={delay:Number(fd.get('delay'))};
@@ -26,7 +26,7 @@ async function save(fd){
  redirect(url+'&msg='+(error?'conflict':state));
 }
 export default async function Page({searchParams}){
- const s=await searchParams,{db,org}=await context(),{sites,people}=await directory(db,org);
+ const s=await searchParams,{db,org}=await context(),{sites,people}=await directory(db,org,s.event==='finding_l1');
  if(!sites.length)return <p>Create an active site in Company Setup first.</p>;
  const site=sites.find(x=>x.id===s.site)||sites[0],key=Object.hasOwn(events,s.event)?s.event:'incident';
  const rules=await read(db.from('communication_rules').select('id,settings,revision,created_at,state,reason,communication_runs(ack_at,stage,communication_receipts(accepted))').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).gte('revision',0).order('revision',{ascending:false}).limit(30));

@@ -1,3 +1,5 @@
+import {getPortalAccess} from '../../../lib/portal-access';
+import {createAdminClient as findingAdmin} from '../../../lib/supabase/admin';
 import { notFound, redirect } from "next/navigation";
 import { getOrganizationAccess, requireOrganizationAccess } from "../../../lib/organization-access";
 import { ASSET_UUID, recordAssetAccess, recordPath, requireAssetRecord } from "../../../lib/asset-record";
@@ -26,7 +28,7 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
   const client = await createClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user) redirect("/portal/login?next=/portal/internal-audit-actions");
-  await requireOrganizationAccess("nonconformity", "view", "/portal/internal-audit-actions");
+  const ncAccess=await requireOrganizationAccess("nonconformity", "view", "/portal/internal-audit-actions");
   // The snapshot also applies the subscription gate and company scope.
   // Failed reads never produce a misleading empty register or dashboard.
   const snapshot = await getNonconformityWorkspaceSnapshot(!pageMode);
@@ -76,6 +78,11 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
   const draftKey = auditSource
     ? `nc:audit:${auditSource.audit.id}:${auditSource.question.id}${additionalDraft ? ":additional:" + additionalDraft.toLowerCase() : ""}`
     : "nc:manual:new" + (assetSource ? ":asset:" + assetSource.id : supplierId ? ":supplier:" + supplierId : "");
+  let aviationSites=[];
+  if(snapshot.canCreate && ncAccess.isOwner && (await getPortalAccess(user)).platformAdministrator){
+    const sites=await findingAdmin().from('organization_sites').select('id,site_name').eq('organization_id',scope.organizationId).eq('status','active').order('site_name');
+    aviationSites=sites.data||[];
+  }
   const manualForm = snapshot.canCreate ? auditSourceError ? (
     <ManualNonconformityForm scope={scope} auditSourceError={auditSourceError} />
   ) : (
@@ -95,6 +102,7 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
       }}
     >
       <ManualNonconformityForm
+        aviationSites={aviationSites}
         scope={scope}
         suppliers={snapshot.suppliers}
         contacts={snapshot.contacts}

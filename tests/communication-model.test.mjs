@@ -15,6 +15,7 @@ test("Current role and dates",()=>{
  assert(current(role));
 });
 for(const [key,e] of Object.entries(events))test("Route "+key,()=>{
+ if(key==="finding_l1"){assert.deepEqual(e[2],[18,19,20,3,4]);assert(!events.finding_l2);assert.deepEqual(classify({domains:["quality"],intake_details:{aviation:true}}),["aviation"]);return;}
  const category=({escape:"quality_escape",breach:"disclosure",outage:"it_outage",recovery:"recovery_target",activation:"plan_activation"})[key]||key;
  const domains=[key==="escape"?"quality":["health_safety","business_continuity","information_security","quality"][e[0]]];
  assert.deepEqual(classify({domains,report_type:key,intake_details:{categories:[{category}],aviation:key==="aviation"}}),[key]);
