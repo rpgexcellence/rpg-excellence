@@ -19,7 +19,7 @@ async function save(fd){
  if(state==='active'&&(!ids.length||plan.missing.length))redirect(url+'&msg=coverage');
  settings[field]=ids;
  }
- const latest=await read(db.from('communication_rules').select('revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).order('revision',{ascending:false}).limit(1));
+ const latest=await read(db.from('communication_rules').select('revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).gte('revision',0).order('revision',{ascending:false}).limit(1));
  const revision=(latest[0]?.revision||0)+1;
  if(revision!==Number(fd.get('revision')))redirect(url+'&msg=conflict');
  const {error}=await db.from('communication_rules').insert({organization_id:org,site_id:site.id,event_key:key,revision,state,settings,actor:user,reason});
@@ -29,7 +29,7 @@ export default async function Page({searchParams}){
  const s=await searchParams,{db,org}=await context(),{sites,people}=await directory(db,org);
  if(!sites.length)return <p>Create an active site in Company Setup first.</p>;
  const site=sites.find(x=>x.id===s.site)||sites[0],key=Object.hasOwn(events,s.event)?s.event:'incident';
- const rules=await read(db.from('communication_rules').select('id,settings,revision,created_at,state,reason,communication_runs(ack_at,stage,communication_receipts(accepted))').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).order('revision',{ascending:false}).limit(30));
+ const rules=await read(db.from('communication_rules').select('id,settings,revision,created_at,state,reason,communication_runs(ack_at,stage,communication_receipts(accepted))').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).gte('revision',0).order('revision',{ascending:false}).limit(30));
  const live=await read(db.from('communication_rules').select('state,revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).neq('state','draft').order('revision',{ascending:false}).limit(1));
  const picked=rules.find(x=>String(x.revision)===s.restore)||rules[0];
  return <div className={css.box}><header className={css.hero}>
