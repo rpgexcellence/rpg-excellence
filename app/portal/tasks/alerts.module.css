@@ -1,0 +1,13 @@
+.box{grid-column:1/-1;scroll-margin-top:150px;background:white;border:1px solid #d6e1eb;border-radius:12px;color:#102d50;font-size:13px;overflow-wrap:anywhere}
+.box h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0;padding:14px;border-bottom:1px solid #e4ebf2}
+.box h2 span{padding:2px 8px;border-radius:20px;font-size:12px;background:#edf3fa}
+.box h2 span[data-active=true]{background:#b31736;color:white}
+.box p,.box summary{margin:12px 14px;color:#415874}
+.box summary{cursor:pointer;font-weight:700}
+.box article{padding:12px;margin:10px;border-radius:8px;background:#fff7e5;border-left:4px solid #c77c0a;line-height:1.6}
+.box article[data-state=urgent]{background:#fff1f3;border-color:#bc183a}
+.box article[data-state=done]{background:#edf9f6;border-color:#007566}
+.box article[data-selected=true]{outline:2px solid #2357bd}
+.box form{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.box form a{color:#174991;font-weight:700}
+.box form button{background:#143861;color:white;border:0;border-radius:6px;padding:10px 14px;cursor:pointer;font-weight:700}

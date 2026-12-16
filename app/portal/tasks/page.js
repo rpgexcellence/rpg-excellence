@@ -1,3 +1,4 @@
+import TaskAlerts from './TaskAlerts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import TaskMultiSelect from './TaskMultiSelect';
@@ -516,6 +517,7 @@ export default async function TasksPage({ searchParams }) {
         </section>
 
         <aside className={styles.sidebar}>
+          {view==='mine'&&<TaskAlerts run={typeof params.run==='string'?params.run:null}/>}
           <section className={styles.panel} aria-labelledby="tasks-decisions">
             <div className={styles.panelHeader}>
               <h2 id="tasks-decisions"><Icon name="check"/>{view === 'mine' ? 'Approvals & Decisions' : 'Decisions in scope'}<span className={styles.count}>{decisions.length}{countSuffix}</span></h2>
