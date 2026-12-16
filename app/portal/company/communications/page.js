@@ -31,13 +31,19 @@ export default async function Page({searchParams}){
  const site=sites.find(x=>x.id===s.site)||sites[0],key=Object.hasOwn(events,s.event)?s.event:'incident';
  const rules=await read(db.from('communication_rules').select('id,settings,revision,created_at,state,reason,communication_runs(ack_at,stage,communication_receipts(accepted))').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).gte('revision',0).order('revision',{ascending:false}).limit(30));
  const live=await read(db.from('communication_rules').select('state,revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).neq('state','draft').order('revision',{ascending:false}).limit(1));
+ const eligiblePeople=people.filter(p=>events[key][0]!==2||p.secure);
+ const slots=new Map();
+ const coverage=Object.fromEntries(events[key][2].map(i=>[i,resolve([i],eligiblePeople,site).people.map(p=>{
+   if(!slots.has(p.email))slots.set(p.email,slots.size);
+   return slots.get(p.email);
+ })]));
  const picked=rules.find(x=>String(x.revision)===s.restore)||rules[0];
  return <div className={css.box}><header className={css.hero}>
  <div><small>Administration　 /　 IMS Manager only</small>
  <h1>Communication Setup</h1><p>Choose who receives each site alert and who to notify if it goes unacknowledged.</p></div>
  <Link href="/portal/tasks#alerts">My task alerts　→</Link></header>
  <form className={css.site} method="get"><label>Site <select name="site" defaultValue={site.id}>{sites.map(x=><option key={x.id} value={x.id}>{x.site_name}</option>)}</select></label> <input type="hidden" name="event" value={key}/><button>Switch site</button></form>
- <Setup key={site.id+key+picked?.revision+s.restore} {...{site,people:people.filter(p=>events[key][0]!==2||p.secure).map(({user,email,...p},i,all)=>({...p,email:String(all.findIndex(x=>x.email===email))})),eventKey:key,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check coverage for both stages.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated.',paused:'New notifications paused. Existing cases retain their rules.'})[s.msg]}/>
+ <Setup key={site.id+key+picked?.revision+s.restore} {...{site:{id:site.id,site_name:site.site_name},coverage,eventKey:key,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check coverage for both stages.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated.',paused:'New notifications paused. Existing cases retain their rules.'})[s.msg]}/>
  <section className={css.history}><h2>Version history & delivery</h2>{!rules.length&&'No saved versions.'}{rules.map(r=><p key={r.id}><b>v{r.revision} · {r.state}</b> · {r.created_at.slice(0,16)} UTC · {r.reason} <Link href={root+'?site='+site.id+'&event='+key+'&restore='+r.revision}>Load version</Link>{r.communication_runs.map((x,i)=><small key={i}> · {x.ack_at?'Acknowledged':'Unacknowledged'} · {x.communication_receipts.filter(a=>a.accepted).length}/{x.communication_receipts.length} accepted by provider</small>)}</p>)}</section></div>
 }
 import Setup from './Setup';
