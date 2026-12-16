@@ -1284,6 +1284,18 @@ async function loadAuditFieldworkState(supabase,user,audit,options={}) {
       ?native:mapped||native;
   };
   for(const selection of selectedStandards){
+    // Independent edition snapshot of the numbered AS9100D references (sections 4–10).
+    // Keep expected process mappings separate from live links so omissions remain visible.
+    const relation=selection.internal_audit_standard_catalogue;
+    const edition=Array.isArray(relation)?relation[0]:relation;
+    if(edition?.standard_code==='AS9100' && edition.edition_label==='Rev D / 9100:2016'){
+      const inventory={"capa":["10.2","10.2.1","10.2.2"],"configuration":["8.1.2"],"contract-review":["8.2","8.2.1","8.2.2","8.2.3","8.2.3.1","8.2.3.2","8.2.4"],"counterfeit":["8.1.4"],"design":["8.3","8.3.1","8.3.2","8.3.3","8.3.4","8.3.4.1","8.3.5","8.3.6"],"fod":["8.5.1"],"internal-audit":["9.2","9.2.1","9.2.2"],"management-review":["9.3","9.3.1","9.3.2","9.3.3"],"nonconforming-output":["8.7","8.7.1","8.7.2"],"operational-risk":["8.1.1"],"product-safety":["8.1.3"],"production":["8.5","8.5.1.1","8.5.1.3","8.5.5","8.5.6","8.6"],"qms-governance":["4.1","4.2","4.3","4.4","4.4.1","4.4.2","5.1","5.1.1","5.1.2","5.2","5.2.1","5.2.2","5.3","6.1","6.1.1","6.1.2","6.2","6.2.1","6.2.2","6.3","7.1","7.1.1","7.1.2","7.1.3","7.1.4","7.1.5","7.1.5.1","7.1.5.2","7.1.6","7.2","7.3","7.4","7.5","7.5.1","7.5.2","7.5.3","7.5.3.1","7.5.3.2","8.1","9.1","9.1.1","9.1.2","9.1.3","10.1","10.3"],"special-process":["8.5.1.2"],"supplier":["8.4","8.4.1","8.4.1.1","8.4.2","8.4.3"],"traceability":["8.5.2","8.5.3","8.5.4"]};
+      referenceBanks.push({standardId:selection.standard_id,status:'available',names:['AS9100 Rev D / 9100:2016 · clause inventory v1'],match:'exact_catalogue_edition',amendmentReviewRequired:false,amendmentReviewConfirmed:false});
+      for(const [key,clauses] of Object.entries(inventory)){
+        for(const clause of clauses)referenceCriteria.push({standard_id:selection.standard_id,clause_reference:clause,scope_keys:[key]});
+      }
+      continue;
+    }
     const resolution=resolveAuditReferenceBank(selection,[...new Set(assessmentQuestions.map(row=>row.standard))]);
     const {names}=resolution;
     referenceBanks.push({standardId:selection.standard_id,...resolution,
