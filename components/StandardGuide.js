@@ -480,7 +480,7 @@ export default function StandardGuide({ guide, locale }) {
         <div>
           <span className="guideBadge">{guide.code} GUIDE</span>
           <h1>
-            {guide.code} — {guide.title}
+            {guide.code}{guide.code === "AS9100D" ? " - " : " — "}{guide.title}
           </h1>
           <p>{guide.summary}</p>
         </div>
