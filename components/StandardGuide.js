@@ -489,12 +489,25 @@ export default function StandardGuide({ guide, locale }) {
           <aside>
             <strong>Educational guidance</strong>
             <p>
-              {isAuditGuidance ? guide.educationalNote : isLaboratory
+              {guide.educationalNote ?? (isLaboratory
                 ? "This independent guide supports practical understanding and accreditation planning. Use the licensed standard and applicable UKAS requirements as the criteria. RPG scores and completed actions do not confer accreditation."
-                : "This guide paraphrases key themes for practical understanding. It does not reproduce the standard or replace the official licensed publication, legal advice or accredited certification decisions."}
+                : "This guide paraphrases key themes for practical understanding. It does not reproduce the standard or replace the official licensed publication, legal advice or accredited certification decisions.")}
             </p>
           </aside>
-          {guide.training ? (
+          {guide.heroLinks ? (
+            guide.heroLinks.map(({ label, title, description, href, linkLabel }) => (
+              <div className="assessmentLinkBox" key={href}>
+                <div>
+                  <span>{label}</span>
+                  <strong>{title}</strong>
+                  <p>{description}</p>
+                </div>
+                <Link href={href.startsWith("/") ? `/${locale}${href}` : href}>
+                  {linkLabel}
+                </Link>
+              </div>
+            ))
+          ) : guide.training ? (
             <div className="assessmentLinkBox">
               <div>
                 <span>RPG INTERNAL AUDIT ACADEMY</span>
@@ -602,15 +615,15 @@ export default function StandardGuide({ guide, locale }) {
         <div>
           <span className="kicker">Overview</span>
           <h2>
-            {isAuditGuidance ? "What an effective audit programme should achieve" : isLaboratory
+            {guide.overviewTitle ?? (isAuditGuidance ? "What an effective audit programme should achieve" : isLaboratory
               ? "What this laboratory standard is designed to achieve"
-              : "What this management system is designed to achieve"}
+              : "What this management system is designed to achieve")}
           </h2>
           <p>{guide.purpose}</p>
           <p>
-            {isAuditGuidance ? guide.overviewNote : isLaboratory
+            {guide.overviewNote ?? (isLaboratory
               ? "Confidence depends on the technical work behind the result: the people, method, equipment, environment, references, data and review. A management-system certificate alone is not evidence of laboratory competence."
-              : "The value comes from integrating requirements into normal governance and operations—not producing documents solely for an audit."}
+              : "The value comes from integrating requirements into normal governance and operations—not producing documents solely for an audit.")}
           </p>
         </div>
         {guide.assessmentStandard === "ISO 9001:2026" ? (
@@ -748,9 +761,9 @@ export default function StandardGuide({ guide, locale }) {
                 {isAuditGuidance ? "What changed in the fourth edition" : "Use the correct published baseline"}
               </h2>
               <p>
-                {isAuditGuidance ? enhancedGuide.baseline : isLaboratory
+                {enhancedGuide.baseline ?? (isLaboratory
                   ? "Use ISO/IEC 17025:2017 and check the current UKAS publications applicable to your activities. Keep the declared scope, locations and evidence of technical competence aligned."
-                  : "Confirm the applicable edition, amendments and transition arrangements with your certification body, then translate them into controlled implementation and assurance."}
+                  : "Confirm the applicable edition, amendments and transition arrangements with your certification body, then translate them into controlled implementation and assurance.")}
               </p>
             </div>
             <div className="isoMilestoneGrid">
@@ -821,9 +834,9 @@ export default function StandardGuide({ guide, locale }) {
               <span className="kicker">ISO 19011-ALIGNED AUDIT TRAILS</span>
               <h2>Test the system end to end</h2>
               <p>
-                {isAuditGuidance ? enhancedGuide.trailIntro : isLaboratory
+                {enhancedGuide.trailIntro ?? (isLaboratory
                   ? "Follow a real laboratory job from the customer requirement to the released result. Combine technical witnessing, calculations, records, interviews and monitoring evidence; use changed or abnormal work where relevant."
-                  : "Use risk-based sampling, interviews, observation, records and performance trends to corroborate whether controls operate as an interconnected management system."}
+                  : "Use risk-based sampling, interviews, observation, records and performance trends to corroborate whether controls operate as an interconnected management system.")}
               </p>
             </div>
             <div className="guideFacts">
@@ -953,9 +966,9 @@ export default function StandardGuide({ guide, locale }) {
           <span>RPG EXCELLENCE SUPPORT</span>
           <h2>Move from understanding to controlled implementation.</h2>
           <p>
-            {isAuditGuidance
+            {guide.supportNote ?? (isAuditGuidance
               ? enhancedGuide.support
-              : "Use RPG Excellence for gap analysis, implementation support, internal auditing, evidence control, findings, CAPA-8D and management reporting across a single or integrated system."}
+              : "Use RPG Excellence for gap analysis, implementation support, internal auditing, evidence control, findings, CAPA-8D and management reporting across a single or integrated system.")}
           </p>
         </div>
         <Link href={contactHref} className="button">

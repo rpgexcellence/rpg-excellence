@@ -60,6 +60,7 @@ export default function sitemap() {
     "/business-continuity",
     "/information-security",
     "/information-security/hub-at-a-glance",
+    "/as9100",
     "/as9100-hub",
     "/iso-27001",
     "/iso-17025",
@@ -123,7 +124,7 @@ export default function sitemap() {
         page === ""
           ? 1
           : ["/hs-hub", "/internal-audit", "/capa-8d"].includes(page) ||
-              page.startsWith("/iso-")
+              page.startsWith("/iso-") || page === "/as9100"
             ? 0.9
             : page.includes("training")
               ? 0.85
