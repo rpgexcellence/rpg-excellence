@@ -38,6 +38,7 @@ const css=`
 @media(max-width:1100px){.rpgPortalIdentityBar{top:68px}}
 @media(max-width:600px){.header .rpgAccountTrigger{max-width:165px;padding:6px 8px;gap:6px}.header .rpgAccountAvatar{display:none}.header .rpgAccountDrop{position:fixed;top:82px;left:12px;right:12px;width:auto}.header.homeHeader .rpgAccountDrop{top:72px}.rpgPortalIdentityBar{padding:8px 12px;gap:8px}.rpgPortalIdentityBar .rpgAccountTrigger{max-width:230px}}
 @media(max-width:380px){.header .rpgAccountTrigger{max-width:135px}.rpgPortalIdentityBar .rpgAccountTrigger{max-width:205px}.rpgPortalIdentityBar>a{max-width:72px;white-space:normal;font-size:11px;line-height:1.4}}
+@media(max-width:520px){.rpgPortalIdentityBar{flex-wrap:wrap}.rpgPortalIdentityBar>a:first-child{white-space:normal;max-width:68px}.rpgPortalIdentityBar .rpgAccountTrigger{max-width:min(205px,43vw)}}
 @media print{.rpgAccount,.rpgPortalIdentityBar{display:none!important}}
 `;
 
@@ -76,6 +77,6 @@ export default function AccountMenu({tone='light',roleLabel=''}) {
   </details></div>;
 }
 
-export function PortalAccountBar({roleLabel=''}) {
-  return <div className="rpgPortalIdentityBar"><a href="/en">← Public website</a><AccountMenu roleLabel={roleLabel}/></div>;
+export function PortalAccountBar({roleLabel='',children}) {
+  return <div className="rpgPortalIdentityBar"><a href="/en">← Public website</a>{children}<AccountMenu roleLabel={roleLabel}/></div>;
 }
