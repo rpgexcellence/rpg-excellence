@@ -34,7 +34,23 @@ useEffect(()=>{
 const sources=test?exampleSources:liveSources;
 const [active,A]=useState(-1),[profile,P]=useState("Integrated"),[search,Q]=useState(""),[period,setPeriod]=useState("All");
 const [sourcesChosen,setSources]=useState([]),[statuses,setStatuses]=useState([]);
+const [clock,setClock]=useState(0);
 const [snapshot,setSnapshot]=useState(null),[revision,refresh]=useState(0);
+useEffect(()=>{
+ if(!snapshot?.asOf || test || !snapshot.results?.some(x=>x.i===3))return;
+ const start=performance.now();
+ let timer;
+ const deadlines=snapshot.results.flatMap(x=>x.i===3?(x.rows||[]).map(r=>Date.parse(r.due)):[]);
+ function update(){
+   const stamp=snapshot.asOf+performance.now()-start;
+   setClock(stamp);
+   let next=(Math.floor(stamp/86400000)+1)*86400000;
+   for(const due of deadlines)if(due>stamp&&due<next)next=due;
+   timer=setTimeout(update,Math.max(1,Math.ceil(next-stamp)));
+ }
+ update();
+ return ()=>clearTimeout(timer);
+},[snapshot,test]);
 useEffect(()=>{
  if(test||[2,7,9,10].includes(active))return;
  let cancelled=false;
@@ -80,11 +96,14 @@ const currentApproval=x=>x.status==="valid"&&(!x.expiry_date||x.expiry_date>=tod
 const liveCount=regulatoryRows==null?"Not connected":regulatoryRows.filter(currentApproval).length;
 const dashboard=active===-1;
 const data=test?exampleSnapshot(active):snapshot?.active===active?snapshot:null;
+const now=data?.asOf?Math.max(clock,data.asOf):null;
+const reportingDay=now?new Date(now).toISOString().slice(0,10):data?.today;
+const bandFor=row=>bucket(row.due,reportingDay,now);
 const results=data?.results||[];
 const rows=results.flatMap(r=>r.rows||[]);
 const matches=rows.filter(r=>(!sourcesChosen.length||sourcesChosen.includes(sources[r.source][6]))&&(!statuses.length||statuses.includes(r.status))&&[r.reference,r.title,r.status,sources[r.source][6]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
-const count=(list,key)=>list.filter(r=>key==="All"||bucket(r.due,data.today)===key).length;
-const filtered=matches.filter(r=>period==="All"||bucket(r.due,data.today)===period);
+const count=(list,key)=>list.filter(r=>key==="All"||bandFor(r)===key).length;
+const filtered=matches.filter(r=>period==="All"||bandFor(r)===period);
 const cards=dashboard?[
  ["Assessments",results[0]?.rows?.length,0],
  ["Risk reviews overdue",results[1]?.rows&&count(results[1].rows,"Overdue"),1],
@@ -129,6 +148,6 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 <tbody>{results.filter(r=>!sourcesChosen.length||sourcesChosen.includes(sources[r.i][6])).map(({i,error})=><tr key={i}><td>{test?sources[i][6]:<Link href={sharedLinks[routes[i]][0][1]}>{sources[i][6]}</Link>}</td>{periods.map(key=><td key={key}>{error?"—":count(matches.filter(r=>r.source===i),key)}</td>)}</tr>)}</tbody></table></div></section>
 <section className={s.panel}><h2>Evidence register · {period}</h2>
 {results.some(r=>r.rows)&&!filtered.length&&<p>No matching records in available sources.</p>}
-<ul className={s.records}>{filtered.sort((a,b)=>(a.due||"z").localeCompare(b.due||"z")).map(r=><li key={r.key}><span><strong>{r.reference} {r.title}</strong><br/>{sources[r.source][6]} · {r.status} · {r.due||"No active due date"}</span>
-{test?<strong>{bucket(r.due,data.today)}</strong>:<Link style={button} href={r.source===3?"/portal/incidents/"+r.key.slice(2):sharedLinks[routes[r.source]][0][1]}>Open source →</Link>}</li>)}</ul></section></div>
+<ul className={s.records}>{filtered.sort((a,b)=>(a.due||"z").localeCompare(b.due||"z")).map(r=><li key={r.key}><span><strong>{r.reference} {r.title}</strong><br/>{sources[r.source][6]} · {r.status} · {r.due?.includes("T")?r.due.slice(0,19).replace("T"," ")+" UTC · "+bandFor(r):r.due||"No active due date"}</span>
+{test?<strong>{bandFor(r)}</strong>:<Link style={button} href={r.source===3?"/portal/incidents/"+r.key.slice(2):sharedLinks[routes[r.source]][0][1]}>Open source →</Link>}</li>)}</ul></section></div>
 }

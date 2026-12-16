@@ -50,7 +50,8 @@ export async function getOperations(workspace){
       return {i,rows:selectEvidence(rows,i,workspace)};
     }catch{return {i,error:true};}
   }));
-  return {results,name:org.name,today:new Date().toISOString().slice(0,10)};
+  const asOf=Date.now();
+  return {results,name:org.name,asOf,today:new Date(asOf).toISOString().slice(0,10)};
 }
 
 export async function getTestManager(){

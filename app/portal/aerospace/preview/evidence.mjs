@@ -23,10 +23,19 @@ export function selectEvidence(rows,index,workspace) {
     const complete= /^(closed|cancelled|archived|obsolete|withdrawn|superseded|retired|completed)$/i.test(r[status]) ||
       (index===3 && (r.regulatory_reported_at || r.closed_at));
     return [{key:index+"-"+r.id,source:index,reference:r[ref],title:title===ref?"":r[title],status:r[status],
-      due:!complete&&date&&r[date]?String(r[date]).slice(0,10):null}];
+      due:!complete&&date&&r[date]?deadline(r[date],index===3):null}];
   });
 }
-export function bucket(date,today){
+function deadline(value,timed){
+  const raw=String(value);
+  if(timed && /T/.test(raw) && Number.isFinite(Date.parse(raw)))return new Date(raw).toISOString();
+  return raw.slice(0,10);
+}
+export function bucket(date,today,asOf){
+  if(date?.includes("T")){
+    if(asOf!=null && Date.parse(date)<=asOf)return "Overdue";
+    date=date.slice(0,10);
+  }
   if(!date)return "Undated";
   if(date<today)return "Overdue";
   if(date===today)return "Today";
