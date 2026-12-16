@@ -35,9 +35,9 @@ export default async function TaskAlerts({run}){
     {!x.ack_at&&<button type="submit">Acknowledge</button>}</form>
    </article>
  }
- return <section id="alerts" className={c.box} aria-labelledby="flag-title">
+ return <section id="alerts" className={c.box} data-pending={pending.length>0} aria-labelledby="flag-title">
    <SyncBadge count={pending.length}/>
-   <h2 id="flag-title"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 22V3c5-4 9 4 15 0v11c-6 4-10-4-15 0"/></svg>My alerts <span data-active={pending.length>0}>{pending.length}</span></h2>
+   <h2 id="flag-title"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 22V3c5-4 9 4 15 0v11c-6 4-10-4-15 0"/></svg>My alerts <span data-active={pending.length>0}>{pending.length}</span>{pending.length>0&&<small>{pending.some(r=>r.stage===2)?'Escalated':'Action required'}</small>}</h2>
    {run&&!rows.some(r=>r.run_id===run)&&<p>This alert is unavailable to this account.</p>}
    {pending.length?<><p>Acknowledgement stops escalation and leaves the case open.</p>{pending.sort((a,b)=>Number(b.run_id===run)-Number(a.run_id===run)||b.stage-a.stage).map(flag)}</>:<p>No alerts awaiting acknowledgement.</p>}
    {!!history.length&&<details open={history.some(r=>r.run_id===run)}><summary>Recently acknowledged ({history.length})</summary>{history.map(flag)}</details>}

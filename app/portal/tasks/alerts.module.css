@@ -11,3 +11,7 @@
 .box form{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .box form a{color:#174991;font-weight:700}
 .box form button{background:#143861;color:white;border:0;border-radius:6px;padding:10px 14px;cursor:pointer;font-weight:700}
+.box[data-pending=true]{border-color:#bb1739;box-shadow:0 0 0 1px #bb1739}
+.box[data-pending=true] h2{background:#fff1f3;border-radius:11px 11px 0 0;border-bottom-color:#f4c4cd;color:#94122e}
+.box[data-pending=true] h2 svg{color:#bb1739;fill:currentColor;width:21px;height:21px}
+.box[data-pending=true] h2 small{margin-left:auto;font-size:12px;font-weight:700;text-align:right}
