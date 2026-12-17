@@ -1,5 +1,4 @@
-import {inPilot,pilotDestination} from '../../../lib/mfa-pilot';
+import {safeDestination as safeNext,pilotDestination} from '../../../lib/mfa-pilot';
 import {NextResponse} from "next/server";
 import {createClient} from "../../../lib/supabase/server";
-const safeNext=value=>{const next=String(value||"");return next.startsWith("/")&&!next.startsWith("//")?next:"/portal"};
 export async function GET(request){const requestUrl=new URL(request.url),code=requestUrl.searchParams.get("code"),next=safeNext(requestUrl.searchParams.get("next"));if(code){const supabase=await createClient(),{error}=await supabase.auth.exchangeCodeForSession(code);if(!error)return NextResponse.redirect(new URL(pilotDestination(data.user,next),requestUrl.origin))}if(/^\/supplier-access\/[a-f0-9]{64}$/.test(next)){const supplier=new URL(next,requestUrl.origin);supplier.searchParams.set("signin","retry");return NextResponse.redirect(supplier)}const login=new URL("/portal/login",requestUrl.origin);login.searchParams.set("error","We could not complete that sign-in. Please try again.");login.searchParams.set("next",next);return NextResponse.redirect(login)}
