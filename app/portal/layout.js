@@ -1,4 +1,3 @@
-import {inPilot,pilotDestination} from '../../lib/mfa-pilot';
 import PortalWorkspace from "../../components/PortalWorkspace";
 import "./portal-workspace.css";
 import PortalQuickNav from "./PortalQuickNav";
@@ -11,7 +10,7 @@ export default async function PortalLayout({ children }) {
   const access = await getPortalAccess(user);
   return (
     <>
-      <PortalWorkspace access={{...access,mfaPilot:inPilot(user)}} currentUserId={user?.id || null}>{children}</PortalWorkspace>
+      <PortalWorkspace access={{...access,mfaPilot:!!user}} currentUserId={user?.id || null}>{children}</PortalWorkspace>
       <PortalQuickNav />
       <style>{`
         .rpgQuickNav{
