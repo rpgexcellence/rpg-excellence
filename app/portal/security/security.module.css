@@ -1,4 +1,4 @@
-.wrap{max-width:1160px;margin:auto;padding:clamp(12px,3vw,36px);color:#102e50;overflow-wrap:anywhere;font:15px/1.55 system-ui}
+.wrap{width:100%;box-sizing:border-box;container-type:inline-size;margin:auto;padding:clamp(12px,2vw,36px);color:#102e50;overflow-wrap:anywhere;font:15px/1.55 system-ui}
 .wrap header,.wrap section{padding:clamp(16px,2vw,28px);border-radius:13px;background:white;border:1px solid #d7e1ed;margin:12px 0}
 .wrap header{background:linear-gradient(115deg,#102d52,#076967);color:white}
 .wrap h1{color:white;margin:8px 0;font-size:clamp(23px,3vw,34px)}
@@ -12,3 +12,31 @@
 .wrap [role=status]{position:sticky;bottom:24px}
 .wrap b{display:block;font-size:24px}.grid,.cards{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}.cards{grid-template-columns:repeat(4,1fr);margin:14px 0}
 @media(max-width:740px){.grid{display:block}.cards{grid-template-columns:1fr 1fr}}
+.wrap *{box-sizing:border-box}.wrap svg{width:19px;height:19px;flex:none}
+.wrap header{position:relative;overflow:hidden;background:linear-gradient(105deg,#102b50,#104c61 70%,#086b70);padding:26px 32px}
+.wrap header small{color:#80e5de;letter-spacing:1.4px}
+.art{position:absolute;right:0;top:0;width:340px;height:100%;background:radial-gradient(#ffffff2b 1px,transparent 1px) 0 0/15px 15px;mask-image:linear-gradient(90deg,transparent,black)}
+.art svg{position:absolute;width:132px;height:132px;right:78px;top:12px;stroke-width:.85;color:#9dfaf3;transform:rotate(16deg)}
+.art:before{content:'';position:absolute;right:30px;top:-40px;width:230px;height:230px;box-shadow:0 0 0 1px #ffffff30,0 0 0 35px #ffffff08,0 0 0 36px #ffffff20;border-radius:50%}
+.wrap nav,.wrap button,.wrap h2,.title,.steps>div,.row,.wrap footer,.title span{display:flex;align-items:center;gap:10px}
+.wrap nav{gap:20px;border-bottom:1px solid #ccd9e7;margin-bottom:20px;flex-wrap:wrap}
+.wrap button{display:inline-flex;font-size:14px;padding:12px 18px;background:#204cbe}
+.wrap button:hover:not(:disabled){filter:brightness(.93)}
+.wrap nav button[aria-pressed],.wrap button.link{margin:0;padding:13px 4px;background:transparent;border:none;border-radius:0;color:#50657c;border-bottom:3px solid transparent}
+.wrap nav button[aria-pressed=true]{color:#006d71;border-color:#00847e}
+.wrap nav span,.title span,.row strong{margin-left:auto}
+.wrap nav span,.row,.steps,.wrap footer,.wrap aside{font-size:13px;color:#50657c}
+.wrap h2,.wrap strong{color:#102e50}.wrap h2{font-size:20px;line-height:1.3}
+.title h2{margin:0}.title span{background:#fff1d4;color:#805000;border-radius:30px;padding:6px 10px;font-size:12px;font-weight:650;flex:none;gap:5px}
+.title span svg{width:15px;height:15px}.title span[data-ok=true],.wrap i{background:#e4f5f4;color:#007975}
+.wrap i{display:grid;place-items:center;border-radius:12px;width:44px;height:44px;flex:none}
+.wrap i svg{width:23px;height:23px}.steps{border-block:1px solid #e2e9f0;margin:20px 0;padding:4px 0}
+.steps>div{margin:19px 0;gap:16px}.steps strong{font-size:15px}.steps i{background:#f2f6fb;color:#214b79;border:1px solid #dae5ef}
+.grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px}
+.stack{display:grid;gap:18px;align-content:start}.grid section{margin:0;min-width:0}.wrap section{box-shadow:0 3px 7px #18314c04}
+.row{margin-top:16px}.row strong{text-align:right}.wrap button.link{color:#2154ae;border-top:1px solid #e2e9f0;width:100%;margin-top:20px;padding:17px 0 0}
+.wrap footer{margin-top:14px}.wrap aside{background:#eef6fa;color:#2b546b;margin-bottom:0}
+.wrap input,.wrap select{min-width:0}.wrap form input{letter-spacing:.18em;width:155px}
+.cards button{display:block;text-align:left;margin:0;border-top:4px solid #00847e}.cards button:nth-child(2){border-top-color:#f4a623}.cards button:nth-child(3){border-top-color:#cc3447}.cards button:nth-child(4){border-top-color:#4261ce}
+@container (max-width:950px){.art{display:none}.grid{display:block}.stack{margin-top:14px}.cards{grid-template-columns:1fr 1fr}}
+@container (max-width:680px){.wrap header{padding:18px}.wrap nav{gap:4px;justify-content:space-between}.wrap nav button[aria-pressed]{font-size:12px;padding:10px 2px}.wrap nav svg{display:none}.wrap nav span{width:100%;margin:5px 0}.title,.row{flex-wrap:wrap}.title span{margin:0}.title h2{font-size:18px;flex:1}.wrap section{padding:16px}.wrap label input{display:block;width:100%}.cards{gap:6px}.cards button{padding:9px;font-size:12px}.wrap h1{font-size:23px}}
