@@ -517,6 +517,7 @@ export default async function TasksPage({ searchParams }) {
         </section>
 
         <aside className={styles.sidebar}>
+          {view==='mine'&&enabledSources.has('supplier')&&<SupplierReviews db={admin} org={organizationId} user={access.user.id}/>}
           {view==='mine'&&<TaskAlerts run={typeof params.run==='string'?params.run:null}/>}
           <section className={styles.panel} aria-labelledby="tasks-decisions">
             <div className={styles.panelHeader}>
@@ -544,4 +545,17 @@ export default async function TasksPage({ searchParams }) {
       <footer className={styles.notice}><Icon name="info"/><span><strong>Controlled decisions.</strong> Authorised leaders can manage assignments. The signed-in assignee records completion, approval or verification in the source record.</span></footer>
     </div>
   </main>;
+}
+
+async function SupplierReviews({db,org,user}){
+ const {data,error,count}=await db.from('supplier_pending_reviews').select('id,supplier_id,due_at,submitted_at',{count:'exact'}).eq('organization_id',org).eq('owner_id',user).order('due_at').limit(20);
+ const overdue=data?.some(x=>Date.parse(x.due_at)<Date.now());
+ return <section id="supplier-reviews" style={{background:'white',padding:16,borderRadius:10,border:overdue?'2px solid #b42318':'1px solid #d6e1eb',scrollMarginTop:90}}>
+ <strong>Supplier reviews {count??''}</strong>
+ {error?<p>Reviews unavailable. Please retry.</p>:!count?<p>No submissions awaiting your review.</p>:data.map(x=>{
+ const late=Date.parse(x.due_at)<Date.now();
+ return <p key={x.id}><Link href={'/portal/suppliers/'+x.supplier_id}>Review submission · {x.id.slice(0,8)}</Link><br/>
+ <span style={{color:late?'#a32119':'#324860'}}>{late?'⚑ Overdue':'Due'} · {new Date(x.due_at).toISOString().slice(0,16).replace('T',' ')} UTC</span></p>})}
+ {count>20&&<Link href="/portal/suppliers">Showing first 20 · Open supplier register</Link>}
+ </section>
 }
