@@ -141,7 +141,7 @@ const icons={
 </svg>,
 };
 
-export default function Security({change,identity,email,strong,admin,rows,history,draft,factors,challenge,next,optional=true}){
+export default function Security({change,identity,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
  const [tab,setTab]=useState('My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
  const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
  const requested=rows.find(x=>x.email===email)?.request;
@@ -171,6 +171,27 @@ export default function Security({change,identity,email,strong,admin,rows,histor
  const backupGaps=rows.filter(x=>x.total===1).length;
  const visible=(groups[filter]||rows).filter(x=>x.email.toLowerCase().includes(query.trim().toLowerCase()));
  const steps=[['smartphone','Open your authenticator app','Use Microsoft Authenticator or Google Authenticator on your phone.'],['scan-qr-code','Scan your personal QR code','Select Add account in the app, then scan the code shown in the next step.'],['key-round','Verify the six-digit code','Enter the code from the RPG Excellence entry for this email address.']];
+ if(standalone)return <div className="mfaStep">
+  <div className="mfaAccount">Signing in as <strong>{email}</strong></div>
+  {pending&&<div>
+   <p>Scan this QR code with your authenticator app. Keep the code and setup key private.</p>
+   <img src={pending.image} alt="Authenticator setup QR code" width="270"/>
+   <details><summary>Enter a setup key manually</summary><code>{pending.secret}</code></details>
+  </div>}
+  <div role="status">{msg}</div>
+  {pending||factors.length>0?<form className="loginForm" onSubmit={e=>{e.preventDefault();run('verify')}}>
+   {!pending&&(factors.length>1?<label>Authenticator<select value={id} disabled={busy} onChange={e=>{select(e.target.value);type('');say('')}}>{factors.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>:<span>Authenticator · {factors[0].name}</span>)}
+   <label>Six-digit code<input required autoComplete="one-time-code" inputMode="numeric" value={code} disabled={busy} onChange={e=>type(e.target.value)}/></label>
+   <button className="primaryButton" disabled={busy}>{busy?'Please wait…':'Verify and continue →'}</button>
+   {pending&&<button type="button" className="createButton" disabled={busy} onClick={()=>run('discard')}>Cancel setup</button>}
+  </form>:<><p>Save your work first. Verifying a new device may sign you out of other sessions.</p><button className="primaryButton" disabled={busy} onClick={()=>run('add')}>Set up authenticator →</button></>}
+  {optional&&!pending&&<a href={next}>Continue without verification during pilot →</a>}
+  {factors.length>0&&!pending&&<details>
+   <summary>{requested?'Recovery request pending':'Can’t access your authenticator?'}</summary>
+   <p>{requested?'Your request is awaiting administrator review.':'Try your backup authenticator if available. A recovery request is recorded for administrator review. It does not send an email or reset your devices.'}</p>
+   <button className="createButton" disabled={busy} onClick={()=>run(requested?'cancel':'request')}>{requested?'Cancel recovery request':'Request recovery'}</button>
+  </details>}
+ </div>;
  return <main className={styles.wrap}>
  <header><div className={styles.art}>{icons.fingerprint}</div><small>ACCOUNT SECURITY　 /　 MULTI-FACTOR AUTHENTICATION</small><h1>{challenge?'Complete your sign-in':'Security & Authentication'}</h1>{challenge?'Use the authenticator for this account.':'Manage your sign-in methods, recovery options and security activity.'}</header>
  {!challenge&&<nav>{['My security',...(admin?['Administration']:[]),...(strong?['Activity']:[])].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{setTab(x);say('')}}>{icons[{'My security':'shield-check',Administration:'sliders-horizontal',Activity:'history'}[x]]}{x}</button>)}<span>Policy　<strong>{optional?'Optional MFA':'Mandatory MFA'}</strong></span></nav>}
