@@ -3,6 +3,144 @@ import {useState} from 'react';
 import QR from 'qrcode';
 import styles from './security.module.css';
 
+/*ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+const icons={
+'fingerprint':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+  <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+  <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+  <path d="M2 12a10 10 0 0 1 18-6" />
+  <path d="M2 16h.01" />
+  <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+  <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+  <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+  <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+</svg>,
+'smartphone':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+  <path d="M12 18h.01" />
+</svg>,
+'scan-qr-code':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M17 12v4a1 1 0 0 1-1 1h-4" />
+  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+  <path d="M17 8V7" />
+  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+  <path d="M7 17h.01" />
+  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+  <rect x="7" y="7" width="5" height="5" rx="1" />
+</svg>,
+'key-round':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>,
+'shield':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+</svg>,
+'shield-check':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
+</svg>,
+'life-buoy':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m4.93 4.93 4.24 4.24" />
+  <path d="m14.83 9.17 4.24-4.24" />
+  <path d="m14.83 14.83 4.24 4.24" />
+  <path d="m9.17 14.83-4.24 4.24" />
+  <circle cx="12" cy="12" r="4" />
+</svg>,
+'arrow-right':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M5 12h14" />
+  <path d="m12 5 7 7-7 7" />
+</svg>,
+'info':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 16v-4" />
+  <path d="M12 8h.01" />
+</svg>,
+'lock-keyhole':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <circle cx="12" cy="16" r="1" />
+  <rect x="3" y="10" width="18" height="12" rx="2" />
+  <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+</svg>,
+'history':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+  <path d="M12 7v5l4 2" />
+</svg>,
+'sliders-horizontal':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <path d="M10 5H3" />
+  <path d="M12 19H3" />
+  <path d="M14 3v4" />
+  <path d="M16 17v4" />
+  <path d="M21 12h-9" />
+  <path d="M21 19h-5" />
+  <path d="M21 5h-7" />
+  <path d="M8 10v4" />
+  <path d="M8 12H3" />
+</svg>,
+'clock':
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 6v6l4 2" />
+</svg>,
+};
+
 export default function Security({change,identity,email,strong,admin,rows,history,draft,factors,challenge,next}){
  const [tab,setTab]=useState('My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
  const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
@@ -29,29 +167,40 @@ export default function Security({change,identity,email,strong,admin,rows,histor
   }catch{say('Could not confirm this action. Reload to check your account before retrying.')}
   finally{wait(false)}
  }
+ const [query,search]=useState('');
+ const visible=(groups[filter]||rows).filter(x=>x.email.toLowerCase().includes(query.trim().toLowerCase()));
+ const steps=[['smartphone','Open your authenticator app','Use Microsoft Authenticator or Google Authenticator on your phone.'],['scan-qr-code','Scan your personal QR code','Select Add account in the app, then scan the code shown in the next step.'],['key-round','Verify the six-digit code','Enter the code from the RPG Excellence entry for this email address.']];
  return <main className={styles.wrap}>
- <header><small>RPG EXCELLENCE　 /　 LIVE PILOT</small><h1>Security &amp; Authentication</h1>Optional verification · Platform-wide enforcement is off</header>
- <nav>{['My security',...(admin?['Administration']:[]),'Activity'].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{setTab(x);say('')}}>{x}</button>)}</nav>
+ <header><div className={styles.art}>{icons.fingerprint}</div><small>ACCOUNT SECURITY　 /　 MFA PILOT</small><h1>Security &amp; Authentication</h1>Manage your sign-in methods, recovery options and security activity.</header>
+ <nav>{['My security',...(admin?['Administration']:[]),'Activity'].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{setTab(x);say('')}}>{icons[{'My security':'shield-check',Administration:'sliders-horizontal',Activity:'history'}[x]]}{x}</button>)}<span>Pilot policy　<strong>Optional MFA</strong></span></nav>
  {tab==='My security'&&<div className={styles.grid}>
- <section><small>SIGNED IN AS</small><h2>{email}</h2>
- <p>{strong?'✓ This session has passed MFA.':factors.length?'Verify this session with your authenticator.':'No verified authenticator yet.'}</p>
+ <section><div className={styles.title}><i>{icons.smartphone}</i><h2>{pending?'Connect your authenticator':!factors.length?'Set up your authenticator':strong?'Manage authenticators':'Verify your sign-in'}</h2>
+ <span data-ok={strong}>{icons[strong?'shield-check':'clock']}{strong?'Verified':factors.length?'Code required':pending?'In progress':'Not set up'}</span></div>
+ <p>{!factors.length?'Add a second sign-in step for ':'Signed in as '}<strong>{email}</strong></p>
+ {!pending&&!factors.length&&<div className={styles.steps}>{steps.map(([icon,title,detail],n)=><div key={icon}><i>{icons[icon]}</i><div><strong>{n+1}. {title}</strong><br/>{detail}</div></div>)}</div>}
  {pending&&<><h3>Scan with your authenticator</h3>Choose Add account and scan this code once. Keep this page open and use the RPG Excellence entry for this email.
  <img src={pending.image} alt="Private authenticator enrolment QR code" width="270" height="270"/><details><summary>Manual setup key</summary><code>{pending.secret}</code></details></>}
  {!pending&&factors.length>0&&<label>Authenticator <select value={id} onChange={e=>select(e.target.value)}>{factors.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
  {(pending||factors.length>0)&&<form onSubmit={e=>{e.preventDefault();run('verify')}}><label>Six-digit code <input autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e=>type(e.target.value)} /></label>
  <button disabled={busy}>Verify code</button></form>}
  {pending?<button disabled={busy} onClick={()=>run('discard')}>Cancel setup</button>:<>
- {factors.length<2&&(!factors.length||strong)&&<><aside>Verifying a new device can sign you out of other sessions for this account. Save any open work first.</aside><button disabled={busy} onClick={()=>run('add')}>{factors.length?'Add backup authenticator':'Set up authenticator'}</button></>}
+ {factors.length<2&&(!factors.length||strong)&&<><button disabled={busy} onClick={()=>run('add')}>{factors.length?'Add backup authenticator':'Set up authenticator'}{icons['arrow-right']}</button><footer>{icons.info} Save your work first. Verification may sign you out on other devices.</footer></>}
  {strong&&factors.length>1&&<button disabled={busy} onClick={()=>run('remove')}>Remove selected device</button>}
  <p><a href={next}>{challenge?'Continue without verification during pilot':'Return to portal'} →</a></p></>}
- </section><section><h2>Account recovery</h2><p>{factors.length} verified devices</p>Register a second device after verification. If you lose access, record a request for administrator review. This pilot does not send email or reset devices.
+ </section><div className={styles.stack}><section><h2>{icons.shield} Security overview</h2>
+ {[[ 'smartphone','Verified authenticators',factors.length],['key-round','Current session',strong?'MFA verified':'MFA unverified'],['life-buoy','Backup authenticator',factors.length>1?'Registered':'Not set up']].map(([icon,label,value])=><div className={styles.row} key={icon}>{icons[icon]}{label}<strong>{value}</strong></div>)}
+ <button className={styles.link} disabled={busy||!!pending} onClick={()=>{setTab('Activity');say('')}}>View security activity {icons['arrow-right']}</button></section>
+ <section><h2>{icons['life-buoy']} Account recovery</h2><p>{requested?'Your recovery request is awaiting review.':factors.length>1?'Use your backup authenticator if you lose your primary device.':'After setup, register a backup authenticator on another device in case you lose your phone.'}</p>
+ <aside>During the pilot, recovery requests are recorded for review. They don’t send emails or reset devices.</aside>
  {factors.length>0&&<p><button disabled={busy||!!pending} onClick={()=>run(requested?'cancel':'request')}>{requested?'Cancel recovery request':'Request recovery'}</button></p>}
- <aside>Never share a QR code, setup key or sign-in code.</aside></section></div>}
+ </section></div></div>}
+ {tab==='My security'&&<footer>{icons['lock-keyhole']} Keep your QR code, setup key and verification codes private.</footer>}
  {tab==='Administration'&&<><section><h2>All users policy · Draft</h2>Impact preview covers the two pilot accounts only.
- <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(k)}>{k}<b>{v.length}</b></button>)}</div>
- {filter&&(groups[filter].length?groups[filter].map(x=><p key={x.email}>{x.email} · {x.total} devices</p>):'No accounts')}</section>
- <section><h2>Authentication policy</h2>New users enrol at first login. Existing supplier invitation links remain unchanged.
- <label>Grace period <select value={days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} days</option>)}</select></label>
+ <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(filter===k?'':k)}>{k}<b>{v.length}</b></button>)}</div>
+ <label>Search pilot accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
+ {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong></div>):'No matching accounts'}</section>
+ <section><h2>Authentication policy</h2>Under this draft, new users would enrol at first login. Existing supplier invitation links remain unchanged.
+ <label>Grace period <select value={days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} {d===1?'day':'days'}</option>)}</select></label>
  <label>Reason for change <input value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></label>
  <button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
  {sim&&<aside>{groups.Pending.length} pilot accounts would be restricted after {days} days if still unenrolled. No access has changed.</aside>}
