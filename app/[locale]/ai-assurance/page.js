@@ -4,7 +4,7 @@ import AiAssuranceContent from "./AiAssuranceContent";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
-  title: "AI Assurance and Responsible Automation | RPG Excellence",
+  title: "AI Assurance and Responsible Automation",
   description:
     "How RPG Excellence controls AI and automated assistance, including human approval, evidence, data protection, access and feature review.",
   alternates: { canonical: "/en/ai-assurance" },
