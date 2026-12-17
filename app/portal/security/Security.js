@@ -141,19 +141,22 @@ const icons={
 </svg>,
 };
 
-export default function Security({change,identity,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
+export default function Security({change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
  const [tab,setTab]=useState('My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
- const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
+ const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(policy?.activated_at?'':draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
  const requested=rows.find(x=>x.email===email)?.request;
- const groups={'Enrolled':rows.filter(x=>x.total),'Pending':rows.filter(x=>!x.total),'Restricted':[],'Recovery requests':rows.filter(x=>x.request)};
+ const groups={'Enrolled':rows.filter(x=>x.total),'Pending':rows.filter(x=>!x.total&&!x.restricted),'Restricted':rows.filter(x=>x.restricted),'Recovery requests':rows.filter(x=>x.request)};
  async function run(op){
   if(busy)return;
+  if(op==='activate'&&!confirm('Require MFA for every account? Enrolled users must verify immediately. Existing unenrolled users have '+days+' days. New users must enrol at first sign-in.'))return;
+  if(op==='rollback'&&!confirm('Return every account to optional MFA immediately? Registered devices will be retained.'))return;
   if(op==='remove'&&!confirm('Remove the selected authenticator? Check your backup device first.'))return;
   wait(true);say('');
   try{
-   const result=await change({user:identity,op,id:pending?.id||id,code:code.replace(/[\s-]/g,''),days,reason});
+   const result=await change({user:identity,op,expected:op==='activate'?draft?.id:policy?.activated_at,simulated:sim,id:pending?.id||id,code:code.replace(/[\s-]/g,''),days,reason});
    type('');
    if(result.error){say(result.error);return}
+   if(op==='activate'||op==='rollback'){window.location.reload();return}
    if(op==='add'){
     const uri=new URL(result.uri);
     uri.pathname='/'+encodeURIComponent('RPG Excellence:'+email+(factors.length?' (backup)':''));
@@ -176,7 +179,7 @@ export default function Security({change,identity,email,strong,admin,rows,histor
   {pending&&<div>
    <p>Scan this QR code with your authenticator app. Keep the code and setup key private.</p>
    <img src={pending.image} alt="Authenticator setup QR code" width="270"/>
-   <details><summary>Enter a setup key manually</summary><code>{pending.secret}</code></details>
+   <details><summary>Enter a setup key manually</summary><p>On this phone, copy the key. In your authenticator app, add a time-based account manually, paste the key and return here with the six-digit code.</p><code style={{overflowWrap:'anywhere'}}>{pending.secret}</code> <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(pending.secret);say('Setup key copied. Clear your clipboard after setup.')}catch{say('Select the key and copy it manually.')}}}>Copy setup key</button></details>
   </div>}
   <div role="status">{msg}</div>
   {pending||factors.length>0?<form className="loginForm" onSubmit={e=>{e.preventDefault();run('verify')}}>
@@ -202,7 +205,7 @@ export default function Security({change,identity,email,strong,admin,rows,histor
  <p>{!factors.length?'Add a second sign-in step for ':'Signed in as '}<strong>{email}</strong></p>
  {!pending&&!factors.length&&<div className={styles.steps}>{steps.map(([icon,title,detail],n)=><div key={icon}><i>{icons[icon]}</i><div><strong>{n+1}. {title}</strong><br/>{detail}</div></div>)}</div>}
  {pending&&<><h3>Scan with your authenticator</h3>Choose Add account and scan this code once. Keep this page open and use the RPG Excellence entry for this email.
- <img src={pending.image} alt="Private authenticator enrolment QR code" width="270" height="270"/><details><summary>Manual setup key</summary><code>{pending.secret}</code></details></>}
+ <img src={pending.image} alt="Private authenticator enrolment QR code" width="270" height="270"/><details><summary>Manual setup key</summary><p>On this phone, copy the key. In your authenticator app, add a time-based account manually, paste the key and return here with the six-digit code.</p><code style={{overflowWrap:'anywhere'}}>{pending.secret}</code> <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(pending.secret);say('Setup key copied. Clear your clipboard after setup.')}catch{say('Select the key and copy it manually.')}}}>Copy setup key</button></details></>}
  {!pending&&factors.length>0&&<label>Authenticator <select value={id} onChange={e=>select(e.target.value)}>{factors.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
  {(pending||factors.length>0)&&<form onSubmit={e=>{e.preventDefault();run('verify')}}><label>Six-digit code <input autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e=>type(e.target.value)} /></label>
  <button disabled={busy}>Verify code</button></form>}
@@ -218,16 +221,20 @@ export default function Security({change,identity,email,strong,admin,rows,histor
  {factors.length>0&&<p><button disabled={busy||!!pending} onClick={()=>run(requested?'cancel':'request')}>{requested?'Cancel recovery request':'Request recovery'}</button></p>}
  </section></div></div>}
  {tab==='My security'&&<footer>{icons['lock-keyhole']} Keep your QR code, setup key and verification codes private.</footer>}
- {tab==='Administration'&&<><section><h2>All users policy · Draft</h2>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
+ {tab==='Administration'&&<><section><h2>All users policy · {optional?'Draft':'Active'}</h2>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
  <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(filter===k?'':k)}>{k}<b>{v.length}</b></button>)}</div>
  <label>Search accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
  {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong></div>):'No matching accounts'}</section>
- <section><h2>Authentication policy</h2>Under this draft, new users would enrol at first login. Existing supplier invitation links remain unchanged.
- <label>Grace period <select value={days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} {d===1?'day':'days'}</option>)}</select></label>
- <label>Reason for change <textarea rows={3} style={{display:'block',width:'100%',boxSizing:'border-box',padding:12,borderRadius:8,border:'1px solid #baccdd',font:'inherit',marginTop:6}} value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></label>
- <button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!optional||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
+ <section><h2>Authentication policy</h2>{optional?'New users will enrol at first login once activated.':'Mandatory MFA since '+new Date(policy.activated_at).toUTCString()+'. Existing user grace period ends '+new Date(Date.parse(policy.activated_at)+86400000*policy.grace_days).toUTCString()+'.'}
+ <label>Grace period <select disabled={!optional} value={optional?days:policy.grace_days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} {d===1?'day':'days'}</option>)}</select></label>
+ <label>Reason for change <textarea rows={3} style={{display:'block',width:'100%',boxSizing:'border-box',padding:12,borderRadius:8,border:'1px solid #baccdd',font:'inherit',marginTop:6}} value={reason} maxLength={300} onChange={e=>{setReason(e.target.value);simulate(false)}}/></label>
+ {optional?<><button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!optional||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
  {sim&&<aside>{groups.Pending.length} accounts would be restricted after {days} days if still unenrolled. No access has changed.</aside>}
- <p>{!strong&&'Verify your session before saving. '}{optional?'Saving a draft does not activate enforcement.':'Enforcement is active.'}</p></section></>}
- {tab==='Activity'&&<section><h2>My security activity</h2>{!history.length&&'No pilot events recorded.'}{history.map((x,i)=><p key={i}>{new Date(x.created_at).toUTCString()} · {({request:'Recovery requested',cancel:'Request cancelled',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',draft:'Policy draft saved'})[x.kind]} {x.reason}</p>)}</section>}
+ <p>Save the draft and simulate its impact before activating. Enrolled users must verify immediately.</p>
+ {factors.length<2&&<p>Add a backup authenticator in My security before activation.</p>}
+ {groups['Recovery requests'].length>0&&<p>Resolve pending recovery requests before activation.</p>}
+ <button disabled={busy||!sim||!draft?.id||draft.days!==days||draft.reason!==reason.trim()||factors.length<2||!!groups['Recovery requests'].length} onClick={()=>run('activate')}>Activate mandatory MFA</button>
+ </>:<button disabled={busy||!reason.trim()} onClick={()=>run('rollback')}>Restore optional MFA</button>}</section></>}
+ {tab==='Activity'&&<section><h2>My security activity</h2>{!history.length&&'No pilot events recorded.'}{history.map((x,i)=><p key={i}>{new Date(x.created_at).toUTCString()} · {({request:'Recovery requested',cancel:'Request cancelled',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',activate:'Mandatory MFA activated',rollback:'Optional MFA restored',draft:'Policy draft saved'})[x.kind]} {x.reason}</p>)}</section>}
  <div role="status">{busy?'Working…':msg}</div></main>
 }
