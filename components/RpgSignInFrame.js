@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export default function RpgSignInFrame({ supplier = false, title, introduction, children }) {
+export default function RpgSignInFrame({ verification = false, supplier = false, title, introduction, children }) {
   const visualTitle = supplier ? <>Supplier assurance.<br />Connected and controlled.</> : <>Business assurance.<br />Connected and controlled.</>;
   const visualDescription = supplier
     ? "Complete your assessment, share supporting evidence and submit it for review."
@@ -14,8 +14,8 @@ export default function RpgSignInFrame({ supplier = false, title, introduction, 
       <div className="visualCopy"><span>RPG INTELLIGENCE</span><h1>{visualTitle}</h1><p>{visualDescription}</p>{!supplier && <div className="benefits"><b>✓ Guided ISO workflows</b><b>✓ Controlled evidence</b><b>✓ Management-ready reporting</b></div>}</div>
     </section>
     <section className="loginAccess" aria-labelledby="sign-in-heading"><div className="accessCard">
-      <Link className="homeLink" href="/">← RPG Excellence</Link>
-      <div className="eyebrow">{supplier ? "SECURE SUPPLIER ACCESS" : "SECURE CUSTOMER ACCESS"}</div>
+      {verification ? <Link className="mfaBrand" href="/"><Image src="/rpg-excellence-logo.png" width={258} height={86} alt="RPG Excellence"/></Link> : <Link className="homeLink" href="/">← RPG Excellence</Link>}
+      <div className="eyebrow">{verification ? "SECURE CUSTOMER ACCESS · STEP 2 OF 2" : supplier ? "SECURE SUPPLIER ACCESS" : "SECURE CUSTOMER ACCESS"}</div>
       <h2 id="sign-in-heading">{title}</h2>
       {introduction && <p className="intro">{introduction}</p>}
       {children}
@@ -31,4 +31,18 @@ const styles=`*{box-sizing:border-box}.loginPage{min-height:100vh;display:grid;g
 .supplierSignInPage .supplierCodeEntry summary{width:fit-content;cursor:pointer;color:#245bd3;font-size:13px;font-weight:800}
 .supplierSignInPage .supplierCodeEntry .loginForm{margin-top:16px}
 .supplierSignInPage .loginMessage{margin-top:14px;line-height:1.5}
+.mfaBrand{display:block;width:fit-content;margin:0 0 26px -10px}
+.mfaBrand img,.mfaStep img{display:block;max-width:100%;height:auto}
+.loginAccess:has(.mfaBrand){grid-template-columns:minmax(0,1fr)}
+.mfaStep{font-size:14px;line-height:1.55;color:#425770;overflow-wrap:anywhere}
+.mfaAccount{padding:12px 15px;background:#eaf1fb;border-radius:9px;margin-bottom:20px;color:#122f51}
+.mfaStep select{width:100%;min-width:0;padding:12px;border:1px solid #bdccda;border-radius:9px;background:white;color:#10294b;font-size:16px}
+.mfaStep .loginForm input:not([type=checkbox]){font-size:21px;letter-spacing:.32em;text-align:center;font-variant-numeric:tabular-nums}
+.mfaStep .loginForm{grid-template-columns:minmax(0,1fr)}
+.mfaStep button:disabled{opacity:.7;cursor:wait}
+.mfaStep a,.mfaStep summary{color:#234abb;cursor:pointer;font-size:13px;font-weight:700}
+.mfaStep a{display:block;margin-top:18px;text-align:center}
+.mfaStep details{margin:22px 0;padding-top:18px;border-top:1px solid #d5dfec}
+.mfaStep [role=status]:not(:empty){padding:12px;background:#fff3da;color:#763e04;margin:16px 0;border-radius:8px}
+@media(max-width:900px){.loginPage:has(.mfaBrand) .loginVisual{display:none}.loginPage:has(.mfaBrand) .loginAccess{align-items:start}}
 `;
