@@ -1,12 +1,11 @@
 "use server";
-import {inPilot,pilotDestination} from '../../../lib/mfa-pilot';
+import {safeDestination as safeNext,pilotDestination} from '../../../lib/mfa-pilot';
 
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "../../../lib/supabase/server";
 
-const safeNext=value=>{const next=String(value||"");return next.startsWith("/")&&!next.startsWith("//")?next:"/portal"};
 const loginError=(message,next="/portal")=>{const query=new URLSearchParams({error:message,next:safeNext(next)});redirect(`/portal/login?${query.toString()}`)};
 
 export async function signIn(formData) {
