@@ -141,7 +141,7 @@ const icons={
 </svg>,
 };
 
-export default function Security({change,identity,email,strong,admin,rows,history,draft,factors,challenge,next}){
+export default function Security({change,identity,email,strong,admin,rows,history,draft,factors,challenge,next,optional=true}){
  const [tab,setTab]=useState('My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
  const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
  const requested=rows.find(x=>x.email===email)?.request;
@@ -160,7 +160,7 @@ export default function Security({change,identity,email,strong,admin,rows,histor
     uri.searchParams.set('issuer','RPG Excellence');
     setPending({id:result.id,secret:result.secret,image:await QR.toDataURL(uri.href,{width:270,margin:4})});
    }else if(op==='verify'){
-    window.location.replace(challenge&&!pending?next:'/portal/security?verified=1');
+    window.location.replace(challenge?next:'/portal/security?verified=1');
    }else{
     setPending(null);say(({draft:'Draft saved. Enforcement remains off.',discard:'Setup cancelled.',request:'Recovery request recorded. No factor was removed.',cancel:'Request cancelled.',remove:'Device removed.'})[op]);
    }
@@ -168,12 +168,14 @@ export default function Security({change,identity,email,strong,admin,rows,histor
   finally{wait(false)}
  }
  const [query,search]=useState('');
+ const backupGaps=rows.filter(x=>x.total===1).length;
  const visible=(groups[filter]||rows).filter(x=>x.email.toLowerCase().includes(query.trim().toLowerCase()));
  const steps=[['smartphone','Open your authenticator app','Use Microsoft Authenticator or Google Authenticator on your phone.'],['scan-qr-code','Scan your personal QR code','Select Add account in the app, then scan the code shown in the next step.'],['key-round','Verify the six-digit code','Enter the code from the RPG Excellence entry for this email address.']];
  return <main className={styles.wrap}>
- <header><div className={styles.art}>{icons.fingerprint}</div><small>ACCOUNT SECURITY　 /　 MFA PILOT</small><h1>Security &amp; Authentication</h1>Manage your sign-in methods, recovery options and security activity.</header>
- <nav>{['My security',...(admin?['Administration']:[]),'Activity'].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{setTab(x);say('')}}>{icons[{'My security':'shield-check',Administration:'sliders-horizontal',Activity:'history'}[x]]}{x}</button>)}<span>Pilot policy　<strong>Optional MFA</strong></span></nav>
- {tab==='My security'&&<div className={styles.grid}>
+ <header><div className={styles.art}>{icons.fingerprint}</div><small>ACCOUNT SECURITY　 /　 MULTI-FACTOR AUTHENTICATION</small><h1>{challenge?'Complete your sign-in':'Security & Authentication'}</h1>{challenge?'Use the authenticator for this account.':'Manage your sign-in methods, recovery options and security activity.'}</header>
+ {!challenge&&<nav>{['My security',...(admin?['Administration']:[]),...(strong?['Activity']:[])].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{setTab(x);say('')}}>{icons[{'My security':'shield-check',Administration:'sliders-horizontal',Activity:'history'}[x]]}{x}</button>)}<span>Policy　<strong>{optional?'Optional MFA':'Mandatory MFA'}</strong></span></nav>}
+ {!strong&&!challenge&&<aside>Verify your session to access security history and any administrator controls.</aside>}
+ {tab==='My security'&&<div className={styles.grid} style={challenge?{display:'block'}:undefined}>
  <section><div className={styles.title}><i>{icons.smartphone}</i><h2>{pending?'Connect your authenticator':!factors.length?'Set up your authenticator':strong?'Manage authenticators':'Verify your sign-in'}</h2>
  <span data-ok={strong}>{icons[strong?'shield-check':'clock']}{strong?'Verified':factors.length?'Code required':pending?'In progress':'Not set up'}</span></div>
  <p>{!factors.length?'Add a second sign-in step for ':'Signed in as '}<strong>{email}</strong></p>
@@ -186,25 +188,25 @@ export default function Security({change,identity,email,strong,admin,rows,histor
  {pending?<button disabled={busy} onClick={()=>run('discard')}>Cancel setup</button>:<>
  {factors.length<2&&(!factors.length||strong)&&<><button disabled={busy} onClick={()=>run('add')}>{factors.length?'Add backup authenticator':'Set up authenticator'}{icons['arrow-right']}</button><footer>{icons.info} Save your work first. Verification may sign you out on other devices.</footer></>}
  {strong&&factors.length>1&&<button disabled={busy} onClick={()=>run('remove')}>Remove selected device</button>}
- <p><a href={next}>{challenge?'Continue without verification during pilot':'Return to portal'} →</a></p></>}
- </section><div className={styles.stack}><section><h2>{icons.shield} Security overview</h2>
+ {(!challenge||optional)&&<p><a href={next}>{challenge?'Continue without verification during pilot':'Return to portal'} →</a></p>}</>}
+ </section><div className={styles.stack} style={challenge?{marginTop:16}:undefined}>{!challenge&&<section><h2>{icons.shield} Security overview</h2>
  {[[ 'smartphone','Verified authenticators',factors.length],['key-round','Current session',strong?'MFA verified':'MFA unverified'],['life-buoy','Backup authenticator',factors.length>1?'Registered':'Not set up']].map(([icon,label,value])=><div className={styles.row} key={icon}>{icons[icon]}{label}<strong>{value}</strong></div>)}
- <button className={styles.link} disabled={busy||!!pending} onClick={()=>{setTab('Activity');say('')}}>View security activity {icons['arrow-right']}</button></section>
+ <button className={styles.link} disabled={!strong||busy||!!pending} onClick={()=>{setTab('Activity');say('')}}>View security activity {icons['arrow-right']}</button></section>}
  <section><h2>{icons['life-buoy']} Account recovery</h2><p>{requested?'Your recovery request is awaiting review.':factors.length>1?'Use your backup authenticator if you lose your primary device.':'After setup, register a backup authenticator on another device in case you lose your phone.'}</p>
- <aside>During the pilot, recovery requests are recorded for review. They don’t send emails or reset devices.</aside>
+ <aside>Recovery requests are recorded for administrator review. They do not send emails or reset devices.</aside>
  {factors.length>0&&<p><button disabled={busy||!!pending} onClick={()=>run(requested?'cancel':'request')}>{requested?'Cancel recovery request':'Request recovery'}</button></p>}
  </section></div></div>}
  {tab==='My security'&&<footer>{icons['lock-keyhole']} Keep your QR code, setup key and verification codes private.</footer>}
- {tab==='Administration'&&<><section><h2>All users policy · Draft</h2>Impact preview covers the two pilot accounts only.
+ {tab==='Administration'&&<><section><h2>All users policy · Draft</h2>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
  <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(filter===k?'':k)}>{k}<b>{v.length}</b></button>)}</div>
- <label>Search pilot accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
+ <label>Search accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
  {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong></div>):'No matching accounts'}</section>
  <section><h2>Authentication policy</h2>Under this draft, new users would enrol at first login. Existing supplier invitation links remain unchanged.
  <label>Grace period <select value={days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} {d===1?'day':'days'}</option>)}</select></label>
- <label>Reason for change <input value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></label>
- <button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
- {sim&&<aside>{groups.Pending.length} pilot accounts would be restricted after {days} days if still unenrolled. No access has changed.</aside>}
- <p>Verify your session before saving. Activation is unavailable during the pilot.</p></section></>}
+ <label>Reason for change <textarea rows={3} style={{display:'block',width:'100%',boxSizing:'border-box',padding:12,borderRadius:8,border:'1px solid #baccdd',font:'inherit',marginTop:6}} value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></label>
+ <button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!optional||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
+ {sim&&<aside>{groups.Pending.length} accounts would be restricted after {days} days if still unenrolled. No access has changed.</aside>}
+ <p>{!strong&&'Verify your session before saving. '}{optional?'Saving a draft does not activate enforcement.':'Enforcement is active.'}</p></section></>}
  {tab==='Activity'&&<section><h2>My security activity</h2>{!history.length&&'No pilot events recorded.'}{history.map((x,i)=><p key={i}>{new Date(x.created_at).toUTCString()} · {({request:'Recovery requested',cancel:'Request cancelled',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',draft:'Policy draft saved'})[x.kind]} {x.reason}</p>)}</section>}
  <div role="status">{busy?'Working…':msg}</div></main>
 }
