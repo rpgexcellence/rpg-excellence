@@ -1,4 +1,6 @@
 "use server";
+import {inPilot,pilotDestination} from '../../../lib/mfa-pilot';
+
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -14,7 +16,7 @@ export async function signIn(formData) {
   const password = formData.get("password");
   const next = safeNext(formData.get("next"));
 
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data,error } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
@@ -23,7 +25,7 @@ export async function signIn(formData) {
     loginError(error.message,next);
   }
 
-  redirect(next);
+  redirect(pilotDestination(data.user,next));
 }
 
 export async function signUp(formData) {
