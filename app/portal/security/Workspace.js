@@ -1,3 +1,4 @@
+import RpgSignInFrame from '../../../components/RpgSignInFrame';
 import {redirect,notFound} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {createClient} from '../../../lib/supabase/server';
@@ -94,5 +95,6 @@ export default async function Page({searchParams,challengeOnly=false}){
  const {data:history,error}=!challenge&&strong?await db.from(table).select('kind,created_at,days,reason').eq('actor',user.id).order('created_at',{ascending:false}).limit(30):{data:[]};
  const {data:draft,error:draftError}=admin?await db.from(table).select('days,reason').eq('kind','draft').order('created_at',{ascending:false}).limit(1).maybeSingle():{};
  if(error||draftError)throw Error('Security history unavailable');
- return <Security change={change} identity={user.id} email={user.email} admin={admin} rows={rows} strong={strong} history={history} draft={draft} next={next.startsWith('/portal')?next:'/portal'} challenge={challenge} optional={state==='optional'} factors={verified(user).map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))}/>;
+ const content=<Security standalone={challengeOnly} change={change} identity={user.id} email={user.email} admin={admin} rows={rows} strong={strong} history={history} draft={draft} next={next.startsWith('/portal')?next:'/portal'} challenge={challenge} optional={state==='optional'} factors={verified(user).map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))}/>;
+ return challengeOnly ? <RpgSignInFrame verification title="Complete your sign-in" introduction="Use your authenticator app to verify your identity.">{content}</RpgSignInFrame> : content;
 }
