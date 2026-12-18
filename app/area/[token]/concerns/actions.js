@@ -1,4 +1,5 @@
 "use server";
+import {enqueue,processDue} from "../../../../lib/communication-server";
 import {
   prepareIncidentPhoto,
   storeIncidentPhoto,
@@ -60,6 +61,14 @@ export async function reportZoneConcern(_state, fd) {
         p_contact: contact,
       }),
     );
+    // Route only the saved report, using the organisation resolved from the QR token.
+    // A dispatch failure must never turn a saved report into a request to resubmit.
+    try {
+      await enqueue(admin,zone.organization_id,result.id);
+      await processDue(admin,result.id);
+    } catch {
+      console.error("QR incident notification routing failed",result.id);
+    }
     let photoAttached = false,
       photoWarning = "";
     if (photoFile?.size) {
@@ -83,7 +92,7 @@ export async function reportZoneConcern(_state, fd) {
     }
     return {
       reference: result.reference,
-      aviationNotice: aviation?"Aviation details recorded for review. No aviation alert was sent.":"",
+      aviationNotice: aviation?"Aviation details recorded for review. Internal alerts depend on site settings.":"",
       receipt: ticket.receipt,
       photo_attached: photoAttached,
       photo_warning: photoWarning,
