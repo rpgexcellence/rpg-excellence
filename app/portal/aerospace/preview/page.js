@@ -1,5 +1,6 @@
 "use client";
-import {useState,useEffect} from "react";
+import {useSearchParams} from "next/navigation";
+import {Suspense,useState,useEffect} from "react";
 import art from "./aviation.module.css";
 import Personnel,{Checks} from "./Personnel";
 import {classify,due} from "../../../../lib/aviation-roles.mjs";
@@ -22,17 +23,22 @@ const periods=["All","Overdue","Today","Next 30 days","Later","Undated"];
 const profiles=["Integrated","AS9100","UK Part 21G","UK Part 21J","UK Part 145","EASA Part 21G","EASA Part 21J","EASA Part 145","Part-IS"];
 const button={padding:"8px 12px",border:"1px solid #bcd0e2",background:"#f5f9fc",color:"#183e62",cursor:"pointer",borderRadius:4,fontWeight:700};
 export default function Preview(){
- const [test,setTest]=useState(null);
- useEffect(()=>{setTest(new URLSearchParams(window.location.search).get("mode")==="test")},[]);
- return test===null?<p>Loading dashboard…</p>:<Portfolio test={test}/>;
+ return <Suspense fallback={<p>Loading dashboard…</p>}><HubRoute/></Suspense>;
 }
-function Portfolio({test}){
+function HubRoute(){
+ const params=useSearchParams();
+ const test=params.get("mode")==="test";
+ const index=Number(params.get("workspace")??-1);
+ const active=Number.isInteger(index)&&index>=0&&index<modules.length?index:-1;
+ return <Portfolio key={test?"test":"live"} test={test} active={active}/>;
+}
+function Portfolio({test,active}){
 const [manager,setManager]=useState(null);
 useEffect(()=>{
  if(test)getTestManager().then(setManager).catch(()=>setManager(null));
 },[test]);
 const sources=test?exampleSources:liveSources;
-const [active,A]=useState(-1),[profile,P]=useState("Integrated"),[search,Q]=useState(""),[period,setPeriod]=useState("All");
+const [profile,P]=useState("Integrated"),[search,Q]=useState(""),[period,setPeriod]=useState("All");
 const [sourcesChosen,setSources]=useState([]),[statuses,setStatuses]=useState([]);
 const [clock,setClock]=useState(0);
 const [snapshot,setSnapshot]=useState(null),[revision,refresh]=useState(0);
@@ -59,7 +65,7 @@ useEffect(()=>{
  .catch(()=>{if(!cancelled)setSnapshot({active,error:true})});
  return ()=>{cancelled=true};
 },[active,revision]);
-useEffect(()=>{const sync=()=>{const n=Number(new URLSearchParams(window.location.search).get("workspace")??-1);if(Number.isInteger(n)&&n>=-1&&n<modules.length){A(n);Q("");setPeriod("All");setSources([]);setStatuses([])}};sync();window.addEventListener("popstate",sync);const timer=setInterval(()=>{const n=Number(new URLSearchParams(window.location.search).get("workspace")??-1);if(Number.isInteger(n)&&n>=-1&&n<modules.length&&n!==active)sync()},250);return()=>{clearInterval(timer);window.removeEventListener("popstate",sync)}},[active]);
+useEffect(()=>{Q("");setPeriod("All");setSources([]);setStatuses([])},[active]);
 const [liveSupplierSnapshot,setSupplierSnapshot]=useState(null),[supplierError,setSupplierError]=useState(false);
 useEffect(()=>{if(test)return;if(active!==9&&active!==-1)return;let cancelled=false;setSupplierSnapshot(null);setSupplierError(false);getAviationSuppliers().then(data=>{if(!cancelled)setSupplierSnapshot(data)}).catch(()=>{if(!cancelled)setSupplierError(true)});return()=>{cancelled=true}},[active]);
 const [liveAuditData,setAuditData]=useState(null),[auditError,setAuditError]=useState(false);
@@ -112,7 +118,7 @@ const cards=dashboard?[
  ["Verified supplier approvals",regulatoryRows&&liveCount,9],
  ["Authorisations due",peopleData&&duePersonnel.length,7]
 ]:periods.map(key=>[key,results.some(r=>r.rows)?count(matches,key):null,active]);
-function go(i){window.history.pushState(null,"",(test?"?mode=test&workspace=":"?workspace=")+i);A(i);Q("");setPeriod("All");setSources([]);setStatuses([])}
+function go(i){window.history.pushState(null,"",(test?"?mode=test&workspace=":"?workspace=")+i)}
 return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"}}>
 <header className={s.hero+" "+art.banner} style={scene(imagery[active])}>
 <div><span>Aerospace, Aviation & Defence Assurance Hub · ADMIN PILOT</span>
