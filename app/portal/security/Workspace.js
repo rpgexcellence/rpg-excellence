@@ -1,3 +1,4 @@
+import {recover} from './recovery';
 import RpgSignInFrame from '../../../components/RpgSignInFrame';
 import {redirect,notFound} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -26,6 +27,14 @@ async function change(input){
  const factors=verified(user);
  const mfa=client.auth.mfa;
  const fail=error=>({error});
+ if(op==='recovery'){
+  try{
+   const admin=strong&&['approve','decline'].includes(input.action)&&!!(await getPortalAccess(user)).platformAdministrator;
+   const result=await recover({client,user,db,strong,factors,admin},{...input,op:input.action});
+   revalidatePath('/portal/security');
+   return result;
+  }catch{return fail('Unable to confirm recovery. Check your inbox or refresh before retrying.')}
+ }
  async function record(kind,extra={}){
   const {error}=await db.from(table).insert({actor:user.id,kind,...extra});
   revalidatePath('/portal/security');
@@ -33,7 +42,11 @@ async function change(input){
  }
  if(op==='activate'||op==='rollback'){
   if(!strong||!(await getPortalAccess(user)).platformAdministrator||typeof reason!=='string'||!reason.trim()||reason.length>300||typeof input.expected!=='string')return fail('Verify your administrator session and enter a reason.');
-  if(op==='activate'&&(state!=='optional'||factors.length<2||!input.simulated))return fail('Check the impact and register a backup authenticator first.');
+  if(op==='activate'&&(state!=='optional'||!factors.length||!input.simulated))return fail('Check the impact and register a backup authenticator first.');
+  if(op==='activate'&&factors.length<2){
+   const {data:backup}=await db.from('rpg_recovery').select('emergency,address,phase').eq('account',user.id).maybeSingle();
+   if(!backup?.address||!backup.emergency||backup.phase!=='idle'||backup.address===user.email.toLowerCase())return fail('Verify a recovery email and save your emergency code.');
+  }
   const {error}=await db.rpc('rpg_manage_mfa_policy',{operation:op,administrator:user.id,expected:input.expected,justification:reason.trim()});
   if(error)return fail('Could not confirm the policy change. Reload and check the draft and recovery requests.');
   revalidatePath('/portal/security');
@@ -43,10 +56,7 @@ async function change(input){
   if(state!=='optional'||!strong||!(await getPortalAccess(user)).platformAdministrator||![0,1,3,7,14].includes(days)||typeof reason!=='string'||!reason.trim()||reason.length>300)return fail('Verify your session and enter a reason to save a draft.');
   return record('draft',{days,reason:reason.trim()});
  }
- if(op==='request'||op==='cancel'){
-  if(!factors.length)return fail('No enrolled authenticator.');
-  return record(op);
- }
+
  if(op==='add'){
   if(factors.length>=2||(!strong&&factors.length))return fail('Verify an existing authenticator first.');
   const {data,error}=await mfa.enroll({factorType:'totp',issuer:'RPG Excellence',friendlyName:'RPG '+crypto.randomUUID().slice(0,8)});
@@ -102,10 +112,16 @@ export default async function Page({searchParams,challengeOnly=false}){
  const {data:policy,error:policyError}=admin?await db.rpc('rpg_manage_mfa_policy',{operation:'status',administrator:null,expected:null,justification:null}):{};
  if(policyError)throw Error('Policy unavailable');
  const restricted=u=>!!policy?.activated_at&&!verified(u).length&&(Date.parse(u.created_at)>=Date.parse(policy.activated_at)||Date.now()>=Date.parse(policy.activated_at)+86400000*policy.grace_days);
- const rows=users.map(u=>({restricted:restricted(u),email:u.email||'Account '+u.id.slice(0,8),total:verified(u).length,request:requests.get(u.id)||false}));
+ const {data:own,error:readError}=await db.from('rpg_recovery').select('address,emergency,phase').eq('account',user.id).maybeSingle();
+ if(readError)throw Error('Recovery unavailable');
+ const recovery={phase:own?.phase||'idle',ready:!!(own?.emergency&&own.address),mask:strong&&own?.address?own.address[0]+'•••@'+own.address.split('@').pop():''};
+ const {data:queue,error:queueError}=admin?await db.from('rpg_recovery').select('account,revision').eq('phase','review'):{data:[]};
+ if(queueError)throw Error('Review unavailable');
+ const reviews=new Map(queue.map(x=>[x.account,x.revision]));
+ const rows=users.map(u=>({review:admin&&u.id!==user.id&&reviews.has(u.id)?{target:u.id,revision:reviews.get(u.id)}:null,restricted:restricted(u),email:u.email||'Account '+u.id.slice(0,8),total:verified(u).length,request:requests.get(u.id)||false}));
  const {data:history,error}=!challenge&&strong?await db.from(table).select('kind,created_at,days,reason').eq('actor',user.id).order('created_at',{ascending:false}).limit(30):{data:[]};
  const {data:draft,error:draftError}=admin?await db.from(table).select('id,days,reason').eq('kind','draft').order('created_at',{ascending:false}).limit(1).maybeSingle():{};
  if(error||draftError)throw Error('Security history unavailable');
- const content=<Security policy={policy} standalone={challengeOnly} change={change} identity={user.id} email={user.email} admin={admin} rows={rows} strong={strong} history={history} draft={draft} next={next.startsWith('/portal')?next:'/portal'} challenge={challenge} optional={state==='optional'} factors={verified(user).map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))}/>;
+ const content=<Security recovery={recovery} policy={policy} standalone={challengeOnly} change={change} identity={user.id} email={user.email} admin={admin} rows={rows} strong={strong} history={history} draft={draft} next={next.startsWith('/portal')?next:'/portal'} challenge={challenge} optional={state==='optional'} factors={verified(user).map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))}/>;
  return challengeOnly ? <RpgSignInFrame verification title="Complete your sign-in" introduction="Use your authenticator app to verify your identity.">{content}</RpgSignInFrame> : content;
 }
