@@ -13,7 +13,7 @@ const measureOwners=["Compliance Monitoring Manager","Safety Manager","Complianc
 function State({state,children}){return <span className={c.amState} data-tone={state}>{children||stateLabel[state]}</span>}
 export default function Executive({go,profile,onProfile,profiles,organization,test,allAudits,refresh,onRefresh, ...props}){
  const [chosen,pick]=useState(null),[seriesIndex,select]=useState(1),[month,setMonth]=useState(""),[span,setSpan]=useState(12);
- const {cards,series,decisions}=measures(props);
+ const {cards,series,decisions}=measures({...props,test});
  const position=aggregatePosition(cards);
  const issues=[...position.critical,...position.attention];
  const focus=cards[chosen],points=series[seriesIndex];

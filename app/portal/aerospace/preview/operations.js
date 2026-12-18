@@ -2,6 +2,33 @@
 import {pilotContext} from "./access";
 import {incidentContext,loadIncidentRegister} from "../../../../lib/incidents";
 import {scope,sources,selectEvidence} from "./evidence.mjs";
+import {projectOccurrence,emailEvidence} from "./occurrence-model.mjs";
+
+// IDs are derived only from the already-authorised incident register (tenant + case policy).
+async function occurrenceMetadata(ctx,rows){
+ const names=new Map(),communications=new Map(),ids=rows.map(r=>r.id),personIds=[...new Set(rows.map(r=>r.investigator_person_id).filter(Boolean))];
+ for(let start=0;start<personIds.length;start+=100){
+  const {data,error}=await ctx.admin.from("organization_people").select("id,first_name,last_name").eq("organization_id",ctx.organization.id).in("id",personIds.slice(start,start+100));
+  if(!error)for(const p of data||[])names.set(p.id,[p.first_name,p.last_name].filter(Boolean).join(" "));
+ }
+ const runs=[]; const legacy=new Map();const receipts=new Map();let available=true;
+ async function paged(make,fn){for(let offset=0;;offset+=500){const {data,error}=await make().range(offset,offset+499);if(error||!data)return false;for(const r of data)fn(r);if(data.length<500)return true}}
+ try{
+  for(let start=0;start<ids.length;start+=100){const group=ids.slice(start,start+100);
+   const ok=await paged(()=>ctx.admin.from("communication_runs").select("id,incident_id,communication_rules!inner(organization_id,event_key)").eq("communication_rules.organization_id",ctx.organization.id).eq("communication_rules.event_key","aviation").in("incident_id",group).order("id"),r=>runs.push(r));
+   const ev=await paged(()=>ctx.admin.from("incident_events").select("id,incident_id,event_data").eq("organization_id",ctx.organization.id).eq("event_type","aviation_notification").in("incident_id",group).order("id"),r=>legacy.set(r.incident_id,[...(legacy.get(r.incident_id)||[]),r.event_data]));
+   if(!ok||!ev)available=false;
+  }
+  const mapped=new Map(runs.map(r=>[r.id,r.incident_id]));
+  for(let start=0;start<runs.length;start+=100){const group=runs.slice(start,start+100).map(r=>r.id);
+   const ok=await paged(()=>ctx.admin.from("communication_receipts").select("run_id,stage,person_id,roles,accepted").in("run_id",group).order("run_id").order("stage").order("person_id"),r=>{const id=mapped.get(r.run_id);if(id)receipts.set(id,[...(receipts.get(id)||[]),r])});
+   if(!ok)available=false;
+  }
+ }catch{available=false}
+ for(const id of ids){const summary=emailEvidence(receipts.get(id),legacy.get(id));communications.set(id,{...summary,available:available&&summary.available,configuredRun:runs.some(r=>r.incident_id===id)})}
+ return {names,communications,mine:ctx.person?.id};
+}
+
 
 export async function getOperations(workspace){
   if(!Number.isInteger(workspace))throw new Error("Invalid workspace");
@@ -13,11 +40,12 @@ export async function getOperations(workspace){
     try {
       if(!access.workspaceGroups?.includes(group))return {i,error:true};
       const rows=[];
+      let incidentCtx=null;
       const ownerField=["assessment_owner_person_id","assessor_person_id","owner_person_id",null,"maintenance_owner_person_id","change_owner_person_id"][i];
       if(i===3){
-        const ctx=await incidentContext();
-        if(ctx.organization.id!==org.id)return {i,error:true};
-        for(const row of await loadIncidentRegister(ctx))rows.push(row);
+        incidentCtx=await incidentContext();
+        if(incidentCtx.organization.id!==org.id)return {i,error:true};
+        for(const row of await loadIncidentRegister(incidentCtx))rows.push(row);
       }else{
         const columns=[...new Set(["id",ref,title,status,date,ownerField,i===5?"risk_level":null,...(i===2?["standard","document_type"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
         for(;;){
@@ -50,6 +78,7 @@ export async function getOperations(workspace){
       }
       const evidence=selectEvidence(rows,i,workspace);
       const originals=new Map(rows.map(row=>[i+"-"+row.id,row]));
+      const occMeta=i===3&&workspace===5?await occurrenceMetadata(incidentCtx,evidence.map(e=>originals.get(e.key)).filter(Boolean)):null;
       const names=new Map();
       const stats=new Map();
       if(workspace===-1&&[0,1].includes(i)){
@@ -97,7 +126,8 @@ export async function getOperations(workspace){
         const av=i===3&&(item.intake_details?.aviation||item.intake_details?.reported_aviation);
         const rule=i===3?[item.regulatory_authority||av?.authority,item.regulatory_reference,av?.finding,item.intake_details?.reported_aviation?"Reporter supplied · unverified":null].filter(Boolean).join(" · "):item.standard;
         const executive=workspace!==-1?null:i===3?{deadline:item.regulatory_due_at||item.intake_details?.aviation?.due,reported:item.regulatory_reported_at,decision:item.regulatory_decision,checkpoint:item.intake_details?.aviation?.decision}:i===5?{risk:item.risk_level}:stats.get(item.id);
-        return {...e,executive,owner:names.get(item[ownerField])||null,rule:typeof rule==="string"?rule:null};
+        const occurrence=i===3&&[-1,5].includes(workspace)?projectOccurrence(item,{mine:!!occMeta?.mine&&item.investigator_person_id===occMeta.mine,owner:occMeta?.names.get(item.investigator_person_id)||null,communication:occMeta?.communications.get(item.id)||null}):null;
+        return {...e,executive,occurrence,owner:occurrence?.owner||names.get(item[ownerField])||null,rule:typeof rule==="string"?rule:null};
       })};
     }catch{return {i,error:true};}
   }));
