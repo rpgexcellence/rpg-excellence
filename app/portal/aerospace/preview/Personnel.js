@@ -50,11 +50,16 @@ export default function Personnel({data,refresh}){
  const visible=positions.filter(r=>(!categories.length||categories.includes(groups[r.group]))&&(!filters.length||filters.includes(r.status))&&matches([r.name,r.duty,...r.list.map(a=>name(a.person_id))])&&(tab!==0||predicate(r)));
  const rows=entries.filter(a=>matches([a.label,name(a.person_id),...a.standards_scope||[]])&&(!categories.length||categories.includes(groups[lookup(a.function_key)?.group]||"Shared roles"))&&(!filters.length||filters.includes(a.state))&&predicate(a));
  const launch=(key,a)=>{M("");E({key,a,person:a?.person_id||preferred||""})};
- const change=async e=>{
+ const change=async (e,markApplicable=false)=>{
   e.preventDefault();if(busy)return;
   B(true);M("");
   try{
-   const payload=new FormData(e.currentTarget);
+   const payload=markApplicable?new FormData():new FormData(e.currentTarget);
+   if(markApplicable){
+    payload.set("mode","coverage");
+    payload.set("role",edit.key);
+    payload.set("applicability","Applicable");
+   }
    const files=payload.getAll("attachment").filter(f=>f.name);
    if(files.length>10||files.reduce((n,f)=>n+f.size,0)>4000000){M("Choose up to 10 files totalling at most 4 MB per save.");return}
    const response=await fetch("/portal/aerospace/preview/coverage",{
@@ -65,6 +70,11 @@ export default function Personnel({data,refresh}){
     if(response.status===413)M("Evidence is too large. Reduce the file size and retry.");
     else if(response.redirected||response.status===401||result?.error==="MFA required")M("Sign in and verify your session again before saving.");
     else M(result?.error||"Save not confirmed (HTTP "+response.status+"). Check the register before retrying.");
+    return;
+   }
+   if(markApplicable){
+    try{await refresh();M("Position marked applicable. Review your entries and save the assignment.");}
+    catch{M("Applicability saved. Reload the register before saving the assignment.");}
     return;
    }
    E(null);S([]);M("Saved. Updating coverage…");
@@ -115,6 +125,11 @@ export default function Personnel({data,refresh}){
  </section>
  {edit&&<dialog className={c.dialog} ref={d=>{if(d&&!d.open)d.showModal()}} onCancel={e=>{e.preventDefault();if(!busy){E(null);M("")}}}>
  <form onSubmit={change}><h2>{edit.keys?"Review applicability":lookup(edit.key).name}</h2>
+ {!edit.keys&&settings(edit.key).applicability!=="Applicable"&&<fieldset style={{background:"#fff7df",padding:14}}>
+ <legend>Position applicability · {settings(edit.key).applicability}</legend>
+ <p>To propose or authorise this appointment, confirm that {lookup(edit.key).name} applies to your organisation. This saves applicability separately and keeps your form open. You can still suspend, expire or withdraw an appointment.</p>
+ <button type="button" disabled={busy} onClick={e=>change(e,true)}>Mark position applicable</button>
+ </fieldset>}
  {edit.keys?<><input type="hidden" name="mode" value="coverage"/>{edit.keys.map(k=><div key={k}><input type="hidden" name="role" value={k}/>{lookup(k).name}</div>)}
  <label>Applicability<select name="applicability" required defaultValue={edit.keys.length===1?settings(edit.keys[0]).applicability:""}><option value="">Choose…</option>{["Review","Applicable","Excluded"].map(x=><option key={x}>{x}</option>)}</select></label>
  {edit.keys.length===1&&<label>Required competence<textarea name="requirement" maxLength={1000} defaultValue={settings(edit.keys[0]).requirement}/></label>}
