@@ -1,5 +1,6 @@
 "use client";
 import Executive from "./Executive";
+import Occurrence from "./Occurrence";
 import {matchesFramework,frameworks} from "./executive-metrics.mjs";
 import {useSearchParams} from "next/navigation";
 import {Suspense,useState,useEffect,useRef} from "react";
@@ -139,6 +140,7 @@ const cards=periods.map(key=>[key,results.some(r=>r.rows)?count(matches,key):nul
 function go(i){window.scrollTo(0,0);window.history.pushState(null,"",(test?"?mode=test&workspace=":"?workspace=")+i)}
 const sorted=list=>[...list].sort((a,b)=>(a.due||"z").localeCompare(b.due||"z"));
 const ready=results.some(r=>Array.isArray(r.rows));
+if(active===5)return <Occurrence key={test?"test-occurrences":"live-occurrences"} data={data} rows={rows} test={test} go={go} onRefresh={()=>refresh(x=>x+1)}/>;
 function show(band){
  Q("");setPeriod(band);setSources([]);setStatuses([]);setColumns({});setPicker(null);
  const el=document.getElementById("hub-register");el?.focus();el?.scrollIntoView();

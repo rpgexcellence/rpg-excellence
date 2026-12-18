@@ -1,4 +1,5 @@
 import {scope, selectEvidence, sources} from "./evidence.mjs";
+import {projectOccurrence} from "./occurrence-model.mjs";
 
 export const asOf="2026-12-14";
 export const testAudit={
@@ -54,6 +55,9 @@ export function exampleSnapshot(active){
     "TEST-MOC-01":{risk:"high"},
     "TEST-OCC-02":{deadline:"2026-12-09T12:00Z",reported:"2026-12-09T10:00Z"}
   };
-  for(const result of results)for(const r of result.rows)r.executive=demo[r.reference];
+  for(const result of results)for(const r of result.rows){
+    r.executive=demo[r.reference];
+    if(r.source===3){const first=r.reference==="TEST-OCC-01";r.occurrence=projectOccurrence({reference:r.reference,title:r.title,status:r.status,report_type:first?"near_miss":"incident",occurred_at:first?"2026-12-13T14:30:00Z":"2026-12-08T10:00:00Z",triaged_at:asOf,criticality:first?"high":"medium",regulatory_authority:first?"UK CAA":"EASA",regulatory_decision:"required",regulatory_due_at:first?"2026-12-15T14:30:00Z":"2026-12-09T12:00:00Z",regulatory_reported_at:first?null:"2026-12-09T10:00:00Z",regulatory_reference:first?"":"DEMO-RECEIPT"},{owner:"Fictional investigator",mine:true,communication:{accepted:first?0:1,unconfirmed:0,missing:0,available:true,records:first?0:1}});}
+  }
   return {results,name:"TEST · Fictional aerospace portfolio",today:asOf,active};
 }

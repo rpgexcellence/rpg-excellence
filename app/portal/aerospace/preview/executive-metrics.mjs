@@ -1,13 +1,14 @@
+import {isExercise,occurrenceTimeliness} from "./occurrence-model.mjs";
 export const closed=r=>/^(closed|completed|cancelled|withdrawn|archived|superseded|obsolete|retired)$/i.test(r.status);
 export const grade=f=>String(f.aviation_grade||"").toLowerCase().match(/^(?:level[ _-]?|l)?([12])$/)?.[1];
 const sum=(rows,key)=>rows.reduce((n,r)=>n+(r.executive?.[key]||0),0);
 const date=x=>String(x||"").slice(0,10);
-export function measures({rows,audits,findings,actions,people,suppliers,currentApproval,currentPerson,day,now}){
+export function measures({rows,audits,findings,actions,people,suppliers,currentApproval,currentPerson,day,now,test=false}){
  const source=i=>rows.filter(r=>r.source===i);
- const assessments=source(0), risks=source(1).filter(r=>!closed(r)), incidents=source(3);
+ const assessments=source(0), risks=source(1).filter(r=>!closed(r)), incidents=source(3).filter(r=>test||!isExercise(r));
  const grades=findings.filter(f=>["1","2"].includes(grade(f)));
- const eligible=incidents.filter(r=>{const x=r.executive||{};return x.decision!=="not_required"&&x.checkpoint!=="Assessed as not reportable"&&Number.isFinite(Date.parse(x.deadline))&&(x.reported||Date.parse(x.deadline)<=now)});
- const reports=eligible.map(r=>({...r,when:r.executive.deadline,pass:Date.parse(r.executive.reported)<=Date.parse(r.executive.deadline)}));
+ const eligible=incidents.filter(r=>!r.occurrence).filter(r=>{const x=r.executive||{};return x.decision!=="not_required"&&x.checkpoint!=="Assessed as not reportable"&&Number.isFinite(Date.parse(x.deadline))&&(x.reported||Date.parse(x.deadline)<=now)});
+ const reports=[...occurrenceTimeliness(incidents,now,test),...eligible.map(r=>({...r,when:r.executive.deadline,pass:Date.parse(r.executive.reported)<=Date.parse(r.executive.deadline)}))];
  const programme=audits.filter(a=>!/^(cancelled|withdrawn)$/i.test(a.status)&&a.planned_end_at&&(date(a.planned_end_at)<day||a.actual_end_at&&date(a.actual_end_at)<=day)).map(a=>({...a,when:a.planned_end_at,pass:!!a.actual_end_at&&date(a.actual_end_at)<=date(a.planned_end_at)}));
  const ids=new Set(findings.map(f=>f.linked_rca_case_id));
  const capa=(actions||[]).filter(a=>ids.has(a.case_id)&&a.selection_status!=="rejected"&&a.verified_at&&["effective","ineffective","partially_effective","not_effective"].includes(a.effectiveness_result)).map(a=>({...a,when:a.verified_at,pass:a.effectiveness_result==="effective"}));
@@ -29,7 +30,9 @@ export function measures({rows,audits,findings,actions,people,suppliers,currentA
  metric("Regulatory evidence",0,assessments,sum(assessments,"pass"),assessments.every(r=>r.executive?.total)?sum(assessments,"total"):0,"Applicable recorded answers scoring 5 with evidence. This is not a compliance determination.",true);
  metric("Residual safety risks",1,risks,sum(risks,"pass"),risks.every(r=>r.executive?.total&&!r.executive.unknown)?sum(risks,"total"):0,"High or unacceptable hazards in active aviation risk assessments.");
  metric("Level 1 & 2 findings",10,findings,grades.filter(f=>!closed(f)).length,findings.every(f=>closed(f)||grade(f))?findings.length:0,"Open graded findings · "+findings.filter(f=>!closed(f)&&grade(f)==="1").length+" level 1 · "+findings.filter(f=>!closed(f)&&grade(f)==="2").length+" level 2 · "+(findings.length-grades.length)+" ungraded");
- rate("Reporting on time",5,reports,"Reported by the recorded deadline. Includes missed deadlines.");
+ const reportingGaps=incidents.filter(r=>r.occurrence&&(r.occurrence.decision==="not_assessed"||r.occurrence.decision==="required"&&(!r.occurrence.deadline||r.occurrence.partialSubmission))).length;
+ rate("Reporting on time",5,reports,"Recorded submission timestamp and reference by the recorded deadline, among elapsed or submitted obligations. Includes missed deadlines. "+reportingGaps+" occurrence(s) have unresolved reporting evidence. Explicit exercise tags excluded in live mode.");
+ if(reportingGaps&&cards.at(-1).state==="good"){cards.at(-1).state="watch";cards.at(-1).value+="*";}
  rate("CAPA effectiveness",10,capa,"Verified effective among evaluated actions linked to audit findings.");
  rate("Audit delivery",2,programme,"Completed by planned end date among elapsed or finished audits.");
  rate("Current authorisations",7,staff,"Current share of recorded, non-withdrawn authorisations.");
