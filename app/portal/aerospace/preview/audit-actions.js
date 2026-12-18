@@ -17,7 +17,7 @@ export async function getAviationAuditSnapshot(){
  }
  const [audits,findings]=await Promise.all([
  read("internal_audits","id,audit_reference,title,status,planned_start_at,planned_end_at,actual_end_at,internal_audit_selected_standards(internal_audit_standard_catalogue(display_name))"),
- read("internal_audit_findings","id,audit_id,finding_reference,aviation_grade,title,status,agreed_date,closure_verified,linked_rca_case_id")
+ read("internal_audit_findings","id,audit_id,finding_reference,process_area,aviation_grade,title,status,agreed_date,closure_verified,linked_rca_case_id")
  ]);
  const aviation=audits.filter(a=>(a.internal_audit_selected_standards||[]).some(s=>/AS\s*91(?:00|10|20)|(?:UK|EASA|EU|FAA).*Part\s*(?:21|145)|Part[- ]IS|AQAP|MAA|DAOS|MAOS/i.test(s.internal_audit_standard_catalogue?.display_name||"")));
  const ids=new Set(aviation.map(a=>a.id));
