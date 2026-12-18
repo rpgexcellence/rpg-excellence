@@ -2,7 +2,7 @@
 import Executive from "./Executive";
 import {matchesFramework,frameworks} from "./executive-metrics.mjs";
 import {useSearchParams} from "next/navigation";
-import {Suspense,useState,useEffect} from "react";
+import {Suspense,useState,useEffect,useRef} from "react";
 import art from "./aviation.module.css";
 import Personnel,{Checks} from "./Personnel";
 import {classify,due} from "../../../../lib/aviation-roles.mjs";
@@ -73,7 +73,7 @@ useEffect(()=>{
  .catch(()=>{if(!cancelled)setSnapshot({active,error:true})});
  return ()=>{cancelled=true};
 },[active,revision]);
-useEffect(()=>{Q("");setPeriod("All");setSources([]);setStatuses([])},[active]);
+useEffect(()=>{Q("");setPeriod("All");setSources([]);setStatuses([]);setColumns({});setPicker(null)},[active]);
 const [liveSupplierSnapshot,setSupplierSnapshot]=useState(null),[supplierError,setSupplierError]=useState(false);
 useEffect(()=>{if(test)return;if(active!==9&&active!==-1)return;let cancelled=false;setSupplierSnapshot(null);setSupplierError(false);getAviationSuppliers().then(data=>{if(!cancelled)setSupplierSnapshot(data)}).catch(()=>{if(!cancelled)setSupplierError(true)});return()=>{cancelled=true}},[active,revision]);
 const [liveAuditData,setAuditData]=useState(null),[auditError,setAuditError]=useState(false);
@@ -86,6 +86,7 @@ const auditData=test?testAudit:liveAuditData;
 const personnelToday=peopleData?.asOf;
 const personnel=new Map((peopleData?.people||[]).map(p=>[p.id,p]));
 const duePersonnel=(peopleData?.authorizations||[]).filter(a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"&&due(a,personnelToday));
+const [columns,setColumns]=useState({}),[picker,setPicker]=useState(null);
 const back=<button style={button} onClick={()=>go(-1)}>← Aerospace Hub</button>;
 if(!test&&active===7)return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"}}>{back}<header className={s.hero+" "+art.banner} style={scene(imagery[active])}><div><span>AEROSPACE · PERSONNEL ASSURANCE</span><h1>People &amp; Authorisations</h1><p>Review appointments, competence and coverage across aviation, aerospace and defence.</p></div></header>
 {peopleData?<Personnel data={peopleData} refresh={async()=>setPeopleData(await getAviationPeopleSnapshot())}/>:<p role="status">{peopleError?"Personnel records unavailable":"Loading personnel records…"}</p>}</div>;
@@ -116,7 +117,22 @@ const reportingDay=now?new Date(now).toISOString().slice(0,10):data?.today;
 const bandFor=row=>bucket(row.due,reportingDay,now);
 const results=data?.results||[];
 const rows=results.flatMap(r=>r.rows||[]);
-const matches=rows.filter(r=>(!sourcesChosen.length||sourcesChosen.includes(sources[r.source][6]))&&(!statuses.length||statuses.includes(r.status))&&[r.reference,r.title,r.status,r.owner,r.rule,sources[r.source][6]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+const headings=["Reference","Evidence","Owner / assessor","Standard / reference","Status","Due date","Timing","Source"];
+const colSelections={...columns,4:statuses,6:bands,7:sourcesChosen};
+function cell(r,i){
+ const source=sources[r.source][6];
+ return String([r.reference,r.title||source,r.owner,r.rule,r.status,i===5&&formatDate(r.due),i===6&&bandFor(r),source][i]||"—");
+}
+function applyColumn(i,values){
+ if(i===4)setStatuses(values);
+ else if(i===6)setBands(values);
+ else if(i===7)setSources(values);
+ else setColumns(prev=>({...prev,[i]:values}));
+ setPicker(null);
+}
+const restrictions=headings.map((_,i)=>new Set(colSelections[i]));
+const matches=rows.filter(r=>restrictions.every((set,i)=>i===6||!set.size||set.has(cell(r,i)))&&
+ [r.reference,r.title,r.status,r.owner,r.rule,sources[r.source][6]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
 const count=(list,key)=>list.filter(r=>key==="All"||bandFor(r)===key).length;
 const filtered=matches.filter(r=>!bands.length||bands.includes(bandFor(r)));
 const cards=periods.map(key=>[key,results.some(r=>r.rows)?count(matches,key):null,active]);
@@ -124,16 +140,20 @@ function go(i){window.scrollTo(0,0);window.history.pushState(null,"",(test?"?mod
 const sorted=list=>[...list].sort((a,b)=>(a.due||"z").localeCompare(b.due||"z"));
 const ready=results.some(r=>Array.isArray(r.rows));
 function show(band){
- Q("");setPeriod(band);setSources([]);setStatuses([]);
+ Q("");setPeriod(band);setSources([]);setStatuses([]);setColumns({});setPicker(null);
  const el=document.getElementById("hub-register");el?.focus();el?.scrollIntoView();
 }
 function register(list,compact=false){
  return <div className={art.scroll}><table className={art.grid}>
- <thead><tr><th>Reference</th><th>{compact?"Action":"Evidence"}</th>{!compact&&<><th>Owner / assessor</th><th>Standard / reference</th><th>Status</th></>}<th>Due date</th><th>Timing</th>{!test&&<th>Source</th>}</tr></thead>
- <tbody>{list.map(r=><tr key={r.key}><th scope="row">{r.reference||"—"}</th><td>{r.title||sources[r.source][6]}{!compact&&<small>{sources[r.source][6]}</small>}</td>
+ <thead><tr>{compact?<><th>Reference</th><th>Action</th><th>Due date</th><th>Timing</th>{!test&&<th>Source</th>}</>:headings.map((name,i)=>
+ <th key={name} scope="col"><button type="button" className={art.colButton} aria-haspopup="dialog" data-active={!!colSelections[i]?.length} onClick={()=>setPicker(i)}>
+ {name}{colSelections[i]?.length?" ("+colSelections[i].length+")":""}
+ <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h14L10 8v5l-4 2V8Z" fill="currentColor"/></svg>
+ </button></th>)}</tr></thead>
+ <tbody>{list.map(r=><tr key={r.key}><th scope="row">{r.reference||"—"}</th><td>{r.title||sources[r.source][6]}</td>
  {!compact&&<><td>{r.owner||"—"}</td><td>{r.rule||"—"}</td><td>{r.status||"—"}</td></>}
  <td>{formatDate(r.due)}</td><td><span className={art.pill} data-band={bandFor(r)}>{bandFor(r)}</span></td>
- {!test&&<td><Link href={r.source===3?"/portal/incidents/"+r.key.slice(2):sharedLinks[routes[r.source]][0][1]}>Open ↗</Link></td>}</tr>)}</tbody></table></div>
+ {!test&&<td><Link href={r.source===3?"/portal/incidents/"+r.key.slice(2):sharedLinks[routes[r.source]][0][1]}>{compact?"Open":cell(r,7)} ↗</Link></td>}{test&&!compact&&<td>{cell(r,7)}</td>}</tr>)}</tbody></table></div>
 }
 return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"}}>
 <header className={s.hero+" "+art.banner} style={scene(imagery[active])}>
@@ -175,13 +195,14 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 <div className={art.tools}>
 <label>Search evidence<input value={search} onChange={e=>Q(e.target.value)} placeholder="Reference, title or status"/></label>
 
-<button onClick={()=>{P("Integrated");Q("");setPeriod("All");setSources([]);setStatuses([])}}>Reset filters</button>
+<button onClick={()=>{P("Integrated");Q("");setPeriod("All");setSources([]);setStatuses([]);setColumns({});setPicker(null)}}>Reset filters</button>
 {!test&&<button onClick={()=>refresh(x=>x+1)}>Refresh evidence</button>}</div>
 <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBlock:12}}>
-<Checks label="Evidence sources" options={results.filter(r=>!r.error).map(r=>sources[r.i][6])} values={sourcesChosen} change={setSources}/>
-{rows.length>0&&<Checks label="Record status" options={[...new Set(rows.map(r=>r.status).filter(Boolean))]} values={statuses} change={setStatuses}/>}</div>
+<span role="status">{filtered.length} of {rows.length} records</span>
+{headings.map((name,i)=>colSelections[i]?.length?<button type="button" key={name} aria-label={"Clear "+name} onClick={()=>applyColumn(i,[])}>{name} ({colSelections[i].length}) ×</button>:null)}</div>
+{picker!==null&&<ColumnPicker title={headings[picker]} values={colSelections[picker]||[]} options={[...new Set([...(picker===6?periods.slice(1):picker===5?sorted(rows).map(r=>cell(r,5)):rows.map(r=>cell(r,picker)).sort((a,b)=>a.localeCompare(b,"en",{numeric:true}))),...(colSelections[picker]||[])])]} onApply={v=>applyColumn(picker,v)} cancel={()=>setPicker(null)}/>}
 {results.some(r=>r.rows)&&!filtered.length&&<p>No matching records in available sources.</p>}
-{filtered.length>0&&register(sorted(filtered))}
+{register(sorted(filtered))}
 <p>Dates use UTC. A dash means the detail is unavailable in this view.</p></section>
 <section className={s.panel}><h2>Due dates by source</h2><div className={art.scroll}><table className={art.grid} style={{width:"100%",textAlign:"left"}}><thead><tr>{["Source",...periods].map(x=><th key={x}>{x}</th>)}</tr></thead>
 <tbody>{results.filter(r=>!sourcesChosen.length||sourcesChosen.includes(sources[r.i][6])).map(({i,error})=><tr key={i}><td>{test?sources[i][6]:<Link href={sharedLinks[routes[i]][0][1]}>{sources[i][6]}</Link>}</td>{periods.map(key=><td key={key}>{error?"—":count(matches.filter(r=>r.source===i),key)}</td>)}</tr>)}</tbody></table></div></section>
@@ -272,4 +293,22 @@ function RegisterBoard({audits,findings,day,suppliers,sources,results,people,due
  {entries.slice(0,all?entries.length:5).map((r,i)=><tr key={i}><th scope="row">{test?r.ref||"Example":<Link href={r.url}>{r.ref||"Open source"} ↗</Link>}</th><td>{r.title||"—"}</td><td>{r.status||"—"}</td><td>{formatDate(r.date)}</td></tr>)}</tbody></table></div>
  {entries.length>5&&<button className={art.more} onClick={()=>expand(!all)}>{all?"Show fewer":"View all "+entries.length}</button>}</>:<p>{entries?"No matching records.":"Register unavailable."}</p>}</section>
  </>
+}
+
+function ColumnPicker({title,values,options,onApply,cancel}){
+ const ref=useRef(null);
+ const [query,search]=useState(""),[draft,change]=useState(values);
+ useEffect(()=>{const d=ref.current;d.showModal();d.querySelector("input").focus();return ()=>d.close()},[]);
+ const visible=options.filter(x=>x.toLowerCase().includes(query.trim().toLowerCase()));
+ const ticks=new Set(draft);
+ return <dialog ref={ref} className={art.columnDialog} aria-label={"Filter "+title} onCancel={cancel}>
+ <h3>{title}</h3>
+ <input type="search" aria-label={"Search "+title} placeholder="Search values…" value={query} onChange={e=>search(e.target.value)}/>
+ <div><button type="button" disabled={!visible.length} onClick={()=>change([...new Set([...draft,...visible])])}>Select matching</button>
+ <button type="button" onClick={()=>change([])}>Clear selection</button></div>
+ <section>{!visible.length&&<p>No matching values</p>}
+ {visible.map(x=><label key={x}><input type="checkbox" checked={ticks.has(x)} onChange={()=>change(ticks.has(x)?draft.filter(v=>v!==x):[...draft,x])}/>{x}</label>)}</section>
+ <div><span role="status">{draft.length?draft.length+" selected":"All values"}</span>
+ <button type="button" onClick={cancel}>Cancel</button><button type="button" onClick={()=>onApply(draft)}>Apply</button></div>
+ </dialog>
 }
