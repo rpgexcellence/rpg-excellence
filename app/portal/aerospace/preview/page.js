@@ -1,4 +1,5 @@
 "use client";
+import Executive from "./Executive";
 import {useSearchParams} from "next/navigation";
 import {Suspense,useState,useEffect} from "react";
 import art from "./aviation.module.css";
@@ -148,22 +149,25 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 {test&&<details className={art.note}><summary>Read-only test data · 14 Dec 2026 UTC</summary>
 {manager&&<p><strong>{manager.site}</strong> · Accountable Manager (test) · {manager.email}</p>}
 <p>Read-only examples. No live records, emails or external reports. Dates are measured against the fixed test date.</p>
-{dashboard&&<p>With filters reset, each dashboard card should show 1. Of the two fictional suppliers, only one has a current verification. The six-source register should show 9 records including 2 overdue, 1 today, 2 within 30 days, 2 later and 2 undated. Open the specialist cards for audit, corrective action, personnel and supplier dates.</p>}</details>}
+{dashboard&&<p>With filters reset, each operational performance card should show 1. Of the two fictional suppliers, only one has a current verification. The six-source register should show 9 records including 2 overdue, 1 today, 2 within 30 days, 2 later and 2 undated. Open the specialist cards for audit, corrective action, personnel and supplier dates.</p>}</details>}
 {!test&&(!data?<p role="status">Loading evidence…</p>:data.error?<p role="alert">Evidence unavailable. Check access and organisation.</p>:results.filter(r=>r.error).map(r=><p role="alert" key={r.i}>{sources[r.i][6]} unavailable · excluded from totals</p>)) }
 {dashboard&&<>
-<div className={art.metrics}>{periods.slice(1).map((band,i)=><button key={band} disabled={!ready} data-band={band} onClick={()=>show(band)}><Icon i={i}/><span><strong>{ready?count(rows,band):"—"}</strong>{i===1?"Due today":band}</span></button>)}</div>
-<section className={art.box}><div className={art.head}><h2>Priorities</h2><button onClick={()=>show("All")}>View all {rows.length} records →</button></div>
-{rows.length?register(sorted(rows).slice(0,4),true):ready?<p>No matching evidence in available registers.</p>:null}</section>
+{dashboard&&(peopleError||auditError||supplierError)&&<p role="alert">Unavailable sources · {[peopleError&&"Personnel",auditError&&"Audits",supplierError&&"Suppliers"].filter(Boolean).join(", ")}</p>}
+{data&&!data.error?<Executive key={profile} go={go} profile={profile} rows={rows} audits={selectedAudits} findings={selectedFindings} actions={auditData?.actions} people={peopleData} suppliers={supplierSnapshot} currentApproval={currentApproval} currentPerson={a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"} day={reportingDay} now={now??Date.parse(reportingDay+"T00:00:00Z")}/>:null}
 <section className={art.group}><h2>Specialist workspaces</h2><div className={art.launch}>{modules.map((name,i)=><button key={name} onClick={()=>go(i)}><Icon i={i+5}/>{name}<span>→</span></button>)}</div></section>
 <div className={art.head}><h2>Operational performance</h2><label>Audit profile only<select value={profile} onChange={e=>P(e.target.value)}>{[...profiles,"AS9110","AS9120","FAA Part 145","AQAP","MAA"].map(x=><option key={x}>{x}</option>)}</select></label></div>
 </>}
 <div className={s.cards} style={{gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))"}}>{cards.map(([label,n,i],index)=><button key={label} className={[s.card,art.tile,n>0&&/overdue/i.test(label)?art.warning:"",!dashboard&&selected(label)?art.selected:""].join(" ")} style={{...cardScene(index),cursor:"pointer"}} onClick={()=>{if(dashboard)go(i);else setPeriod(label)}}><h3>{label}</h3><strong>{n??(dashboard?"Unavailable":"—")}</strong><small>{dashboard?modules[i]+" →":selected(label)?"Selected":"Filter records"}</small></button>)}</div>
 {!test&&<><section className={s.panel}><h2>Connected operational workspaces</h2>
 <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(sharedLinks[active]||[sharedLinks[9][0],sharedLinks[2][1],...sharedLinks[11]]).map(([label,href])=><Link key={href} href={href} style={button}>{label} →</Link>)}</div></section>
-<section className={s.insight}><div className={s.insightHead}><h2>Evidence scope</h2><span className={s.signal+" "+s.amber}>No overall rating</span></div>
+<section className={s.insight}><div className={s.insightHead}><h2>Evidence scope</h2><span className={s.signal+" "+s.amber}>Source coverage</span></div>
 <p>Candidate records match aviation or defence terms in references, titles, standards, authorities or asset classifications. Confirm applicability in the original register. Dates use UTC.</p>
 <p>{({3:"Expositions and manuals identified by MOE, POE, DOA, exposition or handbook.",4:"Approval and capability documents only. Review dates do not establish approval validity.",6:"Asset maintenance and product documents cannot establish release eligibility.",5:"Notification deadlines come from the incident register. Confirm reportability with the accountable person.",11:"Review exceptions across the six evidence sources and record decisions in the Executive workspace."})[active]}</p>
 {dashboard&&<p>Dashboard cards cover the full portfolio. Search and due dates filter the evidence list. Supplier and personnel totals use their own classifications.</p>}</section></>}
+{dashboard&&<><h2>Operational deadlines</h2><div className={art.metrics}>{periods.slice(1).map((band,i)=><button key={band} disabled={!ready} data-band={band} onClick={()=>show(band)}><Icon i={i}/><span><strong>{ready?count(rows,band):"—"}</strong>{i===1?"Due today":band}</span></button>)}</div>
+<section className={art.box}><div className={art.head}><h2>Upcoming and overdue records</h2><button onClick={()=>show("All")}>View all {rows.length} records →</button></div>
+{rows.length?register(sorted(rows).slice(0,4),true):ready?<p>No matching evidence in available registers.</p>:null}</section>
+</>}
 <section id="hub-register" tabIndex={-1} className={art.box}><h2>Evidence register · {bands.length?periods.filter(selected).join(", "):"All"}</h2>
 <fieldset style={{display:"flex",flexWrap:"wrap",gap:8,border:0,padding:0,margin:"0 0 14px",minWidth:0}}>
 <legend style={{fontWeight:700,fontSize:14,marginBottom:6}}>Due date</legend>
