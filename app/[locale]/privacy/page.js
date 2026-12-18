@@ -193,6 +193,10 @@ export default async function Privacy({ params }) {
             </li>
 
             <li>
+              measure selected public website pages using optional analytics where you consent;
+            </li>
+
+            <li>
               administer subscriptions, payments and business
               relationships;
             </li>
@@ -245,6 +249,7 @@ export default async function Privacy({ params }) {
               relied upon, you may withdraw it at any time.
             </li>
           </ul>
+          <p>For account administration, service delivery and purchases we generally rely on contract; security and fraud prevention may rely on legitimate interests; tax, accounting and regulatory records may be required by law. We rely on consent for optional Google Analytics and optional connected services where indicated. You may decline optional analytics without affecting service access.</p>
     </> },
     { id: "customer-controlled-data", title: "Customer-controlled data", body: <>
 
@@ -376,8 +381,7 @@ export default async function Privacy({ params }) {
           </p>
 
           <p>
-            Measures may include access controls, authentication,
-            encrypted communications, infrastructure security,
+            Measures include account access controls, multi-factor authentication (MFA) with verification where required by the account access policy, and encrypted communications. Other safeguards may include infrastructure security,
             monitoring, backups and restrictions on administrative
             access.
           </p>
@@ -385,7 +389,7 @@ export default async function Privacy({ params }) {
           <p>
             No internet-based service can guarantee absolute security.
             Users are also responsible for protecting their account
-            credentials and for using the platform appropriately.
+            credentials and authenticator access, keeping recovery information secure and reporting suspected unauthorised access promptly. Never share passwords, verification codes or recovery codes.
           </p>
     </> },
     { id: "data-retention", title: "Data retention", body: <>
@@ -410,27 +414,11 @@ export default async function Privacy({ params }) {
             of it securely, subject to applicable legal and technical
             requirements.
           </p>
+          <p>For customer records, the organisation&apos;s instructions and contract determine how long we keep or return data, subject to applicable law. Analytics consent preferences are valid for 180 days; provider data retention is separate from browser cookie lifetime. Contact our privacy team for information about the retention period or criteria applicable to your records.</p>
     </> },
     { id: "cookies-and-similar-technologies", title: "Cookies and similar technologies", body: <>
-
-
-          <p>
-            RPG Excellence may use cookies and similar technologies
-            required for website operation, authentication, security,
-            preferences and, where applicable, analytics.
-          </p>
-
-          <p>
-            Where consent is required for non-essential cookies, those
-            technologies should not be activated until the required
-            consent has been obtained.
-          </p>
-
-          <p>
-            Further information about the cookies we use and available
-            choices is provided through our Cookie Notice and cookie
-            settings.
-          </p>
+          <p>Essential browser storage supports security, authentication, requested functionality and your privacy choices. Optional Google Analytics is enabled only after consent and restricted to selected public information pages. Microsoft Clarity session recording is currently paused while its privacy and consent controls are reviewed.</p>
+          <p>Use Cookie settings to decline or withdraw optional analytics. For the technologies and their purposes, see our <Link href={`/${locale}/cookies`}>Cookie Policy</Link>. Google may receive visitor identifiers, usage and browser information; see <a href="https://policies.google.com/privacy">Google&apos;s privacy information</a>.</p>
     </> },
     { id: "your-data-protection-rights", title: "Your data protection rights", body: <>
 
@@ -498,6 +486,7 @@ export default async function Privacy({ params }) {
             .
           </p>
 
+          <p>We aim to respond to rights requests without undue delay, normally within one month, subject to any lawful extension. We will let you know where an extension applies.</p>
           <p>
             We may need to request information to verify your identity
             before responding to a request. This helps ensure that
@@ -609,13 +598,13 @@ export default async function Privacy({ params }) {
           <p>
             You may also have the right to complain to the data
             protection supervisory authority responsible for your
-            jurisdiction.
+            jurisdiction. In the UK, this is the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner&apos;s Office (ICO)</a>. We will acknowledge a data protection complaint within 30 days, investigate it and provide an outcome without unnecessary delay.
           </p>
     </> },
   ];
   return (
     <PageShell locale={locale}>
-      <LegalPolicyLayout locale={locale} type="privacy" title="Privacy Notice" updated="6 November 2026" introduction={introduction} sections={sections} />
+      <LegalPolicyLayout locale={locale} type="privacy" title="Privacy Notice" updated="18 December 2026" updatedDateTime="2026-12-18" introduction={introduction} sections={sections} />
     </PageShell>
   );
 }

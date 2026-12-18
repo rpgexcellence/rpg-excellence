@@ -13,7 +13,7 @@ function Contents({ sections }) {
   );
 }
 
-export default function LegalPolicyLayout({ locale, type, title, updated, introduction, sections }) {
+export default function LegalPolicyLayout({ locale, type, title, updated, updatedDateTime = "2026-11-06", introduction, sections }) {
   const cookies = type === "cookies";
   const related = cookies
     ? [{ href: "privacy", label: "Privacy Notice", description: "How RPG Excellence handles personal data and your rights." }, { href: "security-and-trust", label: "Security and Trust", description: "Account protection, access controls and platform assurance." }]
@@ -25,7 +25,7 @@ export default function LegalPolicyLayout({ locale, type, title, updated, introd
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>RPG Excellence</p>
             <h1>{title}</h1>
-            <p className={styles.updated}><strong>Last updated:</strong> <time dateTime="2026-11-06">{updated}</time></p>
+            <p className={styles.updated}><strong>Last updated:</strong> <time dateTime={updatedDateTime}>{updated}</time></p>
             <div className={styles.introduction}>{introduction}</div>
             <div className={styles.actions}>
               {cookies
