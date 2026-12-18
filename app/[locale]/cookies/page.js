@@ -87,175 +87,26 @@ export default async function Cookies({ params }) {
           </p>
     </> },
     { id: "categories-of-cookies-and-similar-technologies", title: "Categories of cookies and similar technologies", body: <>
-
-
-          <p>
-            The technologies used on RPG Excellence services may fall into
-            the following categories.
-          </p>
-
           <h3>Strictly necessary</h3>
-
-          <p>
-            These technologies are required for essential website or platform
-            functionality.
-          </p>
-
-          <p>They may be used for purposes such as:</p>
-
-          <ul>
-            <li>user authentication and secure login;</li>
-            <li>maintaining an authenticated session;</li>
-            <li>security and fraud prevention;</li>
-            <li>load balancing and service reliability;</li>
-            <li>remembering privacy choices;</li>
-            <li>
-              enabling functionality specifically requested by the user; and
-            </li>
-            <li>protecting accounts and infrastructure.</li>
-          </ul>
-
-          <p>
-            Where a technology is strictly necessary for a service requested
-            by the user, consent may not be required under applicable cookie
-            rules.
-          </p>
-
-          <h3>Preferences and appearance</h3>
-
-          <p>
-            These technologies may remember choices about how the website or
-            platform appears or behaves, such as language, interface settings
-            or other preferences.
-          </p>
-
-          <p>
-            Some preference technologies may fall within an applicable legal
-            exception where they are used solely to provide an appearance or
-            functionality preference selected by the user.
-          </p>
-
-          <p>
-            Where a preference technology falls outside an applicable
-            exception, we will seek consent where required.
-          </p>
-
-          <h3>Analytics and statistical measurement</h3>
-
-          <p>
-            We may use limited analytics or statistical technologies to
-            understand how our website and services perform and how they are
-            used.
-          </p>
-
-          <p>
-            Depending on the technology, configuration and purpose, certain
-            statistical uses may be permitted without consent under an
-            applicable legal exception, subject to the relevant legal
-            conditions.
-          </p>
-
-          <p>
-            Where an exception does not apply, analytics technologies will be
-            treated as non-essential and will not be activated until the
-            required consent has been obtained.
-          </p>
-
-          <p>
-            Where required, users will be given a simple way to object to or
-            disable statistical technologies that are operated under an
-            applicable exception.
-          </p>
-
-          <h3>Marketing and advertising</h3>
-
-          <p>
-            Marketing, advertising, cross-site tracking, behavioural profiling
-            or similar technologies are considered non-essential.
-          </p>
-
-          <p>
-            RPG Excellence will not intentionally activate such technologies
-            before obtaining valid consent where consent is legally required.
-          </p>
+          <p>Essential storage supports secure sign-in, authentication sessions, account protection, requested functionality and remembering your cookie choices. Blocking it may prevent the platform from working.</p>
+          <h3>Optional analytics</h3>
+          <p>We use Google Analytics to understand visits to selected public information pages and improve the website. It can process browser and device information, page visits and online identifiers. It is not required to use RPG Intelligence and is activated only after you choose Accept analytics.</p>
+          <p>We configure the tag to avoid advertising personalisation and Google signals. Our own page-view events exclude query strings, fragments and referrers. Optional website analytics are not loaded on account, authentication or customer workspace routes.</p>
+          <p>Microsoft Clarity (session replay and interaction measurement) has been paused pending verification of its data collection, masking and consent controls. It is not part of the analytics choice currently offered.</p>
+          <h3>Advertising and marketing</h3>
+          <p>We do not activate separate advertising or marketing tags through this consent control. A new non-essential purpose or provider must be assessed and communicated before activation.</p>
     </> },
-    { id: "consent-and-legal-exceptions", title: "Consent and legal exceptions", body: <>
-
-
-          <p>
-            Where a cookie or similar technology is not covered by an
-            applicable legal exception, we will seek consent before storing
-            information on or accessing information from your device.
-          </p>
-
-          <p>
-            Consent must be freely given, specific and informed, and users
-            must be able to make a genuine choice.
-          </p>
-
-          <p>
-            Refusing non-essential technologies should be as straightforward
-            as accepting them.
-          </p>
-
-          <p>
-            Users should not be prevented from accessing core RPG Excellence
-            services solely because they decline non-essential analytics or
-            marketing technologies, unless a lawful and transparent service
-            model expressly provides otherwise.
-          </p>
+    { id: "consent-and-legal-exceptions", title: "Consent and essential storage", body: <>
+          <p>We use essential storage where needed to provide the service you request, maintain security or remember your privacy choice. We rely on consent for optional Google Analytics, rather than treating it as strictly necessary.</p>
+          <p>Declining analytics does not affect core access to RPG Excellence or RPG Intelligence. Your choice is not linked to your account and applies to the browser in which you make it.</p>
     </> },
     { id: "cookie-consent-controls", title: "Cookie consent controls", body: <>
-
-
-          <p>
-            Where consent is required, RPG Excellence may provide a cookie
-            banner or preference tool that allows users to:
-          </p>
-
-          <ul>
-            <li>accept applicable non-essential technologies;</li>
-            <li>reject applicable non-essential technologies;</li>
-            <li>review available categories;</li>
-            <li>change preferences; and</li>
-            <li>withdraw consent later.</li>
-          </ul>
-
-          <p>
-            Essential technologies required for security, authentication or
-            requested functionality cannot normally be disabled through the
-            consent tool because the relevant service may not function
-            correctly without them.
-          </p>
+          <p>Choose <strong>Essential only</strong> to decline optional analytics, or <strong>Accept analytics</strong> to allow Google Analytics on the selected public pages. Both choices are available in the banner. There is no pre-selected opt-in.</p>
+          <p>Use Cookie settings or Manage cookie preferences to review or change the choice at any time. Essential storage for authentication or requested functionality remains available.</p>
     </> },
     { id: "remembering-your-cookie-choice", title: "Remembering your cookie choice", body: <>
-
-
-          <p>
-            We may store a privacy or consent preference on your device so
-            that we do not need to ask for the same choice on every page or
-            visit.
-          </p>
-
-          <p>
-            This preference is used to remember whether applicable
-            non-essential technologies may be activated.
-          </p>
-
-          <p>
-            We may ask you to confirm your preferences again where:
-          </p>
-
-          <ul>
-            <li>your stored preference expires;</li>
-            <li>our use of cookies or similar technologies materially changes;</li>
-            <li>we introduce a materially different purpose or third party;</li>
-            <li>the law or regulatory guidance changes; or</li>
-            <li>
-              we otherwise need fresh consent for a particular processing
-              activity.
-            </li>
-          </ul>
+          <p>Your browser stores your choice, the consent version and the date of the choice. The current preference is valid for 180 days. After that period, or if the consent information materially changes, we ask you again before enabling optional analytics. Clearing your browser storage also removes the preference.</p>
+          <p>Choices made under an earlier banner are no longer sufficient for the current version. You may be asked to choose again.</p>
     </> },
     { id: "rpg-intelligence-authentication-and-security", title: "RPG Intelligence authentication and security", body: <>
 
@@ -279,79 +130,23 @@ export default async function Cookies({ params }) {
           </p>
     </> },
     { id: "third-party-technologies", title: "Third-party technologies", body: <>
-
-
-          <p>
-            Some functionality may depend on technology supplied by third
-            parties, such as authentication, infrastructure, analytics,
-            payment, communications or embedded-service providers.
-          </p>
-
-          <p>
-            Where third-party technologies are used, we aim to understand
-            what information they store or access, why they do so and whether
-            consent or another legal condition is required.
-          </p>
-
-          <p>
-            Where consent is required for a third-party technology, it should
-            not be activated until the relevant consent has been obtained.
-          </p>
-
-          <p>
-            Where applicable, our consent information should identify the
-            relevant third party and explain the purpose for which the
-            technology is used.
-          </p>
+          <p>Google provides the optional analytics service. See <a href="https://policies.google.com/privacy">Google&apos;s privacy policy</a> and <a href="https://developers.google.com/analytics/devguides/collection/ga4/tag-options">Google Analytics cookie information</a>. We do not load this analytics tag until you consent.</p>
+          <p>Microsoft Clarity is disabled in the current website release. Information about its previous technology is available in the <a href="https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list">Microsoft Clarity cookie list</a>.</p>
+          <p>Supabase provides authentication; payment and other services can use technologies necessary for the service you request. When you move to another provider&apos;s website, its own privacy information and choices may apply.</p>
     </> },
-    { id: "current-cookie-inventory", title: "Current cookie inventory", body: <>
-
-
-          <p>
-            The exact cookies and similar technologies used by RPG Excellence
-            may change as services evolve.
-          </p>
-
-          <p>
-            A production cookie inventory should identify, where applicable:
-          </p>
-
+    { id: "current-cookie-inventory", title: "Cookie and browser storage inventory", body: <>
+          <p>The following list identifies technologies in the current RPG website implementation. Exact cookies can depend on your browser, sign-in state and the service you request.</p>
           <ul>
-            <li>the cookie or technology name;</li>
-            <li>the provider;</li>
-            <li>its purpose;</li>
-            <li>its category;</li>
-            <li>whether it is first-party or third-party;</li>
-            <li>how long it persists;</li>
-            <li>whether consent is required; and</li>
-            <li>
-              any relevant third-party privacy information.
-            </li>
+            <li><strong>rpg-cookie-consent</strong> (RPG Excellence, first-party local storage): records your versioned consent choice. Valid for 180 days; not used for tracking.</li>
+            <li><strong>sb-…-auth-token</strong> (Supabase/RPG Excellence, first-party cookies, including chunked variants): secure authentication and session management. Session validity is controlled by authentication and token refresh settings. Required for account access.</li>
+            <li><strong>audit_action_token</strong> (RPG Excellence, first-party cookie): enables authorised access through an audit-action link; configured for up to 14 days. Used only for this requested workflow.</li>
+            <li><strong>_ga and _ga_…</strong> (Google Analytics, first-party cookies): distinguish visits and retain analytics session information. The tag is configured with a 180-day maximum cookie lifetime and no automatic expiry extension. Optional; requires consent.</li>
+            <li><strong>_clck and _clsk</strong> (Microsoft Clarity, first-party cookies from the former implementation): session recognition and measurement. Clarity is paused and the website attempts to remove these legacy cookies.</li>
           </ul>
-
-          <p>
-            RPG Excellence intends to keep this information under review as
-            the website and platform develop.
-          </p>
+          <p>Other payment, security and embedded-service storage may arise in the relevant requested workflow. This list is reviewed as the platform changes; it is not a guarantee that every browser or third-party flow uses an identical set of cookies.</p>
     </> },
     { id: "how-long-cookies-remain", title: "How long cookies remain", body: <>
-
-
-          <p>
-            Some technologies are session-based and expire when the browser
-            session ends. Others may remain on the device for a defined period
-            so that a preference or function can be remembered.
-          </p>
-
-          <p>
-            We aim to use retention periods that are proportionate to the
-            purpose of the relevant technology.
-          </p>
-
-          <p>
-            Technologies should not be retained indefinitely where a shorter
-            period would reasonably achieve the intended purpose.
-          </p>
+          <p>Some storage supports a session and some persists for a defined period. Our analytics consent and Google Analytics first-party cookie settings use a 180-day period. Actual session management, browser behaviour and third-party storage can differ. Data already received by a provider may be held for a separate period under its processing settings and applicable retention requirements.</p>
     </> },
     { id: "browser-controls", title: "Browser controls", body: <>
 
@@ -373,30 +168,8 @@ export default async function Cookies({ params }) {
           </p>
     </> },
     { id: "changing-or-withdrawing-consent", title: "Changing or withdrawing consent", body: <>
-
-
-          <p>
-            Where processing relies on consent, you may withdraw that consent
-            at any time.
-          </p>
-
-          <p>
-            Withdrawing consent does not affect the lawfulness of processing
-            carried out before consent was withdrawn.
-          </p>
-
-          <p>
-            Where a cookie settings or consent control is available on the
-            website, you can use that control to update your preferences.
-          </p>
-
-          <p>
-            You may also contact us at{" "}
-            <a href="mailto:info@rpgexcellence.com">
-              info@rpgexcellence.com
-            </a>{" "}
-            if you have questions about how our cookie controls operate.
-          </p>
+          <p>Select Cookie settings and then Essential only to withdraw analytics consent. The site disables the Google tag, attempts to remove first-party analytics cookies and reloads the current page if the tag has already loaded. Optional analytics remain off unless you later choose to enable them.</p>
+          <p>Withdrawal does not affect the lawfulness of earlier processing. We treat withdrawal as a request to erase identifiable personal data collected on that consent, subject to the applicable legal requirements. A browser-only preference does not necessarily identify data previously received by a provider. For assistance in locating such data or with your preferences, contact <a href="mailto:info@rpgexcellence.com">info@rpgexcellence.com</a>. We will consider the request and notify relevant recipients where required. You can also delete remaining storage through your browser.</p>
     </> },
     { id: "personal-data-and-cookies", title: "Personal data and cookies", body: <>
 
@@ -445,7 +218,7 @@ export default async function Cookies({ params }) {
   ];
   return (
     <PageShell locale={locale}>
-      <LegalPolicyLayout locale={locale} type="cookies" title="Cookie Policy" updated="6 November 2026" introduction={introduction} sections={sections} />
+      <LegalPolicyLayout locale={locale} type="cookies" title="Cookie Policy" updated="18 December 2026" updatedDateTime="2026-12-18" introduction={introduction} sections={sections} />
     </PageShell>
   );
 }

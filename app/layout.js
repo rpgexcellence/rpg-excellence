@@ -2,7 +2,6 @@ import "./globals.css";
 
 import CookieConsent from "../components/CookieConsent";
 import AnalyticsConsent from "../components/AnalyticsConsent";
-import ClarityConsent from "../components/ClarityConsent";
 
 import {
   organizationSchema,
@@ -92,8 +91,6 @@ export default function RootLayout({ children }) {
         {children}
 
         <AnalyticsConsent />
-
-        <ClarityConsent />
 
         <CookieConsent />
 
