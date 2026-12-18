@@ -13,12 +13,13 @@ export async function getOperations(workspace){
     try {
       if(!access.workspaceGroups?.includes(group))return {i,error:true};
       const rows=[];
+      const ownerField=["assessment_owner_person_id","assessor_person_id","owner_person_id",null,"maintenance_owner_person_id","change_owner_person_id"][i];
       if(i===3){
         const ctx=await incidentContext();
         if(ctx.organization.id!==org.id)return {i,error:true};
         for(const row of await loadIncidentRegister(ctx))rows.push(row);
       }else{
-        const columns=[...new Set(["id",ref,title,status,date,...(i===2?["standard","document_type"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
+        const columns=[...new Set(["id",ref,title,status,date,ownerField,...(i===2?["standard","document_type"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
         for(;;){
           let query=db.from(table).select(columns.join(",")).eq("organization_id",org.id).order("id").limit(500);
           if(i!==2)query=query.eq("owner_id",user.id);
@@ -47,7 +48,22 @@ export async function getOperations(workspace){
           }
         }
       }
-      return {i,rows:selectEvidence(rows,i,workspace)};
+      const evidence=selectEvidence(rows,i,workspace);
+      const originals=new Map(rows.map(row=>[i+"-"+row.id,row]));
+      const names=new Map();
+      if(ownerField&&access.workspaceGroups.includes("people")){
+        const ids=[...new Set(evidence.map(e=>originals.get(e.key)?.[ownerField]).filter(Boolean))];
+        for(let start=0;start<ids.length;start+=100){
+          const {data,error}=await db.from("organization_people").select("id,first_name,last_name").eq("organization_id",org.id).in("id",ids.slice(start,start+100));
+          if(error)break;
+          for(const person of data||[])names.set(person.id,[person.first_name,person.last_name].filter(Boolean).join(" "));
+        }
+      }
+      return {i,rows:evidence.map(e=>{
+        const item=originals.get(e.key)||{};
+        const rule=i===3?[item.regulatory_authority,item.regulatory_reference].filter(Boolean).join(" · "):item.standard;
+        return {...e,owner:names.get(item[ownerField])||null,rule:typeof rule==="string"?rule:null};
+      })};
     }catch{return {i,error:true};}
   }));
   const asOf=Date.now();
