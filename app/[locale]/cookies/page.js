@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
+import LegalPolicyLayout from "../../../components/LegalPolicyLayout";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
@@ -16,16 +17,7 @@ export default async function Cookies({ params }) {
     notFound();
   }
 
-  return (
-    <PageShell locale={locale}>
-      <main className="simplePage legal">
-        <div className="simpleInner">
-          <h1>Cookie Policy</h1>
-
-          <p>
-            <strong>Last updated:</strong> 6 November 2026
-          </p>
-
+  const introduction = <>
           <p>
             This Cookie Policy explains how RPG Excellence uses cookies and
             similar technologies on our website and RPG Intelligence platform.
@@ -35,8 +27,10 @@ export default async function Cookies({ params }) {
             It should be read together with our Privacy Notice, which explains
             how we process personal data more generally.
           </p>
+  </>;
+  const sections = [
+    { id: "what-are-cookies", title: "What are cookies?", body: <>
 
-          <h2>1. What are cookies?</h2>
 
           <p>
             Cookies are small text files that websites can store on your
@@ -57,8 +51,9 @@ export default async function Cookies({ params }) {
             apply to other technologies that store information on or access
             information from a user&apos;s device.
           </p>
+    </> },
+    { id: "who-uses-these-technologies", title: "Who uses these technologies?", body: <>
 
-          <h2>2. Who uses these technologies?</h2>
 
           <p>
             RPG Excellence and RPG Intelligence are operated by <strong>RPG EXCELLENCE LTD</strong>,
@@ -90,8 +85,9 @@ export default async function Cookies({ params }) {
               info@rpgexcellence.com
             </a>
           </p>
+    </> },
+    { id: "categories-of-cookies-and-similar-technologies", title: "Categories of cookies and similar technologies", body: <>
 
-          <h2>3. Categories of cookies and similar technologies</h2>
 
           <p>
             The technologies used on RPG Excellence services may fall into
@@ -182,8 +178,9 @@ export default async function Cookies({ params }) {
             RPG Excellence will not intentionally activate such technologies
             before obtaining valid consent where consent is legally required.
           </p>
+    </> },
+    { id: "consent-and-legal-exceptions", title: "Consent and legal exceptions", body: <>
 
-          <h2>4. Consent and legal exceptions</h2>
 
           <p>
             Where a cookie or similar technology is not covered by an
@@ -207,8 +204,9 @@ export default async function Cookies({ params }) {
             marketing technologies, unless a lawful and transparent service
             model expressly provides otherwise.
           </p>
+    </> },
+    { id: "cookie-consent-controls", title: "Cookie consent controls", body: <>
 
-          <h2>5. Cookie consent controls</h2>
 
           <p>
             Where consent is required, RPG Excellence may provide a cookie
@@ -229,8 +227,9 @@ export default async function Cookies({ params }) {
             consent tool because the relevant service may not function
             correctly without them.
           </p>
+    </> },
+    { id: "remembering-your-cookie-choice", title: "Remembering your cookie choice", body: <>
 
-          <h2>6. Remembering your cookie choice</h2>
 
           <p>
             We may store a privacy or consent preference on your device so
@@ -257,8 +256,9 @@ export default async function Cookies({ params }) {
               activity.
             </li>
           </ul>
+    </> },
+    { id: "rpg-intelligence-authentication-and-security", title: "RPG Intelligence authentication and security", body: <>
 
-          <h2>7. RPG Intelligence authentication and security</h2>
 
           <p>
             RPG Intelligence may use storage or access technologies that are
@@ -277,8 +277,9 @@ export default async function Cookies({ params }) {
             technologies may end an authenticated session or prevent parts of
             RPG Intelligence from working correctly.
           </p>
+    </> },
+    { id: "third-party-technologies", title: "Third-party technologies", body: <>
 
-          <h2>8. Third-party technologies</h2>
 
           <p>
             Some functionality may depend on technology supplied by third
@@ -302,8 +303,9 @@ export default async function Cookies({ params }) {
             relevant third party and explain the purpose for which the
             technology is used.
           </p>
+    </> },
+    { id: "current-cookie-inventory", title: "Current cookie inventory", body: <>
 
-          <h2>9. Current cookie inventory</h2>
 
           <p>
             The exact cookies and similar technologies used by RPG Excellence
@@ -331,8 +333,9 @@ export default async function Cookies({ params }) {
             RPG Excellence intends to keep this information under review as
             the website and platform develop.
           </p>
+    </> },
+    { id: "how-long-cookies-remain", title: "How long cookies remain", body: <>
 
-          <h2>10. How long cookies remain</h2>
 
           <p>
             Some technologies are session-based and expire when the browser
@@ -349,8 +352,9 @@ export default async function Cookies({ params }) {
             Technologies should not be retained indefinitely where a shorter
             period would reasonably achieve the intended purpose.
           </p>
+    </> },
+    { id: "browser-controls", title: "Browser controls", body: <>
 
-          <h2>11. Browser controls</h2>
 
           <p>
             Most browsers allow users to view, block or delete cookies and
@@ -367,8 +371,9 @@ export default async function Cookies({ params }) {
             some website or RPG Intelligence functionality from operating
             correctly.
           </p>
+    </> },
+    { id: "changing-or-withdrawing-consent", title: "Changing or withdrawing consent", body: <>
 
-          <h2>12. Changing or withdrawing consent</h2>
 
           <p>
             Where processing relies on consent, you may withdraw that consent
@@ -392,8 +397,9 @@ export default async function Cookies({ params }) {
             </a>{" "}
             if you have questions about how our cookie controls operate.
           </p>
+    </> },
+    { id: "personal-data-and-cookies", title: "Personal data and cookies", body: <>
 
-          <h2>13. Personal data and cookies</h2>
 
           <p>
             Some cookies or similar technologies may involve the processing of
@@ -404,8 +410,9 @@ export default async function Cookies({ params }) {
           <p>
             Where personal data is processed, our Privacy Notice also applies.
           </p>
+    </> },
+    { id: "changes-to-this-cookie-policy", title: "Changes to this Cookie Policy", body: <>
 
-          <h2>14. Changes to this Cookie Policy</h2>
 
           <p>
             We may update this Cookie Policy to reflect changes in the
@@ -417,8 +424,9 @@ export default async function Cookies({ params }) {
             The latest version will be published on this page and the
             &quot;Last updated&quot; date will be revised where appropriate.
           </p>
+    </> },
+    { id: "contact-us", title: "Contact us", body: <>
 
-          <h2>15. Contact us</h2>
 
           <p>
             Questions about this Cookie Policy or RPG Excellence cookie
@@ -433,8 +441,11 @@ export default async function Cookies({ params }) {
               info@rpgexcellence.com
             </a>
           </p>
-        </div>
-      </main>
+    </> },
+  ];
+  return (
+    <PageShell locale={locale}>
+      <LegalPolicyLayout locale={locale} type="cookies" title="Cookie Policy" updated="6 November 2026" introduction={introduction} sections={sections} />
     </PageShell>
   );
 }

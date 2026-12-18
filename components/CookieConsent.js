@@ -8,6 +8,9 @@ export default function CookieConsent() {
 
   useEffect(() => {
     if (!localStorage.getItem("rpg-cookie-consent")) setOpen(true);
+    const openSettings = () => setOpen(true);
+    window.addEventListener("rpg-cookie-settings-open", openSettings);
+    return () => window.removeEventListener("rpg-cookie-settings-open", openSettings);
   }, []);
 
   function save(value) {

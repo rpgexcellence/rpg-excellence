@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PageShell from "../../../components/PageShell";
+import LegalPolicyLayout from "../../../components/LegalPolicyLayout";
 import { locales } from "../../../lib/i18n";
 
 export const metadata = {
@@ -17,16 +18,7 @@ export default async function Privacy({ params }) {
     notFound();
   }
 
-  return (
-    <PageShell locale={locale}>
-      <main className="simplePage legal">
-        <div className="simpleInner">
-          <h1>Privacy Notice</h1>
-
-          <p>
-            <strong>Last updated:</strong> 6 November 2026
-          </p>
-
+  const introduction = <>
           <p>
             RPG Excellence respects your privacy and is committed to
             protecting personal data. This Privacy Notice explains how
@@ -39,8 +31,10 @@ export default async function Privacy({ params }) {
             It also explains your data protection rights and how to
             contact us about the processing of your personal data.
           </p>
+  </>;
+  const sections = [
+    { id: "who-we-are", title: "Who we are", body: <>
 
-          <h2>1. Who we are</h2>
 
           <p>
             RPG Excellence and RPG Intelligence are operated by <strong>RPG EXCELLENCE LTD</strong>,
@@ -79,8 +73,9 @@ export default async function Privacy({ params }) {
               info@rpgexcellence.com
             </a>
           </p>
+    </> },
+    { id: "personal-data-we-may-collect", title: "Personal data we may collect", body: <>
 
-          <h2>2. Personal data we may collect</h2>
 
           <p>
             The personal data we collect depends on how you interact
@@ -135,8 +130,9 @@ export default async function Privacy({ params }) {
               to provide paid services.
             </li>
           </ul>
+    </> },
+    { id: "data-minimisation-by-design", title: "Data minimisation by design", body: <>
 
-          <h2>3. Data minimisation by design</h2>
 
           <p>
             RPG Excellence is designed to minimise the collection of
@@ -158,8 +154,9 @@ export default async function Privacy({ params }) {
             personal information unless its processing is specifically
             required and authorised.
           </p>
+    </> },
+    { id: "how-we-use-personal-data", title: "How we use personal data", body: <>
 
-          <h2>4. How we use personal data</h2>
 
           <p>We may use personal data to:</p>
 
@@ -210,8 +207,9 @@ export default async function Privacy({ params }) {
               necessary.
             </li>
           </ul>
+    </> },
+    { id: "lawful-bases-for-processing", title: "Lawful bases for processing", body: <>
 
-          <h2>5. Lawful bases for processing</h2>
 
           <p>
             Where UK or European data protection law applies, we process
@@ -247,8 +245,9 @@ export default async function Privacy({ params }) {
               relied upon, you may withdraw it at any time.
             </li>
           </ul>
+    </> },
+    { id: "customer-controlled-data", title: "Customer-controlled data", body: <>
 
-          <h2>6. Customer-controlled data</h2>
 
           <p>
             Organisations using RPG Excellence may enter information
@@ -269,8 +268,9 @@ export default async function Privacy({ params }) {
             and in accordance with applicable contractual and data
             protection requirements.
           </p>
+    </> },
+    { id: "artificial-intelligence-and-automated-processing", title: "Artificial intelligence and automated processing", body: <>
 
-          <h2>7. Artificial intelligence and automated processing</h2>
 
           <p>
             Some RPG Excellence services may use artificial intelligence
@@ -305,8 +305,9 @@ export default async function Privacy({ params }) {
               AI Assurance and Guardrails statement
             </Link>.
           </p>
+    </> },
+    { id: "sharing-personal-data", title: "Sharing personal data", body: <>
 
-          <h2>8. Sharing personal data</h2>
 
           <p>
             We do not sell personal data.
@@ -341,8 +342,9 @@ export default async function Privacy({ params }) {
             where reasonably necessary to protect our rights, users or
             services.
           </p>
+    </> },
+    { id: "international-data-transfers", title: "International data transfers", body: <>
 
-          <h2>9. International data transfers</h2>
 
           <p>
             Some service providers used by RPG Excellence may process
@@ -363,8 +365,9 @@ export default async function Privacy({ params }) {
             contractual protections or other mechanisms recognised by
             applicable data protection law.
           </p>
+    </> },
+    { id: "data-security", title: "Data security", body: <>
 
-          <h2>10. Data security</h2>
 
           <p>
             We use technical and organisational measures designed to
@@ -384,8 +387,9 @@ export default async function Privacy({ params }) {
             Users are also responsible for protecting their account
             credentials and for using the platform appropriately.
           </p>
+    </> },
+    { id: "data-retention", title: "Data retention", body: <>
 
-          <h2>11. Data retention</h2>
 
           <p>
             We retain personal data only for as long as reasonably
@@ -406,8 +410,9 @@ export default async function Privacy({ params }) {
             of it securely, subject to applicable legal and technical
             requirements.
           </p>
+    </> },
+    { id: "cookies-and-similar-technologies", title: "Cookies and similar technologies", body: <>
 
-          <h2>12. Cookies and similar technologies</h2>
 
           <p>
             RPG Excellence may use cookies and similar technologies
@@ -426,8 +431,9 @@ export default async function Privacy({ params }) {
             choices is provided through our Cookie Notice and cookie
             settings.
           </p>
+    </> },
+    { id: "your-data-protection-rights", title: "Your data protection rights", body: <>
 
-          <h2>13. Your data protection rights</h2>
 
           <p>
             Depending on your location and applicable law, you may have
@@ -480,8 +486,9 @@ export default async function Privacy({ params }) {
             These rights are not absolute and may be subject to
             exemptions or limitations under applicable law.
           </p>
+    </> },
+    { id: "exercising-your-rights", title: "Exercising your rights", body: <>
 
-          <h2>14. Exercising your rights</h2>
 
           <p>
             To exercise a data protection right, contact us at{" "}
@@ -503,8 +510,9 @@ export default async function Privacy({ params }) {
             we may direct your request to that organisation or assist
             it in responding to your request.
           </p>
+    </> },
+    { id: "childrens-privacy", title: "Children's privacy", body: <>
 
-          <h2>15. Children&apos;s privacy</h2>
 
           <p>
             RPG Excellence is designed for professional and
@@ -516,8 +524,9 @@ export default async function Privacy({ params }) {
             We do not knowingly seek to collect personal data from
             children through the normal use of our services.
           </p>
+    </> },
+    { id: "third-party-websites-and-services", title: "Third-party websites and services", body: <>
 
-          <h2>16. Third-party websites and services</h2>
 
           <p>
             Our website or services may contain links to third-party
@@ -549,8 +558,9 @@ export default async function Privacy({ params }) {
             You can also request deletion using the privacy contact below.
             Manage posts already published from your LinkedIn account.
           </p>
+    </> },
+    { id: "changes-to-this-privacy-notice", title: "Changes to this Privacy Notice", body: <>
 
-          <h2>17. Changes to this Privacy Notice</h2>
 
           <p>
             We may update this Privacy Notice from time to time to
@@ -563,8 +573,9 @@ export default async function Privacy({ params }) {
             this page and revise the &quot;Last updated&quot; date where
             appropriate.
           </p>
+    </> },
+    { id: "contact-us", title: "Contact us", body: <>
 
-          <h2>18. Contact us</h2>
 
           <p>
             If you have questions about this Privacy Notice, wish to
@@ -585,8 +596,9 @@ export default async function Privacy({ params }) {
             Please do not include unnecessary sensitive personal
             information in an initial privacy enquiry.
           </p>
+    </> },
+    { id: "complaints", title: "Complaints", body: <>
 
-          <h2>19. Complaints</h2>
 
           <p>
             We encourage you to contact us first if you have concerns
@@ -599,8 +611,11 @@ export default async function Privacy({ params }) {
             protection supervisory authority responsible for your
             jurisdiction.
           </p>
-        </div>
-      </main>
+    </> },
+  ];
+  return (
+    <PageShell locale={locale}>
+      <LegalPolicyLayout locale={locale} type="privacy" title="Privacy Notice" updated="6 November 2026" introduction={introduction} sections={sections} />
     </PageShell>
   );
 }
