@@ -83,6 +83,11 @@ export async function saveCoverage(form){
   Object.assign(input,{person,deputy,status,details,expiry,frameworks:scope,evidence:notes,version:val("version")||null});
  }
  const admin=createAdminClient(),paths=[];
+ if(input.person&&["proposed","authorised"].includes(input.status)){
+  const {data:role,error:readError}=await admin.from("aviation_role_requirements").select("applicability").eq("organization_id",org.id).eq("role_key",keys[0]).maybeSingle();
+  if(readError)return "Unable to verify position applicability. Check the register before retrying.";
+  if(role?.applicability!=="Applicable")return "Mark the position applicable above before saving this appointment.";
+ }
  async function clean(){if(paths.length)await admin.storage.from(bucket).remove(paths)}
  if(pending.length){
   let ok=false;
@@ -91,5 +96,7 @@ export async function saveCoverage(form){
  }
  const {error}=await admin.rpc("save_aviation_coverage",{p_org:org.id,p_actor:user.id,p_input:input});
  if(error?.code&&/^[A-Z0-9]{5}$/.test(error.code))await clean();
+ const reasons={"Review applicability":"Applicability changed. Reload the position and confirm applicability.","Refresh before saving":"Another edit changed this appointment. Reload before saving.","Invalid person":"Select an active person in your organisation.","Invalid deputy":"Choose a different active deputy."};
+ if(error&&Object.hasOwn(reasons,error.message))return reasons[error.message];
  return error?"Could not save. Refresh and check applicability, staff status and concurrent edits.":"";
 }
