@@ -2,14 +2,15 @@ import {scope, selectEvidence, sources} from "./evidence.mjs";
 
 export const asOf="2026-12-14";
 export const testAudit={
-  audits:[{id:"TEST-AUD-01",status:"planned",internal_audit_selected_standards:[{internal_audit_standard_catalogue:{display_name:"AS9100"}}]}],
-  findings:[{audit_id:"TEST-AUD-01",status:"open"}]
+  audits:[{id:"TEST-AUD-01",status:"planned",planned_end_at:"2026-12-10",internal_audit_selected_standards:[{internal_audit_standard_catalogue:{display_name:"AS9100"}}]}],
+  actions:[{case_id:"DEMO",title:"Fixture inspection",verified_at:"2026-11-08",effectiveness_result:"effective"}],
+  findings:[{aviation_grade:"Level 2",finding_reference:"TEST-F-01",linked_rca_case_id:"DEMO",audit_id:"TEST-AUD-01",status:"open"}]
 };
-export const testSupplier={asOf,regulatoryApprovals:[{
-  status:"valid",issue_date:"2026-01-01",expiry_date:"2027-06-01",next_verification:"2027-01-12",
+export const testSupplier={asOf,suppliers:[{id:1,name:"Demo components",criticality:"critical"},{id:2,name:"Demo systems",criticality:"high"}],regulatoryApprovals:[{
+  supplier_id:1,status:"valid",issue_date:"2026-01-01",expiry_date:"2027-06-01",next_verification:"2027-01-12",
   supplier_regulatory_verifications:[{verified_at:"2026-12-01",outcome:"verified"}]
 },{
-  status:"expired",issue_date:"2025-12-01",expiry_date:"2026-12-10",next_verification:"2026-12-08",
+  supplier_id:2,status:"expired",issue_date:"2025-12-01",expiry_date:"2026-12-10",next_verification:"2026-12-08",
   supplier_regulatory_verifications:[{verified_at:"2025-12-01",outcome:"verified"}]
 }]};
 export const testPeople={asOf,people:[{id:"TEST-P01",account_status:"active"}],
@@ -47,5 +48,12 @@ export function exampleSnapshot(active){
     const i=sources.length+index;
     results.push({i,rows:[{key:reference,reference,title,status,due,source:i}]});
   });
+  const demo={
+    "AS9100 TEST-01":{total:10,pass:8,actions:[{reference:"Resource review",status:"open"}]},
+    "TEST-RA-01":{total:4,pass:1},
+    "TEST-MOC-01":{risk:"high"},
+    "TEST-OCC-02":{deadline:"2026-12-09T12:00Z",reported:"2026-12-09T10:00Z"}
+  };
+  for(const result of results)for(const r of result.rows)r.executive=demo[r.reference];
   return {results,name:"TEST · Fictional aerospace portfolio",today:asOf,active};
 }
