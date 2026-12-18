@@ -106,7 +106,7 @@ if(!test&&active===9)return <div className={art.hub} style={{padding:"20px 24px 
 {supplierSnapshot?<SupplierManagementBoard snapshot={supplierSnapshot}/>:<p role="status">{supplierError?"Supplier records unavailable.":"Loading authorised supplier records…"}</p>}</div>;
 const today=supplierSnapshot?.asOf||new Date().toISOString().slice(0,10);
 const currentApproval=x=>x.status==="valid"&&(!x.expiry_date||x.expiry_date>=today)&&(!x.issue_date||x.issue_date<=today)&&x.next_verification>=today&&[...(x.supplier_regulatory_verifications||[])].sort((a,b)=>String(b.verified_at).localeCompare(String(a.verified_at)))[0]?.outcome==="verified";
-const liveCount=regulatoryRows==null?"Not connected":regulatoryRows.filter(currentApproval).length;
+
 const dashboard=active===-1;
 const data=test?exampleSnapshot(active):snapshot?.active===active?snapshot:null;
 const now=data?.asOf?Math.max(clock,data.asOf):null;
@@ -117,14 +117,7 @@ const rows=results.flatMap(r=>r.rows||[]);
 const matches=rows.filter(r=>(!sourcesChosen.length||sourcesChosen.includes(sources[r.source][6]))&&(!statuses.length||statuses.includes(r.status))&&[r.reference,r.title,r.status,r.owner,r.rule,sources[r.source][6]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
 const count=(list,key)=>list.filter(r=>key==="All"||bandFor(r)===key).length;
 const filtered=matches.filter(r=>!bands.length||bands.includes(bandFor(r)));
-const cards=dashboard?[
- ["Assessments",results[0]?.rows?.length,0],
- ["Risk reviews overdue",results[1]?.rows&&count(results[1].rows,"Overdue"),1],
- ["Open findings",auditData&&openFindings.length,10],
- ["Changes overdue",results[5]?.rows&&count(results[5].rows,"Overdue"),8],
- ["Verified supplier approvals",regulatoryRows&&liveCount,9],
- ["Authorisations due",peopleData&&duePersonnel.length,7]
-]:periods.map(key=>[key,results.some(r=>r.rows)?count(matches,key):null,active]);
+const cards=periods.map(key=>[key,results.some(r=>r.rows)?count(matches,key):null,active]);
 function go(i){window.scrollTo(0,0);window.history.pushState(null,"",(test?"?mode=test&workspace=":"?workspace=")+i)}
 const sorted=list=>[...list].sort((a,b)=>(a.due||"z").localeCompare(b.due||"z"));
 const ready=results.some(r=>Array.isArray(r.rows));
@@ -149,17 +142,18 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 {test&&<details className={art.note}><summary>Read-only test data · 14 Dec 2026 UTC</summary>
 {manager&&<p><strong>{manager.site}</strong> · Accountable Manager (test) · {manager.email}</p>}
 <p>Read-only examples. No live records, emails or external reports. Dates are measured against the fixed test date.</p>
-{dashboard&&<p>With filters reset, each operational performance card should show 1. Of the two fictional suppliers, only one has a current verification. The six-source register should show 9 records including 2 overdue, 1 today, 2 within 30 days, 2 later and 2 undated. Open the specialist cards for audit, corrective action, personnel and supplier dates.</p>}</details>}
+{dashboard&&<p>Of the two fictional suppliers, only one has a current verification. The six-source register should show 9 records including 2 overdue, 1 today, 2 within 30 days, 2 later and 2 undated. Use the left menu for audit, corrective action, personnel and supplier dates.</p>}</details>}
 {!test&&(!data?<p role="status">Loading evidence…</p>:data.error?<p role="alert">Evidence unavailable. Check access and organisation.</p>:results.filter(r=>r.error).map(r=><p role="alert" key={r.i}>{sources[r.i][6]} unavailable · excluded from totals</p>)) }
 {dashboard&&<>
+<div className={art.head}><h2>Portfolio overview</h2><label>Audit and findings profile<select value={profile} onChange={e=>P(e.target.value)}>{[...profiles,"AS9110","AS9120","FAA Part 145","AQAP","MAA"].map(x=><option key={x}>{x}</option>)}</select></label></div>
 {dashboard&&(peopleError||auditError||supplierError)&&<p role="alert">Unavailable sources · {[peopleError&&"Personnel",auditError&&"Audits",supplierError&&"Suppliers"].filter(Boolean).join(", ")}</p>}
 {data&&!data.error?<Executive key={profile} go={go} profile={profile} rows={rows} audits={selectedAudits} findings={selectedFindings} actions={auditData?.actions} people={peopleData} suppliers={supplierSnapshot} currentApproval={currentApproval} currentPerson={a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"} day={reportingDay} now={now??Date.parse(reportingDay+"T00:00:00Z")}/>:null}
-<section className={art.group}><h2>Specialist workspaces</h2><div className={art.launch}>{modules.map((name,i)=><button key={name} onClick={()=>go(i)}><Icon i={i+5}/>{name}<span>→</span></button>)}</div></section>
-<div className={art.head}><h2>Operational performance</h2><label>Audit profile only<select value={profile} onChange={e=>P(e.target.value)}>{[...profiles,"AS9110","AS9120","FAA Part 145","AQAP","MAA"].map(x=><option key={x}>{x}</option>)}</select></label></div>
+<RegisterBoard key={profile} audits={auditData?selectedAudits:null} findings={auditData?selectedFindings:null} day={reportingDay||today} sources={sources} results={results} people={peopleData?personnel:null} duePeople={duePersonnel} approvals={regulatoryRows} currentApproval={currentApproval} suppliers={supplierSnapshot?.suppliers} test={test}/>
+
 </>}
-<div className={s.cards} style={{gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))"}}>{cards.map(([label,n,i],index)=><button key={label} className={[s.card,art.tile,n>0&&/overdue/i.test(label)?art.warning:"",!dashboard&&selected(label)?art.selected:""].join(" ")} style={{...cardScene(index),cursor:"pointer"}} onClick={()=>{if(dashboard)go(i);else setPeriod(label)}}><h3>{label}</h3><strong>{n??(dashboard?"Unavailable":"—")}</strong><small>{dashboard?modules[i]+" →":selected(label)?"Selected":"Filter records"}</small></button>)}</div>
-{!test&&<><section className={s.panel}><h2>Connected operational workspaces</h2>
-<div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(sharedLinks[active]||[sharedLinks[9][0],sharedLinks[2][1],...sharedLinks[11]]).map(([label,href])=><Link key={href} href={href} style={button}>{label} →</Link>)}</div></section>
+{!dashboard&&<div className={s.cards} style={{gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))"}}>{cards.map(([label,n,i],index)=><button key={label} className={[s.card,art.tile,n>0&&/overdue/i.test(label)?art.warning:"",!dashboard&&selected(label)?art.selected:""].join(" ")} style={{...cardScene(index),cursor:"pointer"}} onClick={()=>{if(dashboard)go(i);else setPeriod(label)}}><h3>{label}</h3><strong>{n??(dashboard?"Unavailable":"—")}</strong><small>{dashboard?modules[i]+" →":selected(label)?"Selected":"Filter records"}</small></button>)}</div>}
+{!test&&<>{!dashboard&&<section className={s.panel}><h2>Connected operational workspaces</h2>
+<div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(sharedLinks[active]||[sharedLinks[9][0],sharedLinks[2][1],...sharedLinks[11]]).map(([label,href])=><Link key={href} href={href} style={button}>{label} →</Link>)}</div></section>}
 <section className={s.insight}><div className={s.insightHead}><h2>Evidence scope</h2><span className={s.signal+" "+s.amber}>Source coverage</span></div>
 <p>Candidate records match aviation or defence terms in references, titles, standards, authorities or asset classifications. Confirm applicability in the original register. Dates use UTC.</p>
 <p>{({3:"Expositions and manuals identified by MOE, POE, DOA, exposition or handbook.",4:"Approval and capability documents only. Review dates do not establish approval validity.",6:"Asset maintenance and product documents cannot establish release eligibility.",5:"Notification deadlines come from the incident register. Confirm reportability with the accountable person.",11:"Review exceptions across the six evidence sources and record decisions in the Executive workspace."})[active]}</p>
@@ -215,3 +209,64 @@ const paths=[
 "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 7 7",
 "M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6"];
 function Icon({i}){return <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[i]}/></svg>}
+
+function RegisterBoard({audits,findings,day,suppliers,sources,results,people,duePeople,approvals,currentApproval,test}){
+ const [choice,choose]=useState("Open findings");
+ const [filter,narrow]=useState("");
+ const [all,expand]=useState(false);
+ const closed=x=>["closed","withdrawn","cancelled","completed"].includes(x.status);
+ const valid=audits?.filter(a=>!["withdrawn","cancelled"].includes(a.status))||[];
+ const dueDate=a=>a.planned_end_at||a.planned_start_at;
+ const quarter=a=>{const d=dueDate(a);return d?d.slice(0,4)+" Q"+Math.ceil(Number(d.slice(5,7))/3):"Undated"};
+ const quarters=[...new Set(valid.map(quarter))].filter(q=>q!=="Undated").sort().slice(-6);
+ const peak=Math.max(1,...quarters.map(q=>valid.filter(a=>quarter(a)===q).length));
+ const active=(findings||[]).filter(x=>!closed(x));
+ const processOf=x=>x.process_area?.trim()||"Process not recorded";
+ const processes=[...new Set(active.map(processOf))].map(name=>[name,active.filter(x=>processOf(x)===name).length]).sort((a,b)=>b[1]-a[1]);
+ const verified=(findings||[]).filter(f=>f.status==="closed"&&f.closure_verified);
+ const rate=findings?.length?Math.round(100*verified.length/findings.length):null;
+ const upcoming=valid.filter(a=>!closed(a)&&a.planned_start_at?.slice(0,10)>=day).sort((a,b)=>a.planned_start_at.localeCompare(b.planned_start_at));
+ const record=(ref,title,status,date,url)=>({ref,title,status,date,url});
+ const auditRow=a=>record(a.audit_reference,a.title,a.status,dueDate(a),"/portal/internal-audits/"+a.id);
+ const findingRow=f=>record(f.finding_reference,f.title||processOf(f),f.status,f.agreed_date,"/portal/internal-audit-actions/"+f.id);
+ const lists={
+ "Open findings":findings&&active.filter(x=>choice!=="Open findings"||!filter||processOf(x)===filter).map(findingRow),
+ "Audit programme":audits&&valid.filter(a=>choice!=="Audit programme"||!filter||quarter(a)===filter).map(auditRow),
+ "Verified closures":findings&&verified.map(findingRow),
+ "Upcoming audits":audits&&upcoming.map(a=>({...auditRow(a),date:a.planned_start_at})),
+ "Authorisations due":people&&duePeople.map(a=>{const p=people.get(a.person_id);return record(a.function_key?.replaceAll("_"," "),[p?.first_name,p?.last_name].filter(Boolean).join(" "),a.status,a.expires_at,"/portal/aerospace/preview?workspace=7")}),
+ "Supplier approvals":approvals?.map(a=>record(a.approval_reference||a.reference||a.scheme||"Supplier approval",[suppliers?.find(s=>s.id===a.supplier_id)?.name,a.authority,a.framework].filter(Boolean).join(" · "),currentApproval(a)?"Verified":"Review",a.expiry_date,"/portal/aerospace/preview?workspace=9")),
+ };
+ for(const r of results)lists[sources[r.i][6]]=r.rows?.map(x=>record(x.reference,x.title,x.status,x.due,r.i===3?"/portal/incidents/"+x.key.slice(2):sharedLinks[routes[r.i]][0][1]));
+ const entries=lists[choice];
+ function inspect(name,key=""){
+  choose(name);narrow(key);expand(false);
+  requestAnimationFrame(()=>document.getElementById("register-view")?.focus());
+ }
+ return <>
+ <div className={art.charts}>
+ <section><h2>Audit programme delivery</h2><p>By planned end quarter, using start date where no end is set. Cancelled and withdrawn audits excluded.</p>
+ {quarters.length?<><div className={art.columns}>{quarters.map(q=>{
+ const cohort=valid.filter(a=>quarter(a)===q),done=cohort.filter(a=>closed(a)).length;
+ return <button key={q} onClick={()=>inspect("Audit programme",q)} aria-label={q+" · "+cohort.length+" planned, "+done+" completed"}>
+ <span><i data-count={cohort.length} style={{height:100*cohort.length/peak+"%"}}>{cohort.length}</i><i data-count={done} style={{height:100*done/peak+"%"}}>{done}</i></span>{q}</button>})}</div>
+ <small>■ Planned &nbsp; <b style={{color:"#077e7d"}}>■ Completed</b> · Select a quarter to inspect audits</small></>:<p>{audits?"No dated audits in this profile.":"Audit data unavailable"}</p>}</section>
+ <section><h2>Open findings by process</h2><p>Select a process to see its findings and agreed dates.</p>
+ {processes.slice(0,5).map(([name,n])=><button key={name} className={art.barRow} onClick={()=>inspect("Open findings",name)}><span>{name}</span><i><b style={{width:100*n/processes[0][1]+"%"}}/></i>{n}</button>)}
+ {!active.length&&<p>{findings?"No open findings in this profile.":"Finding data unavailable"}</p>}
+ {active.length>0&&<button className={art.more} onClick={()=>inspect("Open findings")}>All {active.length} open findings →</button>}</section>
+ </div>
+ <div className={art.trio}>
+ <section><h2>Verified finding closure</h2>{rate!==null?<button className={art.ringBtn} onClick={()=>inspect("Verified closures")}><span style={{background:"conic-gradient(#10878b "+rate+"%,#e5eef3 0)"}}><b>{rate}%</b></span>{verified.length} of {findings.length} findings closed and verified →</button>:<p>{findings?"No findings to assess.":"Finding data unavailable"}</p>}</section>
+ <section><h2>Upcoming audits</h2>{upcoming.slice(0,3).map((a,i)=><div key={i} className={art.line}><b>{a.title||a.audit_reference}</b>{formatDate(a.planned_start_at)}</div>)}{upcoming.length?<button className={art.more} onClick={()=>inspect("Upcoming audits")}>View schedule →</button>:<p>{audits?"No upcoming start dates recorded.":"Audit data unavailable"}</p>}</section>
+ <section><h2>People and supplier assurance</h2>
+ <button className={art.line} onClick={()=>inspect("Authorisations due")}>Authorisations due within 30 days <b>{people?duePeople.length:"Unavailable"}</b></button>
+ <button className={art.line} onClick={()=>inspect("Supplier approvals")}>Verified supplier approvals <b>{approvals?approvals.filter(currentApproval).length+" / "+approvals.length:"Unavailable"}</b></button></section></div>
+ <section id="register-view" tabIndex={-1} className={art.box}><h2>Operational registers</h2>
+ <div className={art.tabs}>{Object.keys(lists).map(name=><button key={name} aria-pressed={choice===name} onClick={()=>inspect(name)}>{name}</button>)}</div>
+ <div className={art.head}><b>{choice} · {entries?.length??"Unavailable"} {filter&&" · "+filter}</b>{filter&&<button onClick={()=>inspect(choice)}>Clear selection ×</button>}</div>
+ {entries?.length?<><div className={art.scroll}><table className={art.grid}><thead><tr><th>Reference</th><th>Record</th><th>Status</th><th>{choice==="Upcoming audits"?"Start date":choice==="Supplier approvals"||choice==="Authorisations due"?"Expiry":"Due date"}</th></tr></thead><tbody>
+ {entries.slice(0,all?entries.length:5).map((r,i)=><tr key={i}><th scope="row">{test?r.ref||"Example":<Link href={r.url}>{r.ref||"Open source"} ↗</Link>}</th><td>{r.title||"—"}</td><td>{r.status||"—"}</td><td>{formatDate(r.date)}</td></tr>)}</tbody></table></div>
+ {entries.length>5&&<button className={art.more} onClick={()=>expand(!all)}>{all?"Show fewer":"View all "+entries.length}</button>}</>:<p>{entries?"No matching records.":"Register unavailable."}</p>}</section>
+ </>
+}
