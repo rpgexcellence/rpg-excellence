@@ -172,8 +172,8 @@ function Recovery({change,identity,recovery:r,strong,count,standalone}){
  {button('confirm',mode==='setup'?'Verify recovery email':'Verify recovery details')}</>}
  <div role="status">{busy?'Working…':msg}</div></div>
 }
-export default function Security({recovery,change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
- const [tab,setTab]=useState('My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
+export default function Security({activity,platform,companyName,local,members=[],recovery,change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
+ const [tab,setTab]=useState(admin?'Platform security':local?'Company security':activity?'Activity':'My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
  const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(policy?.activated_at?'':draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
  const requested=rows.find(x=>x.email===email)?.request;
  const groups={'Enrolled':rows.filter(x=>x.total),'Pending':rows.filter(x=>!x.total&&!x.restricted),'Restricted':rows.filter(x=>x.restricted),'Recovery requests':rows.filter(x=>x.request)};
@@ -236,7 +236,13 @@ export default function Security({recovery,change,identity,policy,email,strong,a
  </div>;
  return <main className={styles.wrap}>
  <header><div className={styles.art}>{icons.fingerprint}</div><small>ACCOUNT SECURITY　 /　 MULTI-FACTOR AUTHENTICATION</small><h1>{challenge?'Complete your sign-in':'Security & Authentication'}</h1>{challenge?'Use the authenticator for this account.':'Manage your sign-in methods, recovery options and security activity.'}</header>
- {!challenge&&<nav>{['My security',...(admin?['Administration']:[]),...(strong?['Activity']:[])].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{setTab(x);say('')}}>{icons[{'My security':'shield-check',Administration:'sliders-horizontal',Activity:'history'}[x]]}{x}</button>)}<span>Policy　<strong>{optional?'Optional MFA':'Mandatory MFA'}</strong></span></nav>}
+ {!challenge&&<nav>{['My security',...(companyName?['Company security']:[]),...(platform?['Platform security']:[]),...(strong?['Activity']:[])].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{
+  if(tab===x)return;
+  if(x==='Platform security'||x==='Company security'||admin||local){
+   const suffix=x==='Platform security'?'?scope=platform':x==='Company security'?'?scope=company':x==='Activity'?'?view=activity':'';
+   window.location.assign('/portal/security'+suffix);
+  }else{setTab(x);say('')}
+ }}>{icons[{'My security':'shield-check','Company security':'sliders-horizontal','Platform security':'shield-check',Activity:'history'}[x]]}{x}</button>)}<span>Policy　<strong>{optional?'Optional MFA':'Mandatory MFA'}</strong></span></nav>}
  {!strong&&!challenge&&<aside>Verify your session to access security history and any administrator controls.</aside>}
  {tab==='My security'&&<div className={styles.grid} style={challenge?{display:'block'}:undefined}>
  <section><div className={styles.title}><i>{icons.smartphone}</i><h2>{pending?'Connect your authenticator':!factors.length?'Set up your authenticator':strong?'Manage authenticators':'Verify your sign-in'}</h2>
@@ -258,7 +264,14 @@ export default function Security({recovery,change,identity,policy,email,strong,a
  <section><h2>{icons['life-buoy']} Account recovery</h2>{!pending&&recoveryPanel}
  </section></div></div>}
  {tab==='My security'&&<footer>{icons['lock-keyhole']} Keep your QR code, setup key and verification codes private.</footer>}
- {tab==='Administration'&&<><section><h2>All users policy · {optional?'Draft':'Active'}</h2>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
+ {local&&tab==='Company security'&&<section>
+ <h2>{companyName} · Company security</h2>
+ <p>Company owner and active linked accounts only. RPG manages the sign-in policy across the platform.</p>
+ <div className={styles.cards}>{['Company accounts','MFA enrolled','Not enrolled'].map((name,i)=><div key={name}>{name} <strong>{members.filter(m=>i===0||m.enrolled===(i===1)).length}</strong></div>)}</div>
+ <label>Search company accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Company email"/></label>
+ {members.filter(m=>m.email.toLowerCase().includes(query.trim().toLowerCase())).map((m,i)=><div className={styles.row} key={i}>{m.email}<strong>{m.enrolled?'MFA enrolled':'Not enrolled'}</strong></div>)}
+ </section>}
+ {admin&&tab==='Platform security'&&<><section><h2>RPG platform · All organisations · {optional?'Draft':'Active'}</h2><aside>Platform administrators only. Policy changes affect every organisation and independent account.</aside>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
  <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(filter===k?'':k)}>{k}<b>{v.length}</b></button>)}</div>
  <label>Search accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
  {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong>{x.review&&<span><button disabled={busy} onClick={()=>review('approve',x.review)}>Approve after identity check</button><button disabled={busy} onClick={()=>review('decline',x.review)}>Decline</button></span>}</div>):'No matching accounts'}</section>
