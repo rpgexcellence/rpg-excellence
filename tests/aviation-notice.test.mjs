@@ -24,7 +24,7 @@ test("already submitted needs external evidence and records late reports",()=>{
 test("Hub finds explicitly flagged reports regardless of wording",()=>{
  const aviation=checkpoint(form(),now);
  const r={id:"x",title:"Example",intake_details:{aviation}};
- assert.equal(selectEvidence([r],3,5)[0].due,"2026-12-16");
+ assert.equal(selectEvidence([r],3,5)[0].due,"2026-12-16T12:00:00.000Z");
  aviation.sent="2026-12-14T10:00Z";
  assert.equal(selectEvidence([r],3,5)[0].due,null);
 });
