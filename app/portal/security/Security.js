@@ -141,11 +141,51 @@ const icons={
 </svg>,
 };
 
-export default function Security({change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
+function Recovery({change,identity,recovery:r,strong,count,standalone}){
+ const [address,email]=useState(''),[pin,setPin]=useState(''),[key,setKey]=useState(''),[issued,issue]=useState(''),[busy,wait]=useState(false),[msg,say]=useState(''),[mode,setMode]=useState('');
+ async function act(op){
+  if(busy)return;
+  if(op==='finish'&&!confirm('Remove the lost authenticator, consume the emergency code and set up a replacement now?'))return;
+  wait(true);say('');
+  try{
+   const result=await change({user:identity,op:'recovery',action:op,address,pin,key});
+   if(result.error)return say(result.error);
+   if(result.reset)return window.location.replace('/verify-mfa?next=%2Fportal%2Fsecurity');
+   if(result.refresh)return window.location.reload();
+   if(result.sent){setMode(op);setPin('');say('Check your recovery inbox. The code expires in 10 minutes.')}
+   if(result.key){issue(result.key);setMode('');setPin('')}
+  }catch{say('Could not confirm the action. Refresh and check your status.')}
+  finally{wait(false)}
+ }
+ const button=(op,title)=><button className="createButton" type="button" disabled={busy} onClick={()=>act(op)}>{title}</button>;
+ if(issued)return <div role="status"><strong>Recovery email verified</strong><p>Write down this single-use emergency code and store it safely offline. It will only be shown once. Previous codes no longer work.</p><code style={{overflowWrap:'anywhere',userSelect:'all'}}>{issued}</code><p><button onClick={()=>window.location.reload()}>I’ve saved my code</button></p></div>;
+ if(!count)return <p>Verify an authenticator first, then register a recovery email in My security.</p>;
+ if(r.phase==='resetting')return <p>Reset in progress. Contact support if this message persists.</p>;
+ if(r.phase!=='idle')return <div>{r.phase==='review'?<><p>Another platform administrator must verify your identity and approve this request within one hour. Keep this session open.</p><button type="button" onClick={()=>window.location.reload()}>Check approval</button></>:<><p>Checks complete. Have your replacement authenticator ready. Register a new emergency code after setup.</p>{button('finish','Remove lost authenticator and replace')}</>}{button('stop','Cancel recovery')}<p role="status">{msg}</p></div>;
+ return <div className="loginForm" style={{display:'grid',gap:12,minWidth:0}}>
+ {strong&&!standalone&&<><p>{r.ready?'Verified recovery address · '+r.mask:'Add a separate email address you can access if your phone is lost.'}</p>
+ <label>Recovery email<input type="email" autoComplete="off" style={{width:'100%',boxSizing:'border-box'}} value={address} onChange={e=>email(e.target.value)}/></label>
+ {button('setup',r.ready?'Verify address and replace emergency code':'Send verification code')}</>}
+ {count>1?<p>Use your backup authenticator to sign in, then remove the lost device in My security.</p>:r.ready?<details><summary>Lost your authenticator?</summary><p>Use your verified recovery email and saved emergency code. Platform administrators also need independent approval.</p>{button('send','Send recovery code')}</details>:(!strong||standalone)?<p>No recovery email and emergency code available. Contact your administrator for identity checks.</p>:null}
+ {mode&&<><label>Eight-digit email code<input autoComplete="one-time-code" inputMode="numeric" value={pin} onChange={e=>setPin(e.target.value)}/></label>
+ {mode==='send'&&<label>Saved emergency code<input type="password" autoComplete="off" value={key} onChange={e=>setKey(e.target.value)}/></label>}
+ {button('confirm',mode==='setup'?'Verify recovery email':'Verify recovery details')}</>}
+ <div role="status">{busy?'Working…':msg}</div></div>
+}
+export default function Security({recovery,change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
  const [tab,setTab]=useState('My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
  const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(policy?.activated_at?'':draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
  const requested=rows.find(x=>x.email===email)?.request;
  const groups={'Enrolled':rows.filter(x=>x.total),'Pending':rows.filter(x=>!x.total&&!x.restricted),'Restricted':rows.filter(x=>x.restricted),'Recovery requests':rows.filter(x=>x.request)};
+ const recoveryPanel=<Recovery {...{change,identity,recovery,strong,standalone}} count={factors.length}/>;
+ async function review(action,item){
+  if(busy||!confirm(action==='approve'?'Confirm you independently verified this person’s identity and approve replacement of their authenticator.':'Decline this request?'))return;
+  wait(true);
+  try{
+   const result=await change({user:identity,op:'recovery',action,...item});
+   if(result.error)say(result.error);else window.location.reload();
+  }catch{say('Refresh and check the recovery queue.')}finally{wait(false)}
+ }
  async function run(op){
   if(busy)return;
   if(op==='activate'&&!confirm('Require MFA for every account? Enrolled users must verify immediately. Existing unenrolled users have '+days+' days. New users must enrol at first sign-in.'))return;
@@ -191,8 +231,7 @@ export default function Security({change,identity,policy,email,strong,admin,rows
   {optional&&!pending&&<a href={next}>Continue without verification during pilot →</a>}
   {factors.length>0&&!pending&&<details>
    <summary>{requested?'Recovery request pending':'Can’t access your authenticator?'}</summary>
-   <p>{requested?'Your request is awaiting administrator review.':'Try your backup authenticator if available. A recovery request is recorded for administrator review. It does not send an email or reset your devices.'}</p>
-   <button className="createButton" disabled={busy} onClick={()=>run(requested?'cancel':'request')}>{requested?'Cancel recovery request':'Request recovery'}</button>
+   {recoveryPanel}
   </details>}
  </div>;
  return <main className={styles.wrap}>
@@ -216,25 +255,23 @@ export default function Security({change,identity,policy,email,strong,admin,rows
  </section><div className={styles.stack} style={challenge?{marginTop:16}:undefined}>{!challenge&&<section><h2>{icons.shield} Security overview</h2>
  {[[ 'smartphone','Verified authenticators',factors.length],['key-round','Current session',strong?'MFA verified':'MFA unverified'],['life-buoy','Backup authenticator',factors.length>1?'Registered':'Not set up']].map(([icon,label,value])=><div className={styles.row} key={icon}>{icons[icon]}{label}<strong>{value}</strong></div>)}
  <button className={styles.link} disabled={!strong||busy||!!pending} onClick={()=>{setTab('Activity');say('')}}>View security activity {icons['arrow-right']}</button></section>}
- <section><h2>{icons['life-buoy']} Account recovery</h2><p>{requested?'Your recovery request is awaiting review.':factors.length>1?'Use your backup authenticator if you lose your primary device.':'After setup, register a backup authenticator on another device in case you lose your phone.'}</p>
- <aside>Recovery requests are recorded for administrator review. They do not send emails or reset devices.</aside>
- {factors.length>0&&<p><button disabled={busy||!!pending} onClick={()=>run(requested?'cancel':'request')}>{requested?'Cancel recovery request':'Request recovery'}</button></p>}
+ <section><h2>{icons['life-buoy']} Account recovery</h2>{!pending&&recoveryPanel}
  </section></div></div>}
  {tab==='My security'&&<footer>{icons['lock-keyhole']} Keep your QR code, setup key and verification codes private.</footer>}
  {tab==='Administration'&&<><section><h2>All users policy · {optional?'Draft':'Active'}</h2>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
  <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(filter===k?'':k)}>{k}<b>{v.length}</b></button>)}</div>
  <label>Search accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
- {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong></div>):'No matching accounts'}</section>
+ {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong>{x.review&&<span><button disabled={busy} onClick={()=>review('approve',x.review)}>Approve after identity check</button><button disabled={busy} onClick={()=>review('decline',x.review)}>Decline</button></span>}</div>):'No matching accounts'}</section>
  <section><h2>Authentication policy</h2>{optional?'New users will enrol at first login once activated.':'Mandatory MFA since '+new Date(policy.activated_at).toUTCString()+'. Existing user grace period ends '+new Date(Date.parse(policy.activated_at)+86400000*policy.grace_days).toUTCString()+'.'}
  <label>Grace period <select disabled={!optional} value={optional?days:policy.grace_days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} {d===1?'day':'days'}</option>)}</select></label>
  <label>Reason for change <textarea rows={3} style={{display:'block',width:'100%',boxSizing:'border-box',padding:12,borderRadius:8,border:'1px solid #baccdd',font:'inherit',marginTop:6}} value={reason} maxLength={300} onChange={e=>{setReason(e.target.value);simulate(false)}}/></label>
  {optional?<><button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!optional||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
  {sim&&<aside>{groups.Pending.length} accounts would be restricted after {days} days if still unenrolled. No access has changed.</aside>}
  <p>Save the draft and simulate its impact before activating. Enrolled users must verify immediately.</p>
- {factors.length<2&&<p>Add a backup authenticator in My security before activation.</p>}
+ {factors.length<2&&!recovery.ready&&<p>Verify a recovery email and save your emergency code or add a backup authenticator before activation.</p>}
  {groups['Recovery requests'].length>0&&<p>Resolve pending recovery requests before activation.</p>}
- <button disabled={busy||!sim||!draft?.id||draft.days!==days||draft.reason!==reason.trim()||factors.length<2||!!groups['Recovery requests'].length} onClick={()=>run('activate')}>Activate mandatory MFA</button>
+ <button disabled={busy||!sim||!draft?.id||draft.days!==days||draft.reason!==reason.trim()||(factors.length<2&&!recovery.ready)||!!groups['Recovery requests'].length} onClick={()=>run('activate')}>Activate mandatory MFA</button>
  </>:<button disabled={busy||!reason.trim()} onClick={()=>run('rollback')}>Restore optional MFA</button>}</section></>}
- {tab==='Activity'&&<section><h2>My security activity</h2>{!history.length&&'No pilot events recorded.'}{history.map((x,i)=><p key={i}>{new Date(x.created_at).toUTCString()} · {({request:'Recovery requested',cancel:'Request cancelled',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',activate:'Mandatory MFA activated',rollback:'Optional MFA restored',draft:'Policy draft saved'})[x.kind]} {x.reason}</p>)}</section>}
+ {tab==='Activity'&&<section><h2>My security activity</h2>{!history.length&&'No security events recorded.'}{history.map((x,i)=><p key={i}>{new Date(x.created_at).toUTCString()} · {({recovery:'Recovery activity',request:'Recovery requested',cancel:'Request cancelled',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',activate:'Mandatory MFA activated',rollback:'Optional MFA restored',draft:'Policy draft saved'})[x.kind]} {x.reason}</p>)}</section>}
  <div role="status">{busy?'Working…':msg}</div></main>
 }
