@@ -3,7 +3,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {roles,groups,lookup,frameworks,classify,due} from "../../../../lib/aviation-roles.mjs";
 import {functionLabel} from "../../../../lib/people-access";
-import {saveCoverage} from "./people-actions";
+
 import s from "../../soa/management-board/board.module.css";
 import art from "./aviation.module.css";
 import c from "./personnel.module.css";
@@ -57,11 +57,20 @@ export default function Personnel({data,refresh}){
    const payload=new FormData(e.currentTarget);
    const files=payload.getAll("attachment").filter(f=>f.name);
    if(files.length>10||files.reduce((n,f)=>n+f.size,0)>4000000){M("Choose up to 10 files totalling at most 4 MB per save.");return}
-   const error=await saveCoverage(payload);
-   if(error){M(error);return}
+   const response=await fetch("/portal/aerospace/preview/coverage",{
+    method:"POST",body:payload,headers:{"X-RPG-Coverage":"1"},credentials:"same-origin"
+   });
+   const result=await response.json().catch(()=>null);
+   if(!response.ok||response.redirected||result?.error!==""){
+    if(response.status===413)M("Evidence is too large. Reduce the file size and retry.");
+    else if(response.redirected||response.status===401||result?.error==="MFA required")M("Sign in and verify your session again before saving.");
+    else M(result?.error||"Save not confirmed (HTTP "+response.status+"). Check the register before retrying.");
+    return;
+   }
    E(null);S([]);M("Saved. Updating coverage…");
-   await refresh();M("Saved and refreshed.");
-  }catch{M("Unable to confirm the result. Refresh before retrying.")}
+   try{await refresh();M("Saved and refreshed.");}
+   catch{M("Saved. Reload this page to see the changes. Do not submit again.")}
+  }catch{M("Connection interrupted. Check the register before resubmitting.")}
   finally{B(false)}
  };
  const assign=(r,a)=>lookup(r)?<button onClick={()=>launch(r,a)}>{a?"Review assignment":"Assign person"}</button>:<Link href={"/portal/company/people/"+a.person_id+"/edit"}>Edit shared function →</Link>;
