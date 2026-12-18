@@ -108,6 +108,7 @@ const today=supplierSnapshot?.asOf||new Date().toISOString().slice(0,10);
 const currentApproval=x=>x.status==="valid"&&(!x.expiry_date||x.expiry_date>=today)&&(!x.issue_date||x.issue_date<=today)&&x.next_verification>=today&&[...(x.supplier_regulatory_verifications||[])].sort((a,b)=>String(b.verified_at).localeCompare(String(a.verified_at)))[0]?.outcome==="verified";
 
 const dashboard=active===-1;
+const sourcesSettled=Boolean((auditData||auditError)&&(peopleData||peopleError)&&(supplierSnapshot||supplierError));
 const data=test?exampleSnapshot(active):snapshot?.active===active?snapshot:null;
 const now=data?.asOf?Math.max(clock,data.asOf):null;
 const reportingDay=now?new Date(now).toISOString().slice(0,10):data?.today;
@@ -147,8 +148,9 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 {dashboard&&<>
 <div className={art.head}><h2>Portfolio overview</h2><label>Audit and findings profile<select value={profile} onChange={e=>P(e.target.value)}>{[...profiles,"AS9110","AS9120","FAA Part 145","AQAP","MAA"].map(x=><option key={x}>{x}</option>)}</select></label></div>
 {dashboard&&(peopleError||auditError||supplierError)&&<p role="alert">Unavailable sources · {[peopleError&&"Personnel",auditError&&"Audits",supplierError&&"Suppliers"].filter(Boolean).join(", ")}</p>}
-{data&&!data.error?<Executive key={profile} go={go} profile={profile} rows={rows} audits={selectedAudits} findings={selectedFindings} actions={auditData?.actions} people={peopleData} suppliers={supplierSnapshot} currentApproval={currentApproval} currentPerson={a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"} day={reportingDay} now={now??Date.parse(reportingDay+"T00:00:00Z")}/>:null}
-<RegisterBoard key={profile} audits={auditData?selectedAudits:null} findings={auditData?selectedFindings:null} day={reportingDay||today} sources={sources} results={results} people={peopleData?personnel:null} duePeople={duePersonnel} approvals={regulatoryRows} currentApproval={currentApproval} suppliers={supplierSnapshot?.suppliers} test={test}/>
+{data&&!data.error&&!sourcesSettled&&<p role="status">Loading audit, personnel and supplier records…</p>}
+{data&&!data.error&&sourcesSettled?<Executive key={"executive-"+profile} go={go} profile={profile} rows={rows} audits={selectedAudits} findings={selectedFindings} actions={auditData?.actions} people={peopleData} suppliers={supplierSnapshot} currentApproval={currentApproval} currentPerson={a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"} day={reportingDay} now={now??Date.parse(reportingDay+"T00:00:00Z")}/>:null}
+{data&&!data.error&&sourcesSettled&&<RegisterBoard key={"registers-"+profile} audits={auditData?selectedAudits:null} findings={auditData?selectedFindings:null} day={reportingDay||today} sources={sources} results={results} people={peopleData?personnel:null} duePeople={duePersonnel} approvals={regulatoryRows} currentApproval={currentApproval} suppliers={supplierSnapshot?.suppliers} test={test}/>}
 
 </>}
 {!dashboard&&<div className={s.cards} style={{gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))"}}>{cards.map(([label,n,i],index)=><button key={label} className={[s.card,art.tile,n>0&&/overdue/i.test(label)?art.warning:"",!dashboard&&selected(label)?art.selected:""].join(" ")} style={{...cardScene(index),cursor:"pointer"}} onClick={()=>{if(dashboard)go(i);else setPeriod(label)}}><h3>{label}</h3><strong>{n??(dashboard?"Unavailable":"—")}</strong><small>{dashboard?modules[i]+" →":selected(label)?"Selected":"Filter records"}</small></button>)}</div>}
