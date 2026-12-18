@@ -213,3 +213,20 @@
 @container(max-width:750px){.amTwo{grid-template-columns:1fr}.amPanel{padding:14px}.hub .amDashboard .scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}.amToolbar .amToolbarActions{justify-content:flex-start}}
 @container(max-width:470px){.amSummary{padding:14px}.amCounters{width:100%;gap:5px}.amCounters div{flex:1;min-width:0;padding:8px}.amCounters span{font-size:10px}.amDomains{grid-template-columns:1fr}.amTrend{grid-template-columns:repeat(12,minmax(30px,1fr))}.hub .amDashboard .scoreboard button{min-height:150px;padding:10px}}
 @media print{.amToolbarActions,.amDashboard .jump,.amDashboard .amLink{display:none!important}}
+
+.hub .grid .colButton{display:flex;align-items:center;justify-content:space-between;gap:6px;background:transparent;color:#183853;border:0;padding:4px;min-height:44px;font:inherit;font-weight:700;text-align:left;cursor:pointer;width:100%}
+.hub .grid .colButton svg{flex:none;color:#06736e}
+.hub .grid .colButton:is(:hover,[data-active=true]){background:#cef3ed;color:#045953}
+.hub .columnDialog{box-sizing:border-box;width:min(440px,94vw);max-height:88dvh;padding:20px;border:1px solid #ccdce6;border-radius:14px;color:#142f49;background:white;margin:auto;box-shadow:0 16px 56px #001c3444}
+.columnDialog::backdrop{background:#071d3866}
+.hub .columnDialog[open]{display:flex;flex-direction:column;gap:12px}
+.columnDialog h3{margin:0}
+.hub .columnDialog>input{width:100%;padding:11px;border-radius:6px;border:1px solid #8aa6bc;font-size:16px}
+.columnDialog>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.columnDialog span{margin-right:auto}
+.hub .columnDialog button{background:#edf4f8;color:#123752;padding:10px;border:0;border-radius:6px;cursor:pointer;font-weight:600}
+.hub .columnDialog>div:last-child button:last-child{background:#006e69;color:white}
+.hub .columnDialog>section{overflow:auto;max-height:42dvh;overscroll-behavior:contain;padding:2px}
+.hub .columnDialog label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid #e3edf3}
+.hub .columnDialog label:hover{background:#edf8f7}
+.hub .columnDialog input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#006e69}
