@@ -192,9 +192,24 @@ export default function IncidentIntakeForm({
               {v}
             </label>
           ))}
+          {token&&!aviationPlan&&<label><input type="checkbox" name="reported_aviation" checked={aviation}
+            onChange={e=>{setAviation(e.target.checked);if(e.target.checked&&!domains.length)setDomains(["health_safety"]);}}/>Aviation occurrence / ECCAIRS2</label>}
           {aviationPlan&&<label><input type="checkbox" name="aviation_checkpoint" checked={aviation} onChange={e=>setAviation(e.target.checked)}/>Aviation occurrence / ECCAIRS2</label>}
         </div>
       </fieldset>
+      {token&&!aviationPlan&&aviation&&<fieldset>
+        <legend>Aviation · UK CAA / EASA</legend>
+        <p>Check the reporting areas above. Level 1 and Level 2 refer to authority findings. If unsure, select pending assessment.</p>
+        <div className="incidentGrid">
+          <label>Authority<select name="reported_authority" defaultValue="To confirm">
+            <option>UK CAA</option><option>EASA</option><option>Other competent authority</option><option>To confirm</option>
+          </select></label>
+          <label>Reported finding classification<select name="reported_finding" required defaultValue="">
+            <option value="">Choose classification</option><option>No finding / pending assessment</option><option>Level 1</option><option>Level 2</option>
+          </select></label>
+        </div>
+        <p className="incidentNotice">This public report records your selection for review. It does not trigger aviation emails or submit to ECCAIRS2. Contact the safety team directly for urgent matters. Authorised staff can use the <a href="/portal/incidents/new" target="_blank" rel="noreferrer">signed-in aviation checkpoint ↗</a>.</p>
+      </fieldset>}
       {aviationPlan&&aviation&&<AviationCheckpoint plan={aviationPlan}/>}
       {domains.length>0 && <div className="incidentGrid">
         {domains.map(domain=><label key={domain}>
