@@ -172,7 +172,7 @@ function Recovery({change,identity,recovery:r,strong,count,standalone}){
  {button('confirm',mode==='setup'?'Verify recovery email':'Verify recovery details')}</>}
  <div role="status">{busy?'Working…':msg}</div></div>
 }
-export default function Security({activity,platform,companyName,local,members=[],recovery,change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
+export default function Security({directory=[],audit=[],activity,platform,companyName,local,members=[],recovery,change,identity,policy,email,strong,admin,rows,history,draft,factors,challenge,next,standalone=false,optional=true}){
  const [tab,setTab]=useState(admin?'Platform security':local?'Company security':activity?'Activity':'My security'),[busy,wait]=useState(false),[msg,say]=useState(''),[pending,setPending]=useState(null),[code,type]=useState(''),[id,select]=useState(factors[0]?.id||'');
  const [days,setDays]=useState(draft?.days??7),[reason,setReason]=useState(policy?.activated_at?'':draft?.reason||''),[sim,simulate]=useState(false),[filter,show]=useState('');
  const requested=rows.find(x=>x.email===email)?.request;
@@ -212,7 +212,11 @@ export default function Security({activity,platform,companyName,local,members=[]
  }
  const [query,search]=useState('');
  const backupGaps=rows.filter(x=>x.total===1).length;
- const visible=(groups[filter]||rows).filter(x=>x.email.toLowerCase().includes(query.trim().toLowerCase()));
+ const [scope,setScope]=useState('all'),[panel,pick]=useState('Overview');
+ const matches=x=>scope==='all'||(scope==='none'?!x.companies.length:x.companies.includes(Number(scope)));
+ const visible=(panel==='Recovery requests'?groups['Recovery requests']:groups[filter]||rows).filter(x=>matches(x)&&x.email.toLowerCase().includes(query.trim().toLowerCase()));
+ const companyNames=x=>x.companies.map(i=>directory[i].name).join(' · ')||'No active company link';
+ const navigate=x=>{pick(x);show('');search('');setScope('all');say('')};
  const steps=[['smartphone','Open your authenticator app','Use Microsoft Authenticator or Google Authenticator on your phone.'],['scan-qr-code','Scan your personal QR code','Select Add account in the app, then scan the code shown in the next step.'],['key-round','Verify the six-digit code','Enter the code from the RPG Excellence entry for this email address.']];
  if(standalone)return <div className="mfaStep">
   <div className="mfaAccount">Signing in as <strong>{email}</strong></div>
@@ -228,18 +232,19 @@ export default function Security({activity,platform,companyName,local,members=[]
    <button className="primaryButton" disabled={busy}>{busy?'Please wait…':'Verify and continue →'}</button>
    {pending&&<button type="button" className="createButton" disabled={busy} onClick={()=>run('discard')}>Cancel setup</button>}
   </form>:<><p>Save your work first. Verifying a new device may sign you out of other sessions.</p><button className="primaryButton" disabled={busy} onClick={()=>run('add')}>Set up authenticator →</button></>}
-  {optional&&!pending&&<a href={next}>Continue without verification during pilot →</a>}
+  {optional&&!pending&&<a href={next}>Continue without verification while MFA is optional →</a>}
   {factors.length>0&&!pending&&<details>
    <summary>{requested?'Recovery request pending':'Can’t access your authenticator?'}</summary>
    {recoveryPanel}
   </details>}
  </div>;
  return <main className={styles.wrap}>
+ {!admin&&<>
  <header><div className={styles.art}>{icons.fingerprint}</div><small>ACCOUNT SECURITY　 /　 MULTI-FACTOR AUTHENTICATION</small><h1>{challenge?'Complete your sign-in':'Security & Authentication'}</h1>{challenge?'Use the authenticator for this account.':'Manage your sign-in methods, recovery options and security activity.'}</header>
- {!challenge&&<nav>{['My security',...(companyName?['Company security']:[]),...(platform?['Platform security']:[]),...(strong?['Activity']:[])].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{
+ {!challenge&&<nav>{['My security',...(companyName?['Company security']:[]),...(strong?['Activity']:[])].map(x=><button key={x} disabled={!!pending||busy} aria-pressed={tab===x} onClick={()=>{
   if(tab===x)return;
-  if(x==='Platform security'||x==='Company security'||admin||local){
-   const suffix=x==='Platform security'?'?scope=platform':x==='Company security'?'?scope=company':x==='Activity'?'?view=activity':'';
+  if(x==='Company security'||local){
+   const suffix=x==='Company security'?'?scope=company':x==='Activity'?'?view=activity':'';
    window.location.assign('/portal/security'+suffix);
   }else{setTab(x);say('')}
  }}>{icons[{'My security':'shield-check','Company security':'sliders-horizontal','Platform security':'shield-check',Activity:'history'}[x]]}{x}</button>)}<span>Policy　<strong>{optional?'Optional MFA':'Mandatory MFA'}</strong></span></nav>}
@@ -257,7 +262,7 @@ export default function Security({activity,platform,companyName,local,members=[]
  {pending?<button disabled={busy} onClick={()=>run('discard')}>Cancel setup</button>:<>
  {factors.length<2&&(!factors.length||strong)&&<><button disabled={busy} onClick={()=>run('add')}>{factors.length?'Add backup authenticator':'Set up authenticator'}{icons['arrow-right']}</button><footer>{icons.info} Save your work first. Verification may sign you out on other devices.</footer></>}
  {strong&&factors.length>1&&<button disabled={busy} onClick={()=>run('remove')}>Remove selected device</button>}
- {(!challenge||optional)&&<p><a href={next}>{challenge?'Continue without verification during pilot':'Return to portal'} →</a></p>}</>}
+ {(!challenge||optional)&&<p><a href={next}>{challenge?'Continue without verification while MFA is optional':'Return to portal'} →</a></p>}</>}
  </section><div className={styles.stack} style={challenge?{marginTop:16}:undefined}>{!challenge&&<section><h2>{icons.shield} Security overview</h2>
  {[[ 'smartphone','Verified authenticators',factors.length],['key-round','Current session',strong?'MFA verified':'MFA unverified'],['life-buoy','Backup authenticator',factors.length>1?'Registered':'Not set up']].map(([icon,label,value])=><div className={styles.row} key={icon}>{icons[icon]}{label}<strong>{value}</strong></div>)}
  <button className={styles.link} disabled={!strong||busy||!!pending} onClick={()=>{setTab('Activity');say('')}}>View security activity {icons['arrow-right']}</button></section>}
@@ -271,11 +276,34 @@ export default function Security({activity,platform,companyName,local,members=[]
  <label>Search company accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Company email"/></label>
  {members.filter(m=>m.email.toLowerCase().includes(query.trim().toLowerCase())).map((m,i)=><div className={styles.row} key={i}>{m.email}<strong>{m.enrolled?'MFA enrolled':'Not enrolled'}</strong></div>)}
  </section>}
- {admin&&tab==='Platform security'&&<><section><h2>RPG platform · All organisations · {optional?'Draft':'Active'}</h2><aside>Platform administrators only. Policy changes affect every organisation and independent account.</aside>Impact preview includes all registered accounts. {backupGaps} with only one authenticator.
- <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={filter===k} onClick={()=>show(filter===k?'':k)}>{k}<b>{v.length}</b></button>)}</div>
- <label>Search accounts <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label>
- {visible.length?visible.map(x=><div className={styles.row} key={x.email}>{x.email}<strong>{x.total} verified {x.total===1?'device':'devices'}{x.request?' · Recovery requested':''}</strong>{x.review&&<span><button disabled={busy} onClick={()=>review('approve',x.review)}>Approve after identity check</button><button disabled={busy} onClick={()=>review('decline',x.review)}>Decline</button></span>}</div>):'No matching accounts'}</section>
- <section><h2>Authentication policy</h2>{optional?'New users will enrol at first login once activated.':'Mandatory MFA since '+new Date(policy.activated_at).toUTCString()+'. Existing user grace period ends '+new Date(Date.parse(policy.activated_at)+86400000*policy.grace_days).toUTCString()+'.'}
+ {platform&&<p><a href="/portal/platform-admin">Open RPG Platform Administration Centre →</a></p>}</>}
+ {admin&&tab==='Platform security'&&<>
+ <header className={styles.platform}>
+ <small>PLATFORM MANAGEMENT　 /　 ALL ORGANISATIONS</small>
+ <h1>RPG Platform Administration Centre</h1>
+ <div>Multi-factor authentication · {optional?'Optional for all accounts':'Mandatory across RPG'}　·　<a href="/portal/security">My security →</a></div>
+ </header>
+ <nav>{['Overview','Companies & accounts','Recovery requests','Authentication policy','Security activity'].map(x=><button key={x} disabled={busy} aria-pressed={panel===x} onClick={()=>navigate(x)}>{x}{x==='Recovery requests'?' ('+groups[x].length+')':''}</button>)}</nav>
+ {panel==='Overview'&&<section><h2>Enrolment across RPG</h2>
+ <p>{directory.length} companies · {rows.length} registered accounts · {rows.filter(x=>!x.companies.length).length} without an active company link</p>
+ <div className={styles.cards}>{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={false} onClick={()=>{navigate(k==='Recovery requests'?k:'Companies & accounts');show(k)}}>{k}<b>{v.length}</b></button>)}</div>
+ <p>Single authenticator · {backupGaps}　 |　 Recovery email and emergency code configured · {rows.filter(x=>x.configured).length}</p>
+ <aside>{optional?'Enforcement is off. Saving a draft or simulating impact leaves access unchanged.':'Enforcement is active. Enrolled users must verify their sign-in.'}</aside>
+ <button onClick={()=>navigate('Authentication policy')}>Review authentication policy →</button></section>}
+ {['Companies & accounts','Recovery requests'].includes(panel)&&<section>
+ <h2>{panel}</h2>
+ {panel==='Recovery requests'&&<aside>Verify identity independently before approving a replacement. You cannot approve your own request. Approval does not remove a device.</aside>}
+ <div className={styles.filters}>
+ <label>Company<select value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All companies and accounts</option><option value="none">No active company link</option>{directory.map((d,i)=><option key={i} value={i}>{d.name} ({d.count})</option>)}</select></label>
+ {panel!=='Recovery requests'&&<label>MFA status<select value={filter} onChange={e=>show(e.target.value)}><option value="">All statuses</option>{Object.keys(groups).map(k=><option key={k}>{k}</option>)}</select></label>}
+ <label>Search accounts<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Email address"/></label></div>
+ <p>{visible.length} matching accounts</p>
+ {visible.map(x=><div className={styles.entry} key={x.email}><div><b>{x.email}</b><div>{companyNames(x)}</div><div>Recovery email and emergency code · {x.configured?'Configured':'Not set up'}</div></div>
+ <strong>{x.restricted?'Restricted':x.total?x.total+' verified '+(x.total===1?'device':'devices'):'Pending enrolment'}</strong>
+ {x.request&&(panel!=='Recovery requests'?<button onClick={()=>navigate('Recovery requests')}>View request</button>:x.review?<div><button disabled={busy} onClick={()=>review('approve',x.review)}>Approve after identity check</button><button disabled={busy} onClick={()=>review('decline',x.review)}>Decline</button></div>:<span>Awaiting another administrator or user completion</span>)}</div>)}</section>}
+ {panel==='Security activity'&&<section><h2>Recent MFA activity</h2><p>Latest 100 recorded events across RPG · UTC</p>
+ {audit.length?audit.map((e,i)=><div className={styles.entry} key={i}><div><b>{e.account}</b><div>{new Date(e.at).toUTCString()}</div></div><div><b>{({request:'Recovery requested',cancel:'Recovery closed',recovery:'Recovery activity',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',activate:'Mandatory MFA activated',rollback:'Optional MFA restored',draft:'Policy draft saved'})[e.kind]||e.kind}</b>{e.detail&&<div>{e.detail}</div>}</div></div>):'No events recorded.'}</section>}
+ {panel==='Authentication policy'&&<section><h2>Authentication policy · {optional?'Draft':'Active'}</h2><aside>This policy applies to all {rows.length} registered accounts across RPG, including independent accounts. Company filters do not limit enforcement.</aside>{optional?'New users will enrol at first login once activated.':'Mandatory MFA since '+new Date(policy.activated_at).toUTCString()+'. Existing user grace period ends '+new Date(Date.parse(policy.activated_at)+86400000*policy.grace_days).toUTCString()+'.'}
  <label>Grace period <select disabled={!optional} value={optional?days:policy.grace_days} onChange={e=>{setDays(Number(e.target.value));simulate(false)}}>{[0,1,3,7,14].map(d=><option key={d} value={d}>{d} {d===1?'day':'days'}</option>)}</select></label>
  <label>Reason for change <textarea rows={3} style={{display:'block',width:'100%',boxSizing:'border-box',padding:12,borderRadius:8,border:'1px solid #baccdd',font:'inherit',marginTop:6}} value={reason} maxLength={300} onChange={e=>{setReason(e.target.value);simulate(false)}}/></label>
  {optional?<><button onClick={()=>simulate(true)}>Simulate impact</button><button disabled={busy||!optional||!strong||!reason.trim()} onClick={()=>run('draft')}>Save draft</button>
@@ -284,7 +312,7 @@ export default function Security({activity,platform,companyName,local,members=[]
  {factors.length<2&&!recovery.ready&&<p>Verify a recovery email and save your emergency code or add a backup authenticator before activation.</p>}
  {groups['Recovery requests'].length>0&&<p>Resolve pending recovery requests before activation.</p>}
  <button disabled={busy||!sim||!draft?.id||draft.days!==days||draft.reason!==reason.trim()||(factors.length<2&&!recovery.ready)||!!groups['Recovery requests'].length} onClick={()=>run('activate')}>Activate mandatory MFA</button>
- </>:<button disabled={busy||!reason.trim()} onClick={()=>run('rollback')}>Restore optional MFA</button>}</section></>}
+ </>:<button disabled={busy||!reason.trim()} onClick={()=>run('rollback')}>Restore optional MFA</button>}</section>}</>}
  {tab==='Activity'&&<section><h2>My security activity</h2>{!history.length&&'No security events recorded.'}{history.map((x,i)=><p key={i}>{new Date(x.created_at).toUTCString()} · {({recovery:'Recovery activity',request:'Recovery requested',cancel:'Request cancelled',verified:'Code verified',enrolled:'Device enrolled',removed:'Device removed',activate:'Mandatory MFA activated',rollback:'Optional MFA restored',draft:'Policy draft saved'})[x.kind]} {x.reason}</p>)}</section>}
  <div role="status">{busy?'Working…':msg}</div></main>
 }
