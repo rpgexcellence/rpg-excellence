@@ -94,7 +94,8 @@ export async function getOperations(workspace){
       }
       return {i,rows:evidence.map(e=>{
         const item=originals.get(e.key)||{};
-        const rule=i===3?[item.regulatory_authority,item.regulatory_reference].filter(Boolean).join(" · "):item.standard;
+        const av=i===3&&(item.intake_details?.aviation||item.intake_details?.reported_aviation);
+        const rule=i===3?[item.regulatory_authority||av?.authority,item.regulatory_reference,av?.finding,item.intake_details?.reported_aviation?"Reporter supplied · unverified":null].filter(Boolean).join(" · "):item.standard;
         const executive=workspace!==-1?null:i===3?{deadline:item.regulatory_due_at||item.intake_details?.aviation?.due,reported:item.regulatory_reported_at,decision:item.regulatory_decision,checkpoint:item.intake_details?.aviation?.decision}:i===5?{risk:item.risk_level}:stats.get(item.id);
         return {...e,executive,owner:names.get(item[ownerField])||null,rule:typeof rule==="string"?rule:null};
       })};
