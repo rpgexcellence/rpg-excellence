@@ -1,3 +1,4 @@
+import {createAdminClient} from '../../lib/supabase/admin';
 import PortalWorkspace from "../../components/PortalWorkspace";
 import "./portal-workspace.css";
 import PortalQuickNav from "./PortalQuickNav";
@@ -8,9 +9,17 @@ export default async function PortalLayout({ children }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const access = await getPortalAccess(user);
+  let deadline;
+  if(user){
+    const {data:state}=await supabase.rpc('rpg_mfa_state');
+    if(state==='grace'){
+      const {data:p}=await createAdminClient().rpc('rpg_manage_mfa_policy',{operation:'status',administrator:null,expected:null,justification:null});
+      if(p?.activated_at)deadline=new Date(Date.parse(p.activated_at)+p.grace_days*86400000).toUTCString();
+    }
+  }
   return (
     <>
-      <PortalWorkspace access={{...access,mfaPilot:!!user}} currentUserId={user?.id || null}>{children}</PortalWorkspace>
+      <PortalWorkspace access={{...access,mfaPilot:!!user,platformAdministrator:!!user?.email_confirmed_at&&access.platformAdministrator}} currentUserId={user?.id || null}>{deadline&&<aside style={{background:'#fff4d9',padding:'14px 24px',color:'#573906'}}><strong>Set up multi-factor authentication by {deadline}.</strong> After this deadline you’ll need to enrol before continuing. <a href="/portal/security">Set up now →</a></aside>}{children}</PortalWorkspace>
       <PortalQuickNav />
       <style>{`
         .rpgQuickNav{
