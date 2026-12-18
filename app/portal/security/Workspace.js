@@ -6,6 +6,7 @@ import {createClient} from '../../../lib/supabase/server';
 import {createAdminClient} from '../../../lib/supabase/admin';
 import {getPortalAccess} from '../../../lib/portal-access';
 import {safeDestination,verified} from '../../../lib/mfa-pilot';
+import {getOrganizationAccess} from '../../../lib/organization-access';
 import Security from './Security';
 
 export const dynamic='force-dynamic';
@@ -83,7 +84,42 @@ export default async function Page({searchParams,challengeOnly=false}){
  const next=safeDestination(params.next);
  const challenge=challengeOnly||state==='challenge'||state==='enrol';
  if(challengeOnly&&strong)redirect(next.startsWith('/portal')?next:'/portal');
- const admin=!challenge&&strong&&!!(await getPortalAccess(user)).platformAdministrator;
+ const elevated=!challenge&&strong;
+ const platform=elevated&&!!(await getPortalAccess(user)).platformAdministrator;
+ const context=elevated?await getOrganizationAccess():null;
+ const org=context?.organization;
+ const company=org&&context.user?.id===user.id&&(
+  (context.isOwner&&org.owner_id===user.id)||
+  (context.isCompanyAdministrator&&context.person?.organization_id===org.id&&context.person.user_id===user.id&&context.person.account_status==='active')
+ )?org:null;
+ const admin=platform&&params.scope==='platform';
+ const local=!!company&&params.scope==='company';
+ if(!challenge&&params.scope&&!admin&&!local)notFound();
+ const members=[];
+ if(local){
+  const seen=new Set();
+  for(let offset=0;;offset+=500){
+   const {data,error}=await db.from('organization_people').select('id,user_id,email,account_status,organization_id')
+    .eq('organization_id',company.id).eq('account_status','active').not('user_id','is',null)
+    .order('id').range(offset,offset+499);
+   if(error)throw Error('Company directory unavailable');
+   for(const person of data){
+    if(!person.user_id||seen.has(person.user_id)||person.organization_id!==company.id||person.account_status!=='active')continue;
+    seen.add(person.user_id);
+    members.push({id:person.user_id,email:person.email||'Company member'});
+   }
+   if(data.length<500)break;
+  }
+  if(company.owner_id&&!seen.has(company.owner_id))members.push({id:company.owner_id,email:'Company owner'});
+  for(let offset=0;offset<members.length;offset+=6){
+   await Promise.all(members.slice(offset,offset+6).map(async member=>{
+    const {data,error}=await db.auth.admin.getUserById(member.id);
+    if(error||data?.user?.id!==member.id)throw Error('Company enrolment status unavailable');
+    member.enrolled=verified(data.user).length>0;
+    delete member.id;
+   }));
+  }
+ }
  const users=[];
  if(admin){
   for(let page=1;;page++){
@@ -122,6 +158,6 @@ export default async function Page({searchParams,challengeOnly=false}){
  const {data:history,error}=!challenge&&strong?await db.from(table).select('kind,created_at,days,reason').eq('actor',user.id).order('created_at',{ascending:false}).limit(30):{data:[]};
  const {data:draft,error:draftError}=admin?await db.from(table).select('id,days,reason').eq('kind','draft').order('created_at',{ascending:false}).limit(1).maybeSingle():{};
  if(error||draftError)throw Error('Security history unavailable');
- const content=<Security recovery={recovery} policy={policy} standalone={challengeOnly} change={change} identity={user.id} email={user.email} admin={admin} rows={rows} strong={strong} history={history} draft={draft} next={next.startsWith('/portal')?next:'/portal'} challenge={challenge} optional={state==='optional'} factors={verified(user).map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))}/>;
+ const content=<Security activity={elevated&&!admin&&!local&&params.view==='activity'} key={admin?'platform':local?'company':'personal'} platform={platform} companyName={company?(company.name||'My company'):null} local={local} members={members} recovery={recovery} policy={policy} standalone={challengeOnly} change={change} identity={user.id} email={user.email} admin={admin} rows={rows} strong={strong} history={history} draft={draft} next={next.startsWith('/portal')?next:'/portal'} challenge={challenge} optional={state==='optional'} factors={verified(user).map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))}/>;
  return challengeOnly ? <RpgSignInFrame verification title="Complete your sign-in" introduction="Use your authenticator app to verify your identity.">{content}</RpgSignInFrame> : content;
 }
