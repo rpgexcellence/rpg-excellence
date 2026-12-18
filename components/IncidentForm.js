@@ -208,7 +208,7 @@ export default function IncidentIntakeForm({
             <option value="">Choose classification</option><option>No finding / pending assessment</option><option>Level 1</option><option>Level 2</option>
           </select></label>
         </div>
-        <p className="incidentNotice">This public report records your selection for review. It does not trigger aviation emails or submit to ECCAIRS2. Contact the safety team directly for urgent matters. Authorised staff can use the <a href="/portal/incidents/new" target="_blank" rel="noreferrer">signed-in aviation checkpoint ↗</a>.</p>
+        <p className="incidentNotice">This public report records your selection for review. Internal alerts depend on site settings. This form does not submit to ECCAIRS2. Contact the safety team directly for urgent matters. Authorised staff can use the <a href="/portal/incidents/new" target="_blank" rel="noreferrer">signed-in aviation checkpoint ↗</a>.</p>
       </fieldset>}
       {aviationPlan&&aviation&&<AviationCheckpoint plan={aviationPlan}/>}
       {domains.length>0 && <div className="incidentGrid">
