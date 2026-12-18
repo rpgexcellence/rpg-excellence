@@ -38,7 +38,13 @@ useEffect(()=>{
  if(test)getTestManager().then(setManager).catch(()=>setManager(null));
 },[test]);
 const sources=test?exampleSources:liveSources;
-const [profile,P]=useState("Integrated"),[search,Q]=useState(""),[period,setPeriod]=useState("All");
+const [profile,P]=useState("Integrated"),[search,Q]=useState(""),[bands,setBands]=useState([]);
+const setPeriod=band=>setBands(band==="All"?[]:[band]);
+const selected=band=>band==="All"?!bands.length:bands.includes(band);
+function toggleBand(band){
+ if(band==="All")return setBands([]);
+ setBands(previous=>previous.includes(band)?previous.filter(x=>x!==band):[...previous,band]);
+}
 const [sourcesChosen,setSources]=useState([]),[statuses,setStatuses]=useState([]);
 const [clock,setClock]=useState(0);
 const [snapshot,setSnapshot]=useState(null),[revision,refresh]=useState(0);
@@ -109,7 +115,7 @@ const results=data?.results||[];
 const rows=results.flatMap(r=>r.rows||[]);
 const matches=rows.filter(r=>(!sourcesChosen.length||sourcesChosen.includes(sources[r.source][6]))&&(!statuses.length||statuses.includes(r.status))&&[r.reference,r.title,r.status,r.owner,r.rule,sources[r.source][6]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
 const count=(list,key)=>list.filter(r=>key==="All"||bandFor(r)===key).length;
-const filtered=matches.filter(r=>period==="All"||bandFor(r)===period);
+const filtered=matches.filter(r=>!bands.length||bands.includes(bandFor(r)));
 const cards=dashboard?[
  ["Assessments",results[0]?.rows?.length,0],
  ["Risk reviews overdue",results[1]?.rows&&count(results[1].rows,"Overdue"),1],
@@ -151,17 +157,23 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 <section className={art.group}><h2>Specialist workspaces</h2><div className={art.launch}>{modules.map((name,i)=><button key={name} onClick={()=>go(i)}><Icon i={i+5}/>{name}<span>→</span></button>)}</div></section>
 <div className={art.head}><h2>Operational performance</h2><label>Audit profile only<select value={profile} onChange={e=>P(e.target.value)}>{[...profiles,"AS9110","AS9120","FAA Part 145","AQAP","MAA"].map(x=><option key={x}>{x}</option>)}</select></label></div>
 </>}
-<div className={s.cards} style={{gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))"}}>{cards.map(([label,n,i],index)=><button key={label} className={[s.card,art.tile,n>0&&/overdue/i.test(label)?art.warning:"",!dashboard&&period===label?art.selected:""].join(" ")} style={{...cardScene(index),cursor:"pointer"}} onClick={()=>{if(dashboard)go(i);else setPeriod(label)}}><h3>{label}</h3><strong>{n??(dashboard?"Unavailable":"—")}</strong><small>{dashboard?modules[i]+" →":period===label?"Selected":"Filter records"}</small></button>)}</div>
+<div className={s.cards} style={{gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))"}}>{cards.map(([label,n,i],index)=><button key={label} className={[s.card,art.tile,n>0&&/overdue/i.test(label)?art.warning:"",!dashboard&&selected(label)?art.selected:""].join(" ")} style={{...cardScene(index),cursor:"pointer"}} onClick={()=>{if(dashboard)go(i);else setPeriod(label)}}><h3>{label}</h3><strong>{n??(dashboard?"Unavailable":"—")}</strong><small>{dashboard?modules[i]+" →":selected(label)?"Selected":"Filter records"}</small></button>)}</div>
 {!test&&<><section className={s.panel}><h2>Connected operational workspaces</h2>
 <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(sharedLinks[active]||[sharedLinks[9][0],sharedLinks[2][1],...sharedLinks[11]]).map(([label,href])=><Link key={href} href={href} style={button}>{label} →</Link>)}</div></section>
 <section className={s.insight}><div className={s.insightHead}><h2>Evidence scope</h2><span className={s.signal+" "+s.amber}>No overall rating</span></div>
 <p>Candidate records match aviation or defence terms in references, titles, standards, authorities or asset classifications. Confirm applicability in the original register. Dates use UTC.</p>
 <p>{({3:"Expositions and manuals identified by MOE, POE, DOA, exposition or handbook.",4:"Approval and capability documents only. Review dates do not establish approval validity.",6:"Asset maintenance and product documents cannot establish release eligibility.",5:"Notification deadlines come from the incident register. Confirm reportability with the accountable person.",11:"Review exceptions across the six evidence sources and record decisions in the Executive workspace."})[active]}</p>
 {dashboard&&<p>Dashboard cards cover the full portfolio. Search and due dates filter the evidence list. Supplier and personnel totals use their own classifications.</p>}</section></>}
-<section id="hub-register" tabIndex={-1} className={art.box}><h2>Evidence register · {period}</h2>
+<section id="hub-register" tabIndex={-1} className={art.box}><h2>Evidence register · {bands.length?periods.filter(selected).join(", "):"All"}</h2>
+<fieldset style={{display:"flex",flexWrap:"wrap",gap:8,border:0,padding:0,margin:"0 0 14px",minWidth:0}}>
+<legend style={{fontWeight:700,fontSize:14,marginBottom:6}}>Due date</legend>
+{periods.map(band=><label key={band} style={{display:"inline-flex",alignItems:"center",gap:8,minHeight:44,padding:"0 12px",borderRadius:8,cursor:"pointer",fontWeight:600,fontSize:14,color:"#103754",background:selected(band)?"#e0f6f3":"#fff",border:selected(band)?"1px solid #087871":"1px solid #b9cddd"}}>
+<input type="checkbox" style={{width:18,height:18,margin:0,accentColor:"#087871"}} checked={selected(band)} onChange={()=>toggleBand(band)}/>{band}
+</label>)}
+</fieldset>
 <div className={art.tools}>
 <label>Search evidence<input value={search} onChange={e=>Q(e.target.value)} placeholder="Reference, title or status"/></label>
-<label>Due date<select value={period} onChange={e=>setPeriod(e.target.value)}>{periods.map(x=><option key={x}>{x}</option>)}</select></label>
+
 <button onClick={()=>{P("Integrated");Q("");setPeriod("All");setSources([]);setStatuses([])}}>Reset filters</button>
 {!test&&<button onClick={()=>refresh(x=>x+1)}>Refresh evidence</button>}</div>
 <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBlock:12}}>
