@@ -40,3 +40,12 @@
 .cards button{display:block;text-align:left;margin:0;border-top:4px solid #00847e}.cards button:nth-child(2){border-top-color:#f4a623}.cards button:nth-child(3){border-top-color:#cc3447}.cards button:nth-child(4){border-top-color:#4261ce}
 @container (max-width:950px){.art{display:none}.grid{display:block}.stack{margin-top:14px}.cards{grid-template-columns:1fr 1fr}}
 @container (max-width:680px){.wrap header{padding:18px}.wrap nav{gap:4px;justify-content:space-between}.wrap nav button[aria-pressed]{font-size:12px;padding:10px 2px}.wrap nav svg{display:none}.wrap nav span{width:100%;margin:5px 0}.title,.row{flex-wrap:wrap}.title span{margin:0}.title h2{font-size:18px;flex:1}.wrap section{padding:16px}.wrap label input{display:block;width:100%}.cards{gap:6px}.cards button{padding:9px;font-size:12px}.wrap h1{font-size:23px}}
+
+.wrap header.platform{background:linear-gradient(112deg,#071f40,#123762 70%,#155459);border-top:3px solid #d6b57b}
+.platform small{color:#ffdc99}.platform a{color:#a0f3e4}
+.filters,.entry{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.filters label{flex:1 1 190px;min-width:0;font-weight:650;font-size:14px}
+.filters select,.filters input{display:block;width:100%;box-sizing:border-box;margin-top:6px}
+.entry{border-top:1px solid #dbe6ee;padding:14px 0;font-size:14px;justify-content:space-between}
+.entry>div{flex:1 1 220px;min-width:0}.entry>strong{color:#135a60}
+.entry>div>div{font-size:13px;color:#495e74}
