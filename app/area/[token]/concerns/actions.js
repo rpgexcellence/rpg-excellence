@@ -30,6 +30,18 @@ export async function reportZoneConcern(_state, fd) {
       contact_consent: fd.get("contact_consent") === "on",
     }); } catch(error) { return {error:error.message}; }
     const {values,contact}=validated;
+    const aviation=fd.has("reported_aviation");
+    if(aviation){
+      const authority=fd.get("reported_authority"), finding=fd.get("reported_finding");
+      if(!["UK CAA","EASA","Other competent authority","To confirm"].includes(authority)||
+         !["Level 1","Level 2","No finding / pending assessment"].includes(finding))
+        return {error:"Choose the aviation authority and finding classification."};
+      const note="[Aviation · reporter supplied, unverified · "+authority+" · "+finding+"]\n";
+      if(note.length+values.description.length>6000)
+        return {error:"Shorten the description to "+(6000-note.length)+" characters to include the aviation details."};
+      values.description=note+values.description;
+      values.intake_details.reported_aviation={authority,finding};
+    }
     const photoFile = fd.get("photo");
     const requestHeaders = await headers();
     const ip =
@@ -71,6 +83,7 @@ export async function reportZoneConcern(_state, fd) {
     }
     return {
       reference: result.reference,
+      aviationNotice: aviation?"Aviation details recorded for review. No aviation alert was sent.":"",
       receipt: ticket.receipt,
       photo_attached: photoAttached,
       photo_warning: photoWarning,
