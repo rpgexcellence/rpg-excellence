@@ -1,4 +1,8 @@
 "use server";
+import { requireOrganizationAccess } from "../../../../lib/organization-access";
+import { createAdminClient } from "../../../../lib/supabase/admin";
+import { siteToday } from "../../../../lib/zone-policy.mjs";
+
 import {pilotContext} from "./access";
 import {incidentContext,loadIncidentRegister} from "../../../../lib/incidents";
 import {scope,sources,selectEvidence} from "./evidence.mjs";
@@ -141,4 +145,30 @@ export async function getTestManager(){
   const digest=createHash("sha256").update(user.email?.toLowerCase()||"").digest("hex");
   if(digest!=="e783b388fccf5034f79f44302ceda1fd9bc6e8d42fe4c9f38f55c0a6efeb801c")return null;
   return {site:org.name,email:user.email};
+}
+
+export async function getAviationChanges(){
+  const {org}=await pilotContext("health");
+  const { organization, level } = await requireOrganizationAccess("risk_management", "view", "/portal/health-safety/moc");
+  if(organization.id!==org.id) throw new Error("Organisation mismatch");
+  const admin = createAdminClient();
+  const [changes, assets] = await Promise.all([
+    admin.from("hs_moc_changes")
+      .select("id,moc_reference,title,department,affected_area,administration_location_snapshot,organization_asset_id,change_type,pathway,target_date,status")
+      .eq("organization_id", organization.id).order("updated_at", { ascending: false }),
+    admin.from("organization_assets").select("id,asset_reference,asset_name,site_location_label,operational_status")
+      .eq("organization_id", organization.id),
+  ]);
+  if (changes.error) throw new Error("Change register unavailable");
+  const assetsById = new Map((assets.data || []).map(asset => [asset.id, asset]));
+  const candidates = changes.data || [];
+  const ids = new Set(selectEvidence(candidates,5,8).map(item=>item.key));
+  const rows = candidates.filter(row=>ids.has("5-"+row.id)).map(({ organization_asset_id, administration_location_snapshot, ...row }) => ({
+    ...row,
+    location: administration_location_snapshot || assetsById.get(organization_asset_id)?.site_location_label || "",
+    asset: assetsById.get(organization_asset_id) || null,
+    assetUnavailable: Boolean(organization_asset_id && !assetsById.has(organization_asset_id)),
+  }));
+  const canCreate = ["contribute", "review", "approve", "admin", "owner"].includes(level);
+  return {rows,today:siteToday("Europe/London"),canCreate};
 }
