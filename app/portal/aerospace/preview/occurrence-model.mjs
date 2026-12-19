@@ -47,11 +47,18 @@ export function occurrenceState(row,now){
 export const stageLabels={reported:"Report received",pending:"Report received",triaged:"Triage & assignment",investigating:"Investigation",actions_open:"Actions & CAPA",awaiting_verification:"Independent verification",director_approval:"Director approval",closed:"Closed",rejected:"Rejected",duplicate:"Duplicate"};
 export const stageOf=r=>stageLabels[r.status]||r.status||"Not recorded";
 export const scopeRows=(rows,scope)=>rows.filter(r=>scope==="all"||scope==="exercises"&&isExercise(r)||scope==="operations"&&!isExercise(r));
+export const occurrenceFilterValue=(r,key,now)=>key==="status"?occurrenceState(r,now).status:r.occurrence?.[key]||(key==="authority"?"To confirm":key==="risk"?"unassessed":"Not recorded");
+const matchesSelected=(value,selection)=>Array.isArray(selection)?selection.length===0||selection.includes(value):!selection||selection===value;
+export function occurrenceStageSegments(stages){
+ const total=stages.reduce((sum,[,n])=>sum+(n>0?n:0),0);
+ let start=0;
+ return stages.filter(([,n])=>n>0).map(([label,count])=>{const length=100*count/total;const segment={label,count,start,length};start+=length;return segment});
+}
 export function filtersMatch(r,filters,now){
- const o=r.occurrence||{},state=occurrenceState(r,now);
+ const o=r.occurrence||{};
  const q=(filters.search||"").toLowerCase().trim();
  return (!q||[r.reference,r.title,r.owner,o.owner,o.authority,o.reference,o.type].join(" ").toLowerCase().includes(q))&&
- (!filters.authority||o.authority===filters.authority)&&(!filters.risk||o.risk===filters.risk)&&(!filters.status||state.status===filters.status)&&
+ matchesSelected(r.key,filters.references)&&["authority","risk","status"].every(key=>matchesSelected(occurrenceFilterValue(r,key,now),filters[key]))&&
  (!filters.stage||stageOf(r)===filters.stage)&&(!filters.mine||o.mine)&&
  (!filters.attention||matchesAttention(r,filters.attention,now));
 }

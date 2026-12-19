@@ -6,3 +6,32 @@
 @container(max-width:1050px){.three{grid-template-columns:repeat(2,minmax(0,1fr))}.three>section:last-child{grid-column:1/-1}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container(max-width:620px){.three{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.heading h2{font-size:21px}.hero{padding:17px}.hero h1{font-size:27px}.panel{padding:11px}}
 @media(max-width:650px){.page{padding:10px 10px 50px}}
+
+/* Interactive status breakdown and searchable register checkboxes. */
+.interactiveRing{width:106px;height:106px;flex:0 0 106px;position:relative}
+.interactiveRing svg{width:100%;height:100%;display:block;overflow:visible}
+.segment{cursor:pointer;pointer-events:stroke;transition:opacity .12s,stroke-width .12s;outline:none}
+.segment[data-muted=true]{opacity:.35}
+.segment:hover,.segment:focus-visible,.segment[aria-pressed=true]{stroke-width:16;opacity:1}
+.segment:focus-visible{filter:drop-shadow(0 0 2px #154b59)}
+.ringCentre{position:absolute;inset:18%;border:0;background:#fff;color:#102d47;border-radius:50%;display:grid;align-content:center;justify-items:center;padding:0}
+.ringCentre strong{font:700 27px/1.05 Georgia,serif}.ringCentre small{font-size:11px;color:#536e83}.ringCentre:hover{background:#eff7fa}
+.drillLegend{list-style:none;min-width:0;flex:1;margin:0;padding:0;display:grid;gap:3px;font-size:12px}
+.drillLegend button{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;align-items:center;gap:7px;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:#1c5284;border-radius:4px;padding:5px;font-size:12px!important}
+.drillLegend button:hover,.drillLegend button[aria-pressed=true]{background:#edf5fa;border-color:#b5d3e0}
+.drillLegend i{width:8px;height:8px;border-radius:50%}.drillLegend span{overflow-wrap:anywhere}
+.panel .chartHint{color:#536e83;font-size:11px;margin:7px 0 0}
+.panel:has(.filters){scroll-margin-top:100px}
+.multiFilter{position:relative;display:grid;gap:5px;flex:1 1 150px;min-width:0}
+.filters .multiFilter>label{display:block;flex:none}
+.multiTrigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;height:40px;background:#f8fbfc;border:1px solid #cbdbe6;border-radius:5px;color:#17364d;padding:8px 10px;text-align:left;font-size:13px!important}
+.multiTrigger span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.multiTrigger[aria-expanded=true]{border-color:#16898a;box-shadow:0 0 0 1px #16898a}
+.multiPanel{position:absolute;z-index:30;top:100%;left:0;right:0;margin-top:5px;min-width:0;padding:9px;background:#fff;border:1px solid #b9ccd9;border-radius:6px;box-shadow:0 8px 24px #12344c26;display:grid;gap:6px}
+.filters .multiPanel input[type=search]{height:34px;padding:6px 8px;font-size:12px}
+.filters .checkOption{display:flex;align-items:flex-start;gap:8px;padding:6px;border-radius:4px;font-weight:450;cursor:pointer;font-size:12px;overflow-wrap:anywhere}
+.filters .checkOption:hover{background:#edf5fa}
+.filters .checkOption input[type=checkbox]{appearance:auto;width:15px;height:15px;flex:0 0 15px;margin:1px 0 0;padding:0;accent-color:#16898a}
+.optionList{max-height:230px;overflow-y:auto;border-top:1px solid #e0e9ef;border-bottom:1px solid #e0e9ef;padding:4px 0}
+.multiActions{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#536e83;font-size:11px}
+.multiActions button{border:0;border-radius:4px;background:#193b61;color:white;padding:6px 10px;font-size:12px!important}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {projectOccurrence,occurrenceState,scopeRows,occurrenceStats,occurrenceTimeliness,emailEvidence,occurrenceTrend,filtersMatch,isExercise} from "../app/portal/aerospace/preview/occurrence-model.mjs";
+import {projectOccurrence,occurrenceState,scopeRows,occurrenceStats,occurrenceTimeliness,emailEvidence,occurrenceTrend,filtersMatch,isExercise,occurrenceStageSegments,occurrenceFilterValue} from "../app/portal/aerospace/preview/occurrence-model.mjs";
 const now=Date.parse("2026-12-18T12:00Z");
 const source={reference:"INC-1",title:"Aircraft occurrence",status:"rejected",regulatory_decision:"required",regulatory_due_at:"2026-12-18T06:00Z",triaged_at:"2026-12-17",criticality:"high"};
 const row=(r={})=>{const x={...source,...r};return {...x,source:3,occurrence:projectOccurrence(x)}};
@@ -60,4 +60,27 @@ test("AM reporting timeliness consumes the occurrence projection and flags unres
  const exercise=row({title:"[TEST ONLY] Aircraft event"});
  const {cards}=measures({rows:[good,pending,exercise],audits:[],findings:[],actions:[],people:null,suppliers:null,currentApproval:()=>false,currentPerson:()=>false,day:"2026-12-18",now});
  assert.equal(cards[3].n,1);assert.equal(cards[3].total,1);assert.equal(cards[3].state,"watch");assert.equal(cards[3].value,"100%*");
+});
+
+test("checkbox filters use OR within a field and AND across fields",()=>{
+ const a=row({key:"i:1",regulatory_authority:"EASA",criticality:"high",status:"reported"});
+ const b=row({key:"i:2",regulatory_authority:"UK CAA",criticality:"medium",status:"investigating"});
+ const c=row({key:"i:3",regulatory_authority:"FAA",criticality:"low",status:"closed",regulatory_decision:"not_required",regulatory_reason:"Documented assessment"});
+ const rows=[a,b,c]; const match=filters=>rows.filter(r=>filtersMatch(r,filters,now)).map(r=>r.key);
+ assert.deepEqual(match({references:[],authority:[],risk:[],status:[]}),["i:1","i:2","i:3"]);
+ assert.deepEqual(match({authority:["EASA","UK CAA"],risk:["medium","high"],status:["Overdue","Not required"]}),["i:1","i:2"]);
+ assert.deepEqual(match({references:["i:1","i:3"],authority:["EASA","UK CAA"]}),["i:1"]);
+ assert.deepEqual(match({status:["Not required"],authority:["EASA","UK CAA"]}),[]);
+ assert.deepEqual(match({authority:["EASA","UK CAA"],stage:"Investigation"}),["i:2"]);
+ assert.equal(occurrenceFilterValue({},"authority",now),"To confirm");
+ assert.equal(occurrenceFilterValue({},"risk",now),"unassessed");
+});
+test("status segment sizes and drilldown counts match the scoped cohort",()=>{
+ const rows=[row({key:"a",status:"reported"}),row({key:"b",status:"pending"}),row({key:"c",status:"closed"}),row({key:"d",status:"investigating",title:"[TEST ONLY] example"})];
+ const scoped=scopeRows(rows,"operations"),segments=occurrenceStageSegments(occurrenceStats(scoped,now).stages);
+ assert.equal(segments.length,2);assert.equal(segments[0].start,0);
+ assert.ok(Math.abs(segments.reduce((n,s)=>n+s.length,0)-100)<1e-9);
+ for(const s of segments)assert.equal(scoped.filter(r=>filtersMatch(r,{stage:s.label},now)).length,s.count);
+ assert.deepEqual(occurrenceStageSegments([["Report received",1]]),[{label:"Report received",count:1,start:0,length:100}]);
+ assert.deepEqual(occurrenceStageSegments([]),[]);
 });
