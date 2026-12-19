@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {TEMPLATES,templateFor,readDraft,draftProgress,chapterState,nextSnapshotVersion,canLinkDraftDocument,documentKind} from "../app/portal/aerospace/preview/exposition-builder-model.mjs";
+import {planDraftPages,wrapLines,draftHtml,generateDraftPdf} from "../app/portal/aerospace/preview/exposition-builder-export.mjs";
+const make=(auth="UK CAA",kind="MOE",chapters={})=>{const t=templateFor(auth,kind);return {authority:auth,kind,templateId:t.templateId,title:"Test manual",number:"UAT-AUTHOR",issue:"1",revision:"0",change:"Initial test draft",chapters}};
+const snap=(payload)=>({snapshot_no:1,created_at:"2026-12-19T20:30:00Z",payload:readDraft(payload)});
+test("four independent versioned templates have unique chapter IDs and mapped primary clauses",()=>{
+ assert.equal(Object.keys(TEMPLATES).length,4);assert.equal(new Set(Object.values(TEMPLATES).map(t=>t.templateId)).size,4);
+ for(const t of Object.values(TEMPLATES)){assert.equal(new Set(t.chapters.map(c=>c.id)).size,t.chapters.length);assert.ok(t.chapters.length>25);assert.ok(t.chapters.some(c=>c.id==="1.1"));assert.ok(t.chapters.some(c=>c.id==="0.3"));assert.ok(!t.chapters.some(c=>["0.1","0.2"].includes(c.id)));assert.ok(t.chapters.find(c=>c.id==="1.1").clauses.some(c=>/A\.70\(a\)\(1\)|A\.143\(a\)\(1\)/.test(c)))}
+ assert.ok(templateFor("UK CAA","MOE").chapters.some(c=>c.id==="2.34"));
+ assert.ok(!templateFor("EASA","MOE").chapters.some(c=>c.id==="2.34"));
+ assert.ok(templateFor("EASA","MOE").chapters.some(c=>c.id==="3A.10"));
+ assert.ok(!templateFor("UK CAA","MOE").chapters.some(c=>c.id.startsWith("3A.")));
+ assert.ok(templateFor("UK CAA","POE").chapters.some(c=>c.id==="4.8"));
+ assert.ok(templateFor("EASA","POE").outline.includes("suggested structure"));
+});
+test("drafts start unassessed; only supported chapter content is persisted",()=>{
+ const t=templateFor("UK CAA","MOE");let d=readDraft(make());assert.equal(draftProgress(t,d.chapters).unwritten,t.chapters.length);
+ d=readDraft(make("UK CAA","MOE",{"1.1":{body:"Actual draft",references:"DMS-1"},"bogus":{body:"ignore"}}));
+ assert.equal(d.chapters["1.1"].body,"Actual draft");assert.equal(d.chapters.bogus,undefined);assert.equal(chapterState(d.chapters["1.1"]),"drafted");
+});
+test("proposal N/A requires an eligible topic, rationale and no conflicting draft body",()=>{
+ assert.throws(()=>readDraft(make("UK CAA","MOE",{"1.1":{proposedNA:true,rationale:"No"}})),/eligible/);
+ assert.throws(()=>readDraft(make("UK CAA","MOE",{"L2.1":{proposedNA:true}})),/reason/);
+ assert.throws(()=>readDraft(make("UK CAA","MOE",{"L2.1":{proposedNA:true,rationale:"Scope",body:"Procedure"}})),/remove/);
+ const d=readDraft(make("UK CAA","MOE",{"L2.1":{proposedNA:true,rationale:"No line approval; confirm certificate"}}));
+ assert.equal(chapterState(d.chapters["L2.1"]),"proposed-na");
+});
+test("invalid profile, missing identity, bad link and oversize chapter rejected",()=>{
+ assert.throws(()=>readDraft({...make(),templateId:"stale"}),/outdated/);
+ assert.throws(()=>readDraft({...make(),number:" "}),/required/);
+ assert.throws(()=>readDraft({...make(),linkedDoc:"bad"}),/reference/);
+ assert.throws(()=>readDraft(make("UK CAA","MOE",{"1.1":{body:"x".repeat(12001)}})),/exceeds/);
+});
+test("append-only optimistic snapshot version checks stop stale and invalid saves",()=>{
+ assert.equal(nextSnapshotVersion(null,0),1);assert.equal(nextSnapshotVersion({snapshot_no:2},2),3);
+ assert.throws(()=>nextSnapshotVersion({snapshot_no:2},1),/changed/);assert.throws(()=>nextSnapshotVersion(null,-1),/Invalid/);
+});
+test("DMS link is draft-only, same tenant and same manual category",()=>{
+ const d={organization_id:"org",status:"draft",document_number:"UAT-POE",title:"Production Organisation Exposition"};
+ assert.equal(documentKind(d),"POE");assert.equal(canLinkDraftDocument(d,"org","POE"),true);
+ assert.equal(canLinkDraftDocument(d,"other","POE"),false);assert.equal(canLinkDraftDocument(d,"org","MOE"),false);assert.equal(canLinkDraftDocument({...d,status:"current"},"org","POE"),false);
+});
+test("PDF plan accounts for every actual page, including content continuation and the page register itself",()=>{
+ const s=snap(make("UK CAA","MOE",{"1.1":{body:"Long draft line ".repeat(650)}}));
+ const plan=planDraftPages(s,txt=>txt.length*6);assert.equal(plan.register.length,plan.pages.length);
+ assert.equal(plan.pages.filter(p=>p.type==="lep").reduce((n,p)=>n+p.rows.length,0),plan.pages.length);
+ for(const x of plan.toc)assert.equal(plan.pages[x.page-1].label,x.label);
+ assert.ok(plan.pages.filter(p=>p.chapter==="1.1").length>1);
+ assert.equal(plan.pages[0].page,1);assert.equal(plan.pages.at(-1).page,plan.pages.length);
+ const lines=wrapLines("abcdef gh\n\nlongword",4,x=>x.length);assert.deepEqual(lines,["abcd","ef","gh","","long","word"]);
+});
+test("Unicode HTML escapes supplied active markup and labels the draft",()=>{
+ const s=snap(make("EASA","POE",{"1.1":{body:"<script>alert(1)</script> £ żółć"}}));
+ const h=draftHtml(s,"<unsafe>");assert.ok(h.startsWith("<!doctype html>"));assert.ok(!h.includes("<script>"));assert.ok(h.includes("&lt;script&gt;"));assert.ok(h.includes("żółć"));assert.ok(h.includes("NOT APPROVED"));
+});
+test("generated PDF opens and physical page count matches the computed register",async(t)=>{
+ let PDFDocument;try{({PDFDocument}=await import("pdf-lib"))}catch{t.skip("pdf-lib not installed in standalone scratch; full repository CI executes PDF test");return}
+ const s=snap(make("UK CAA","POE",{"1.1":{body:"Working text. ".repeat(400)}}));
+ const r=await generateDraftPdf(s,"RPG Excellence");const parsed=await PDFDocument.load(r.bytes);
+ assert.equal(parsed.getPageCount(),r.pageCount);assert.equal(r.register.length,r.pageCount);assert.ok(r.pageCount>templateFor("UK CAA","POE").chapters.length);
+});

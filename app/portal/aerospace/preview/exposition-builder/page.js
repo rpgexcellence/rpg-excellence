@@ -1,0 +1,77 @@
+"use client";
+import {useEffect,useState} from "react";
+import Link from "next/link";
+import {getAuthoringWorkspace,openAuthoringDraft,saveAuthoringDraft} from "../exposition-builder-actions";
+import {templateFor,emptyChapter,chapterState,draftProgress} from "../exposition-builder-model.mjs";
+import {draftHtml,generateDraftPdf} from "../exposition-builder-export.mjs";
+import styles from "./builder.module.css";
+
+const start=(authority="UK CAA",kind="MOE")=>({authority,kind,templateId:templateFor(authority,kind).templateId,title:kind==="MOE"?"Maintenance Organisation Exposition":"Production Organisation Exposition",number:"",issue:"1",revision:"0",linkedDoc:null,change:"Initial working draft",chapters:{}});
+const stateText={"drafted":"Drafted","proposed-na":"Proposed N/A","unwritten":"Not written"};
+function dl(content,type,name){
+ const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+export default function AuthoringPage(){
+ const [workspace,W]=useState(null),[form,F]=useState(null),[saved,S]=useState(null),[hist,H]=useState([]),[chapter,C]=useState("0.3"),[filter,Q]=useState(""),[statusFilter,T]=useState("all"),[dirty,D]=useState(false),[busy,B]=useState(false),[message,M]=useState(""),[error,E]=useState(false);
+ const template=form&&templateFor(form.authority,form.kind),progress=template&&draftProgress(template,form.chapters),active=template?.chapters.find(c=>c.id===chapter)||template?.chapters[0],v=active?(form.chapters[active.id]||emptyChapter()):null;
+ const historical=!!saved&&hist.length>0&&saved.snapshot_no!==hist[0].snapshot_no;
+ function tell(msg,err=false){M(msg);E(err)}
+ async function loadIndex(){try{W(await getAuthoringWorkspace())}catch{tell("Unable to load the authorised draft register. Refresh or check your access.",true)}}
+ useEffect(()=>{loadIndex()},[]);
+ function canLeave(){return !dirty||window.confirm("Discard unsaved changes to this working draft?")}
+ function newDraft(){if(!canLeave())return;F(start());S(null);H([]);C("0.3");Q("");T("all");D(true);tell("New unpublished draft. Select the profile and enter its document identity.")}
+ async function open(id,version=null){if(busy||!canLeave())return;B(true);try{const r=await openAuthoringDraft(id,version);S(r.snapshot);F({...r.snapshot.payload,change:""});H(r.history);C("0.3");Q("");T("all");D(false);tell("Opened saved snapshot "+r.snapshot.snapshot_no)}catch{tell("Unable to open authorised snapshot.",true)}finally{B(false)}}
+ function update(key,val){F(f=>({...f,[key]:val}));D(true)}
+ function profile(authority,kind){if(saved||authority===form.authority&&kind===form.kind)return;if(Object.keys(form.chapters).length&&!window.confirm("Switching profile clears this draft's chapter content. Continue?"))return;F({...start(authority,kind),number:form.number,issue:form.issue,revision:form.revision});C("0.3");Q("");T("all");D(true)}
+ function amend(key,value){F(f=>({...f,chapters:{...f.chapters,[active.id]:{...emptyChapter(),...f.chapters[active.id],[key]:value}}}));D(true)}
+ function linkDoc(id){const d=workspace.documents.find(x=>x.id===id&&x.kind===form.kind);F(f=>({...f,linkedDoc:d?.id||null,...(d?{number:d.document_number,revision:d.revision,title:d.title}:{})}));D(true)}
+ async function save(){if(busy||historical||!form)return;B(true);tell("Saving unpublished snapshot…");
+ try{const result=await saveAuthoringDraft(saved?.draft_id||null,saved?.snapshot_no||0,form);if(!result.ok){tell(result.error,true);return}
+  S(result.snapshot);F({...result.snapshot.payload,change:""});H(result.history);D(false);
+  W(w=>({...w,drafts:[result.snapshot,...w.drafts.filter(x=>x.draft_id!==result.snapshot.draft_id)]}));tell("Snapshot "+result.snapshot.snapshot_no+" saved. No DMS release or regulatory approval has been recorded.");
+ }catch{tell("Save could not be confirmed. Refresh the draft register before retrying.",true)}finally{B(false)}}
+ async function exportPdf(){if(!saved||dirty||busy)return;B(true);tell("Generating the saved draft PDF…");try{
+  const out=await generateDraftPdf(saved,workspace.name);dl(out.bytes,"application/pdf",filename()+".pdf");tell("Draft PDF exported: "+out.pageCount+" pages, with generated contents and a page register covering every page.");
+ }catch(e){tell("PDF export failed. "+String(e.message||"Use the HTML export for Unicode text."),true)}finally{B(false)}}
+ function filename(){return (saved.document_number+"-rev-"+saved.revision+"-"+saved.authority+"-snapshot-"+saved.snapshot_no+"-DRAFT").replace(/[^\w.-]+/g,"_")}
+ function exportHtml(){if(!saved||dirty||busy)return;try{dl(draftHtml(saved,workspace.name),"text/html;charset=utf-8",filename()+".html");tell("Unicode HTML draft exported. The PDF is required for the generated page register.")}catch(e){tell(e.message,true)}}
+ const navChapters=template?.chapters.filter(c=>[c.id,c.title,...c.clauses].join(" ").toLowerCase().includes(filter.trim().toLowerCase())&&(statusFilter==="all"||chapterState(form.chapters[c.id])===statusFilter))||[];
+ return <main className={styles.shell}>
+ <div className={styles.top}><Link href="/portal/aerospace/preview?workspace=3">← Expositions &amp; Manuals</Link><Link href="/portal/documents?section=register">Document Control ↗</Link></div>
+ <header className={styles.hero}><div><p>AEROSPACE · ADMINISTRATOR PILOT</p><h1>MOE &amp; POE Authoring Studio</h1><p>Create and revise authority-specific working drafts, then export a controlled-page preview for independent review.</p></div><button className={styles.primary} disabled={!workspace||busy} onClick={newDraft}>+ New manual draft</button></header>
+ {message&&<div className={error?styles.error:styles.notice} role="status">{message}</div>}
+ {!workspace?<p>{error?"The authoring register could not be opened.":"Loading authorised drafts…"}</p>:<>
+ <section className={styles.register}><h2>Draft register <span>{workspace.drafts.length}</span></h2>
+ {!workspace.drafts.length?<p>No authoring drafts yet. Select New manual draft to start a UK or EASA MOE/POE.</p>:<div className={styles.scroll}><table><thead><tr>{["Document","Profile","Revision","Snapshot","Last saved",""].map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>{workspace.drafts.map(d=><tr key={d.draft_id} className={saved?.draft_id===d.draft_id?styles.selected:""}><td><b>{d.document_number}</b><small>{d.title}</small></td><td>{d.authority} · {d.kind}</td><td>{d.revision}</td><td>{d.snapshot_no}</td><td>{d.created_at.slice(0,10)}</td><td><button disabled={busy} onClick={()=>open(d.draft_id)}>Open draft</button></td></tr>)}</tbody></table></div>}</section>
+ {form&&template&&<div className={styles.work}>
+ <section className={styles.meta}><div className={styles.heading}><div><h2>{form.kind} · {form.authority}</h2><p>{template.outline}</p></div><span className={styles.draft}>{historical?"HISTORICAL SNAPSHOT":dirty?"UNSAVED WORKING DRAFT":"SAVED WORKING DRAFT"}</span></div>
+ <div className={styles.grid}>
+ <label>Authority<select disabled={!!saved||busy} value={form.authority} onChange={e=>profile(e.target.value,form.kind)}><option>UK CAA</option><option>EASA</option></select></label>
+ <label>Exposition type<select disabled={!!saved||busy} value={form.kind} onChange={e=>profile(form.authority,e.target.value)}><option>MOE</option><option>POE</option></select></label>
+ <label>Document number<input maxLength={60} disabled={historical||busy} value={form.number} onChange={e=>update("number",e.target.value)}/></label>
+ <label>Manual title<input maxLength={160} disabled={historical||busy} value={form.title} onChange={e=>update("title",e.target.value)}/></label>
+ <label>Issue<input maxLength={20} disabled={historical||busy} value={form.issue} onChange={e=>update("issue",e.target.value)}/></label>
+ <label>Revision<input maxLength={20} disabled={historical||busy} value={form.revision} onChange={e=>update("revision",e.target.value)}/></label>
+ <label className={styles.wide}>Link existing DMS draft (optional)<select disabled={historical||busy} value={form.linkedDoc||""} onChange={e=>linkDoc(e.target.value)}><option value="">Unlinked authoring draft</option>{form.linkedDoc&&!workspace.documents.some(d=>d.id===form.linkedDoc)&&<option value={form.linkedDoc}>Previously linked DMS record (not currently available)</option>}{workspace.documents.filter(d=>d.kind===form.kind).map(d=><option key={d.id} value={d.id}>{d.document_number} · Rev {d.revision} · {d.title}</option>)}</select></label>
+ {form.linkedDoc&&<Link href={"/portal/documents/"+form.linkedDoc}>Open linked controlled document ↗</Link>}
+ <label className={styles.wide}>Snapshot change summary<textarea rows={2} maxLength={500} disabled={historical||busy} value={form.change} onChange={e=>update("change",e.target.value)} placeholder="Describe what changed in this draft snapshot"/></label>
+ </div>
+ <div className={styles.source}><b>{template.reg}</b><p><a target="_blank" rel="noreferrer" href={template.url}>{template.guidance} ↗</a></p><small>Guidance-based drafting scaffold; confirm applicability and additional subclauses, supplements and source currency. It does not generate verified operational procedures.</small></div></section>
+ <div className={styles.metrics}>{[[progress.total,"Authorable chapters"],[progress.drafted,"Drafted"],[progress.proposedNA,"Proposed N/A"],[progress.unwritten,"Not written"]].map(([n,l])=><div key={l}><strong>{n}</strong><span>{l}</span></div>)}</div>
+ <section className={styles.editor}>
+ <aside className={styles.nav}><h2>Chapter navigator</h2><small>0.1 Contents and 0.2 draft page register are generated on PDF export.</small><input aria-label="Search chapters" placeholder="Find chapter or clause…" value={filter} onChange={e=>Q(e.target.value)}/><select aria-label="Chapter state filter" value={statusFilter} onChange={e=>T(e.target.value)}><option value="all">All chapters</option><option value="unwritten">Not written</option><option value="drafted">Drafted</option><option value="proposed-na">Proposed N/A</option></select><div className={styles.chapterList}>{navChapters.map(c=><button key={c.id} className={active.id===c.id?styles.active:""} onClick={()=>C(c.id)}><span><b>{c.id}</b> {c.title}</span><small className={styles[chapterState(form.chapters[c.id])]}>{stateText[chapterState(form.chapters[c.id])]}</small></button>)}</div></aside>
+ <article className={styles.body}><div className={styles.heading}><h2>{active.id} {active.title}</h2><span className={styles.draft}>{stateText[chapterState(v)]}</span></div>
+ {active.clauses.length?<div className={styles.clauses}>{active.clauses.map(c=><span key={c}>{c}</span>)}</div>:<p className={styles.muted}>Supporting guidance topic. Confirm the applicable detailed regulations and AMC/GM.</p>}
+ <p className={styles.prompt}>Describe your organisation's actual arrangement: accountable role, steps and responsibilities, timing, records, evidence and escalation. Use controlled references where detailed procedures are held separately.</p>
+ {active.conditional&&<label className={styles.checkbox}><input type="checkbox" disabled={historical||busy} checked={v.proposedNA} onChange={e=>amend("proposedNA",e.target.checked)}/> Propose not applicable (requires scope rationale and independent verification)</label>}
+ <label>Working procedure text<textarea className={styles.text} rows={14} maxLength={12000} disabled={historical||busy||v.proposedNA} value={v.body} onChange={e=>amend("body",e.target.value)} placeholder="Write your organisation-specific procedure or summary here…"/></label>
+ <label>Controlled cross-references and evidence<textarea rows={4} maxLength={1500} disabled={historical||busy} value={v.references} onChange={e=>amend("references",e.target.value)} placeholder="Document number, revision, section, register or evidence record"/></label>
+ <label>Applicability rationale / review notes<textarea rows={4} maxLength={1500} disabled={historical||busy} value={v.rationale} onChange={e=>amend("rationale",e.target.value)} placeholder="If proposed N/A, explain the scope and evidence; otherwise note matters requiring review"/></label>
+ <div className={styles.pager}><button disabled={template.chapters[0].id===active.id} onClick={()=>C(template.chapters[template.chapters.indexOf(active)-1].id)}>← Previous</button><button disabled={template.chapters.at(-1).id===active.id} onClick={()=>C(template.chapters[template.chapters.indexOf(active)+1].id)}>Next →</button></div>
+ </article></section>
+ <section className={styles.release}><div><h2>Draft snapshot &amp; export</h2><p>Save an immutable working snapshot before export. PDF includes its actual contents and draft page register. Export does not establish an effective issue, release or regulator approval.</p>{dirty&&<small>Unsaved changes: save before export.</small>}{historical&&<small>Historical snapshot is read-only. Reopen the latest to edit.</small>}</div>
+ <div className={styles.buttons}><button className={styles.primary} disabled={busy||historical||!dirty} onClick={save}>{busy?"Working…":"Save draft snapshot"}</button><button disabled={busy||!saved||dirty} onClick={exportPdf}>Export draft PDF</button><button disabled={busy||!saved||dirty} onClick={exportHtml}>Export Unicode HTML</button></div></section>
+ {hist.length>0&&<section className={styles.register}><h2>Snapshot history</h2><p>Recorded drafting changes, not regulatory approval history.</p><div className={styles.scroll}><table><thead><tr><th>Snapshot</th><th>Revision</th><th>Saved UTC</th><th>Change summary</th><th></th></tr></thead><tbody>{hist.map(h=><tr key={h.snapshot_no}><td>{h.snapshot_no}</td><td>{h.revision}</td><td>{h.created_at}</td><td>{h.change_summary}</td><td><button disabled={busy} onClick={()=>open(saved.draft_id,h.snapshot_no)}>{saved.snapshot_no===h.snapshot_no?"Viewing":"Open"}</button></td></tr>)}</tbody></table></div></section>}
+ </div>}</>}
+ </main>
+}
