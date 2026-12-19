@@ -52,7 +52,7 @@ function exportCsv(rows,today){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export default function MocRegister({rows,today,canCreate}){
+export default function MocRegister({rows,today,canCreate,aviation=false,onBack,onRefresh}){
   const [view,setView] = useState("all");
   const [search,setSearch] = useState("");
   const [filters,setFilters] = useState(emptyFilters);
@@ -63,13 +63,13 @@ export default function MocRegister({rows,today,canCreate}){
   const targets = rows.filter(row=>active(row)&&row.target_date).sort(compareTargets).slice(0,5);
 
   return <main className={p.page}>
-    <p className={p.crumb}><Link href="/portal/health-safety">Health &amp; Safety Hub</Link> / Management of Change</p>
+    <p className={p.crumb}>{aviation?<button type="button" className={p.button} onClick={onBack}>← Aerospace Hub</button>:<Link href="/portal/health-safety">Health &amp; Safety Hub</Link>} / Management of Change</p>
     <header className={p.hero}>
       <div className={p.identity}><span className={p.iconBox}><RecordIcon name="handover"/></span><div>
-        <h1>Management of Change Register</h1><p>Track screening, risk review, approval, implementation and closure.</p>
+        <h1>{aviation?"Aviation ":""}Management of Change Register</h1><p>{aviation?"Showing changes with aviation, aerospace or defence terms in the reference or title. New changes use the shared H&S register.":"Track screening, risk review, approval, implementation and closure."}</p>
       </div></div>
       <div className={p.actions}>
-        <a className={p.button} href="#change-dashboard"><RecordIcon name="matrix"/>Change dashboard</a>
+        {aviation&&<button type="button" className={p.button} onClick={onRefresh}>Refresh</button>}<a className={p.button} href="#change-dashboard"><RecordIcon name="matrix"/>Change dashboard</a>
         <button className={p.button} disabled={!shown.length} onClick={()=>exportCsv(shown,today)}><RecordIcon name="download"/>Export CSV</button>
         {canCreate && <Link className={p.primary} href={root+"/new"}><RecordIcon name="documents"/>New change</Link>}
       </div>
