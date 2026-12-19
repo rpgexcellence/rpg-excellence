@@ -30,8 +30,8 @@ export async function getExpositions(){
  for(const d of batch){
  const recipients=rec.filter(x=>x.document_id===d.id);
  const checks=history.filter(x=>x.doc===d.id).reverse().map(({digest,...x})=>({...x,match:!!digest&&digest===d.file_sha256&&x.revision===d.revision}));
- const authorities=[...new Set(history.filter(x=>x.series===d.series_id).map(x=>x.authority))];
  const authored=snapshots.filter(s=>s.document_number===d.document_number||s.linked_doc===d.id);
+ const authorities=[...new Set([...history.filter(x=>x.series===d.series_id).map(x=>x.authority),...authored.flatMap(s=>s.payload.requiredAuthorities||[s.authority])])];
  const authoring=authored.filter(s=>s.linked_doc===d.id&&s.revision===d.revision).map(s=>({authority:s.authority,draftId:s.draft_id,snapshotNo:s.snapshot_no,progress:validationProgress(templateFor(s.authority,s.kind),s.payload.chapters),scope:s.payload.requiredAuthorities||[s.authority]}));
  records.push({...d,authoring,authored:authored.length>0,kind:kind(d)||kind(docs.find(x=>x.series_id===d.series_id)),checks,authorities,total:recipients.length,ack:recipients.filter(x=>x.acknowledged_at).length,decisions:rev.filter(x=>x.document_id===d.id).map(x=>[x.role,x.decision||"pending"].join(" · "))});
  }}
