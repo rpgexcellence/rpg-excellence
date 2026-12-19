@@ -5,7 +5,7 @@ import {roles,groups,lookup,frameworks,classify,due} from "../../../../lib/aviat
 import {functionLabel} from "../../../../lib/people-access";
 
 import s from "../../soa/management-board/board.module.css";
-import art from "./aviation.module.css";
+
 import c from "./personnel.module.css";
 
 const tabs=["Roles & Responsibilities","Organisation Structure","Authorisation Register","Competence Matrix","Regulatory Appointments","Gaps & Actions"];
@@ -33,6 +33,10 @@ export default function Personnel({data,refresh}){
   return {...r,list,applicability,requirement,status:applicability==="Applicable"?filled?"Filled":"Vacant":applicability==="Excluded"&&filled?"Conflict":applicability};
  });
  const applicable=positions.filter(r=>r.applicability==="Applicable");
+ const pair=["aviation_accountable_manager","aviation_deputy_accountable_manager"];
+ const currentIds=key=>entries.filter(a=>a.function_key===key&&a.state==="current"&&a.person_id).map(a=>a.person_id);
+ const deputies=new Set(currentIds(pair[1]));
+ const overlap=currentIds(pair[0]).some(id=>deputies.has(id));
  const cards=[
  ["Applicable positions",0,r=>r.applicability==="Applicable"],
  ["Filled positions",0,r=>r.status==="Filled"],
@@ -41,14 +45,22 @@ export default function Personnel({data,refresh}){
  ["Due within 30 days",2,a=>a.soon],
  ["Expired authorisations",2,a=>a.state==="expired"],
  ["Evidence gaps",3,a=>a.gap&&a.state!=="withdrawn"],
- ["Acceptance to review",4,a=>a.pending&&a.state!=="withdrawn"]
+ ["Acceptance to review",4,a=>a.pending&&a.state!=="withdrawn"],
+ ["Awaiting review",0,r=>r.status==="Review"],["Continuity review",0,r=>pair.includes(r.key)],["Reviewed positions",0,r=>r.status!=="Review"],["Applicability conflicts",0,r=>r.status==="Conflict"]
  ];
+ const counts=cards.map(([,i,test])=>(i===0?positions:entries).filter(test).length);
+ const percent=positions.length?Math.round(100*counts[10]/positions.length):0;
+ const inspect=j=>{
+  open(cards[j][1],cards[j][0]);
+  requestAnimationFrame(()=>document.getElementById("personnel-views")?.scrollIntoView({block:"start"}));
+ };
+ const attention=[5,11,2,6,7,4,8,9].filter(j=>j===9?overlap:counts[j]>0);
  const clear=()=>{Q("");C([]);F([]);K("");S([])};
  const open=(i,label="")=>{clear();T(i);K(label)};
  const matches=xs=>xs.join(" ").toLowerCase().includes(query.trim().toLowerCase());
  const predicate=cards.find(x=>x[0]===metric)?.[2]||(()=>true);
  const visible=positions.filter(r=>(!categories.length||categories.includes(groups[r.group]))&&(!filters.length||filters.includes(r.status))&&matches([r.name,r.duty,...r.list.map(a=>name(a.person_id))])&&(tab!==0||predicate(r)));
- const rows=entries.filter(a=>matches([a.label,name(a.person_id),...a.standards_scope||[]])&&(!categories.length||categories.includes(groups[lookup(a.function_key)?.group]||"Shared roles"))&&(!filters.length||filters.includes(a.state))&&predicate(a));
+ const rows=entries.filter(a=>matches([a.label,name(a.person_id),...a.standards_scope||[]])&&(!categories.length||categories.includes(groups[lookup(a.function_key)?.group]||"Shared roles"))&&(!filters.length||filters.includes(a.state))&&(tab===0||predicate(a)));
  const launch=(key,a)=>{M("");E({key,a,person:a?.person_id||preferred||""})};
  const change=async (e,markApplicable=false)=>{
   e.preventDefault();if(busy)return;
@@ -91,11 +103,43 @@ export default function Personnel({data,refresh}){
  <section className={s.panel}><div className={c.line}><strong>{data.organization.name}</strong><span>{applicable.length} applicable · {positions.filter(r=>r.status==="Review").length} awaiting applicability review</span><Link href="/portal/company/people">Central personnel register →</Link><button disabled={busy} onClick={()=>refresh().catch(()=>M("Refresh failed"))}>Refresh</button></div>
  <p>Roles record organisational responsibilities. They do not grant portal access, release privileges or regulatory acceptance.</p>
  {persons.has(preferred)&&<p>Assigning roles for <strong>{name(preferred)}</strong>. Choose an applicable position below.</p>}</section>
- <div className={c.cards}>{cards.map(([label,i,fn],j)=>{
- const n=(i===0?positions:entries).filter(fn).length;
- return <button key={label} aria-pressed={metric===label} className={[s.card,art.tile,n&&[2,5,6,7].includes(j)?art.warning:""].join(" ")} style={{"--scene":"var(--"+["inspection","flight","engine","orbit"][j%4]+")"}} onClick={()=>open(i,metric===label?"":label)}><h3>{label}</h3><strong>{n}</strong><small>View details →</small></button>
- })}</div>
- <nav className={c.tabs} aria-label="Personnel views">{tabs.map((x,i)=><button key={x} onClick={()=>open(i)} aria-pressed={tab===i}>{x}</button>)}</nav>
+ <style>{`
+ .rpgPeople{color:#112e48;margin:14px 0}
+ .rpgPeople .boardGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+ .rpgPeople .boardGrid.panels{grid-template-columns:1fr 1fr;margin:14px 0}
+ .rpgPeople article{background:white;border:1px solid #d6e2ea;padding:20px;border-radius:12px;min-width:0}
+ .rpgPeople article h2{font:bold 21px Georgia;color:#112e48;margin:0 0 9px}
+ .rpgPeople button.item{background:transparent;color:#153651;border:0;border-radius:0;display:flex;align-items:center;gap:12px;justify-content:space-between;width:100%;padding:11px 0;border-bottom:1px solid #e6edf3;text-align:left;font:14px Arial;white-space:normal}
+ .rpgPeople button.item b{color:#006c68}
+ .rpgPeople button.item:hover{background:#eef9f8}
+ .rpgPeople button.kpi{display:block;width:100%;background:linear-gradient(115deg,#0d2846,#184861);color:white;border:0;border-radius:10px;border-left:5px solid var(--accent);padding:18px;text-align:left;font:bold 16px Arial;white-space:normal}
+ .rpgPeople button.kpi:hover,.rpgPeople button[aria-pressed=true].kpi{outline:3px solid #19a7a2;outline-offset:1px}
+ .rpgPeople button.kpi strong{display:block;color:white;font:bold 34px Arial;margin:10px 0 5px}
+ .rpgPeople button.kpi small{color:#e4f3ff;font:14px Arial}
+ .rpgPeople button.ring{width:138px;height:138px;flex:none;border-radius:50%;color:#123451;font:bold 26px Arial;border:0}
+ .rpgPeople .track{height:8px;background:#e3edf4;border-radius:6px;overflow:hidden}
+ #personnel-views{scroll-margin-top:120px}
+ @media(max-width:1050px){.rpgPeople .boardGrid{grid-template-columns:1fr 1fr}.rpgPeople .boardGrid.panels{grid-template-columns:1fr}}
+ @media(max-width:550px){.rpgPeople .boardGrid{gap:7px}.rpgPeople button.kpi{padding:12px;font-size:14px}.rpgPeople button.kpi strong{font-size:25px}.rpgPeople article{padding:12px}}
+ `}</style>
+ <div className="rpgPeople">
+ <div className="boardGrid">{[
+ [0,"Role coverage",counts[1]+" / "+applicable.length,"Applicable positions filled · "+counts[2]+" vacant",counts[2]?"#ff7373":"#48d1bd"],
+ [3,"Current authorisations",counts[3],counts[4]+" expiring within 30 days","#6caaff"],
+ [6,"Competence evidence",counts[6],"Evidence gaps to review",counts[6]?"#ffb444":"#48d1bd"],
+ [7,"Acceptance reviews",counts[7],"Pending, in review or rejected",counts[7]?"#ffb444":"#48d1bd"]
+ ].map(([j,label,value,caption,colour])=><button type="button" key={label} className="kpi" style={{"--accent":colour}} aria-pressed={metric===cards[j][0]} onClick={()=>inspect(j)}><span style={{float:"right"}}>↗</span>{label}<strong>{value}</strong><small>{caption}</small></button>)}</div>
+ <div className="boardGrid panels">
+ <article><h2>Organisational readiness</h2>{counts[10]} of {positions.length} positions reviewed for applicability
+ <div style={{display:"flex",alignItems:"center",gap:20,flexWrap:"wrap",marginTop:12}}>
+ <button type="button" className="ring" aria-label={percent+"% reviewed · View reviewed positions"} style={{background:"radial-gradient(white 55%,transparent 56%),conic-gradient(#00857f "+percent+"%,#dce7ef 0)"}} onClick={()=>inspect(10)}>{percent}%<div style={{fontSize:13}}>reviewed</div></button>
+ <div style={{flex:"1 1 155px"}}>{[1,2,8].map(j=><button type="button" className="item" key={j} onClick={()=>inspect(j)}>{cards[j][0]}<b>{counts[j]} ↗</b></button>)}</div></div></article>
+ <article><h2>Authorisation lifecycle</h2>Current records and renewal deadlines
+ {[3,4,5].map(j=><div key={j}><button type="button" className="item" onClick={()=>inspect(j)}>{cards[j][0]}<b>{counts[j]} ↗</b></button><div className="track"><div style={{background:j===5?"#ba2539":j===4?"#df9118":"#00857f",height:"100%",width:100*counts[j]/Math.max(1,counts[3],counts[5])+"%"}}/></div></div>)}</article></div>
+ <article><h2>Management attention</h2>{!attention.length&&"No outstanding items identified in these checks."}
+ {attention.map(j=><button key={j} type="button" className="item" onClick={()=>inspect(j)}><span><strong style={{color:[5,11,2,6].includes(j)?"#ac2435":"#895200"}}>{j===9?"Continuity":counts[j]}</strong> &nbsp; {j===9?"One person holds both Accountable Manager and Deputy roles":j===8?"Positions awaiting applicability review":cards[j][0]}</span><b>Review →</b></button>)}</article>
+ </div>
+ <nav id="personnel-views" className={c.tabs} aria-label="Personnel views">{tabs.map((x,i)=><button key={x} onClick={()=>open(i)} aria-pressed={tab===i}>{x}</button>)}</nav>
  <section className={s.panel}>
  <div className={c.line}><h2>{tabs[tab]}</h2>{metric&&pill(metric)}<input aria-label="Search roles or people" placeholder="Search roles or people" value={query} onChange={e=>Q(e.target.value)}/>
  <Checks label="Role groups" options={tab===0?groups:[...groups,"Shared roles"]} values={categories} change={C}/>
