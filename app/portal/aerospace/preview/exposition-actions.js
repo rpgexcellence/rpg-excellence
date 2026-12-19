@@ -1,5 +1,6 @@
 "use server";
 import {pilotContext} from "./access";
+import {baselineFor,readMatrix} from "./exposition-matrix.mjs";
 import {companyDocumentContext,companyDocumentRows} from "../../../../lib/company-documents";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 
@@ -34,8 +35,10 @@ export async function recordExposition(id,authority,digest,input){
  const {org,user,client,admin}=await context();
  const {data:d,error}=await client.from("company_documents").select(fields).eq("organization_id",org.id).eq("id",id).single();
  if(error||!d||!kind(d)||!d.series_id||d.file_sha256!==digest||!["EASA","UK CAA"].includes(authority)||!["current","draft","in_review","approved"].includes(d.status))throw Error("Refresh the document");
+ if(!d.file_sha256)return {ok:false,error:"Attach the controlled manual file in the DMS before recording its matrix."};
  const evidence=Object.fromEntries(["am","counter","scope","schedule","mapping","impact","decision","route","effective","confirmed"].map(k=>[k,String(input[k]||"").trim().slice(0,600)]));
- if(evidence.effective&&!/^\d{4}-\d{2}-\d{2}$/.test(evidence.effective))throw Error("Invalid date");
+ if(evidence.effective&&!/^\d{4}-\d{2}-\d{2}$/.test(evidence.effective))return {ok:false,error:"Invalid effective date"};
+ try{evidence.matrix=readMatrix(input,baselineFor(authority,kind(d)))}catch(err){return {ok:false,error:err.message}}
  const result=await admin.from("aviation_exposition_reviews").insert({org:org.id,series:d.series_id,doc:d.id,revision:d.revision,digest:d.file_sha256,authority,author_id:user.id,evidence});
  if(result.error)throw Error("Unable to record check");
  return true;
