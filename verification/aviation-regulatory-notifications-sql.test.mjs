@@ -36,6 +36,6 @@ try{
  await db.exec("reset role");await db.query("update organization_person_authorizations set status='withdrawn' where person_id=$1",[person]);await db.exec("set role service_role");
  await assert.rejects(insert(),/Invalid regulatory alert scope/);
  await db.exec("reset role");
- for(const r of ["anon","authenticated"]){await db.exec("set role "+r);await assert.rejects(db.query("select * from aviation_regulatory_alerts"),e=>e.code==="42501");await db.exec("reset role")}
+ for(const r of ["anon","authenticated"]){await db.exec("set role "+r);await assert.rejects(db.query("select * from aviation_regulatory_alerts"),e=>e.code==="42501");await assert.rejects(db.query("select * from aviation_regulatory_notification_health"),e=>e.code==="42501");await db.exec("reset role")}
  console.log("PASS isolated regulatory notification scope, deduplication, immutable identity, delivery receipt, withdrawn appointment and denied public access");
 }finally{await db.close()}
