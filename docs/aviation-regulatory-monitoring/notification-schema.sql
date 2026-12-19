@@ -53,4 +53,13 @@ revoke all on function public.check_aviation_regulatory_alert_scope() from publi
 grant execute on function public.check_aviation_regulatory_alert_scope() to service_role;
 create trigger check_aviation_regulatory_alert_scope before insert on public.aviation_regulatory_alerts
 for each row execute function public.check_aviation_regulatory_alert_scope();
+create table public.aviation_regulatory_notification_health(
+ organization_id uuid primary key references public.organizations(id) on delete cascade,
+ last_attempt_at timestamptz not null,
+ status text not null check(status in ('running','processed','incomplete')),
+ detail text not null default ''
+);
+alter table public.aviation_regulatory_notification_health enable row level security;
+revoke all on public.aviation_regulatory_notification_health from public,anon,authenticated;
+grant select,insert,update on public.aviation_regulatory_notification_health to service_role;
 commit;
