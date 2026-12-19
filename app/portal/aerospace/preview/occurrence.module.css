@@ -35,3 +35,33 @@
 .optionList{max-height:230px;overflow-y:auto;border-top:1px solid #e0e9ef;border-bottom:1px solid #e0e9ef;padding:4px 0}
 .multiActions{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#536e83;font-size:11px}
 .multiActions button{border:0;border-radius:4px;background:#193b61;color:white;padding:6px 10px;font-size:12px!important}
+
+.findingsHero{background-image:linear-gradient(90deg,#112e49fa 8%,#12344cdd 62%,#18344970),url('/aerospace/inspection.webp')}
+.findingPairs{display:grid;grid-template-columns:1.1fr .9fr;gap:10px;margin:10px 0}
+.findingPairs .panel{margin:0}
+.findingRow{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;text-align:left;border:0;border-bottom:1px solid #e0e9ef;padding:8px 0;background:white;color:#173955;font-size:12px!important}
+.findingRow:hover{background:#edf5fa}
+.findingRow>span:first-child{flex:1;overflow-wrap:anywhere}
+.findingBar{width:75px;flex:0 0 75px;height:7px;background:#e2edf2;overflow:hidden;border-radius:4px}
+.findingBar i{display:block;height:100%;background:#168d8d}
+.findingTrend{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:15px}
+.findingTrend>div{text-align:center;min-width:0}
+.findingTrendBars{height:90px;display:flex;align-items:flex-end;justify-content:center;gap:4px;background:repeating-linear-gradient(0deg,#e3ebf1 0 1px,transparent 1px 25%);border-bottom:1px solid #c1d2df}
+.findingTrendBars button{position:relative;width:28%;max-width:24px;min-height:4px;background:#234e73;border:0;padding:0;border-radius:2px 2px 0 0}
+.findingTrendBars button+button{background:#168d8d}
+.findingTrendBars button b{position:absolute;top:-17px;left:0;right:0;font-size:11px;color:#28485d}
+.findingTrendBars button:hover{outline:2px solid #91b8c7}
+.findingTrend small{font-size:11px;color:#536e83}
+.findingPreviewLabel{color:#1a5a6d;font-weight:700}
+.findingControls{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.findingControls .multiFilter{flex:0 1 200px;min-width:140px}
+.findingControls .multiFilter label{display:block;font-size:12px}
+.findingControls .checkOption{display:flex;align-items:flex-start;gap:6px;padding:5px;font-size:12px;font-weight:450}
+.findingControls .optionList{max-height:220px}
+.findingControls .multiPanel input[type=search]{width:100%;min-width:0;padding:7px;border:1px solid #cbdbe6;border-radius:4px}
+.findingControls .multiPanel input[type=checkbox]{accent-color:#16898a}
+.findingControls .multiFilter .multiTrigger{height:33px}
+.findingControls .multiPanel{min-width:190px}
+@container(max-width:700px){.findingPairs{grid-template-columns:1fr}.findingControls .multiFilter{flex:1 1 170px}.findingControls .multiPanel{min-width:0}}
+
+.page tbody th small{display:block;font-size:11px;color:#617b90;font-weight:450;margin-top:3px;overflow-wrap:anywhere}
