@@ -33,7 +33,7 @@ export const TEMPLATES={
  "EASA|POE":enriched(baselineFor("EASA","POE"),[...intro,abbreviations,...euPoeGeneral,...euPoeSystem,...euPoeIS,...euPoeDocs],euPoeMap,{outline:"RPG suggested structure mapped to EU 21.A.143 and applicable Part-IS; not a prescribed EASA chapter numbering"})
 };
 export function templateFor(authority,kind){return TEMPLATES[authority+"|"+kind]||null}
-export function emptyChapter(){return {body:"",references:"",proposedNA:false,rationale:""}}
+export function emptyChapter(){return {body:"",references:"",proposedNA:false,rationale:"",customerValidated:false}}
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v);
 const txt=(x,max,label,required=false)=>{
  if(x==null)x="";
@@ -48,6 +48,9 @@ export function readDraft(input){
  if(!template||input.templateId!==template.templateId)throw Error("Unknown or outdated chapter template. Reload the authoring workspace.");
  const fields={title:txt(input.title,160,"Manual title",true),number:txt(input.number,60,"Document number",true),issue:txt(input.issue,20,"Issue",true),revision:txt(input.revision,20,"Revision",true),change:txt(input.change,500,"Snapshot change summary",true)};
  if(input.linkedDoc&&!validUuid(input.linkedDoc))throw Error("Invalid DMS reference.");
+ const authorities=input.requiredAuthorities??[template.authority];
+ if(!Array.isArray(authorities)||!authorities.includes(template.authority)||authorities.length!==new Set(authorities).size||authorities.some(a=>!["UK CAA","EASA"].includes(a)))throw Error("Select the applicable authority or both authorities.");
+ const requiredAuthorities=["UK CAA","EASA"].filter(a=>authorities.includes(a));
  const incoming=plain(input.chapters)?input.chapters:{},chapters={};
  for(const c of template.chapters){
   const raw=Object.hasOwn(incoming,c.id)?incoming[c.id]:emptyChapter();
@@ -55,9 +58,11 @@ export function readDraft(input){
   const body=txt(raw.body,12000,"Chapter "+c.id+" text"),references=txt(raw.references,1500,"Chapter "+c.id+" references"),rationale=txt(raw.rationale,1500,"Chapter "+c.id+" applicability rationale"),proposedNA=raw.proposedNA===true;
   if(proposedNA&&(!c.conditional||!rationale))throw Error("Chapter "+c.id+": proposed N/A requires an eligible topic and reason.");
   if(proposedNA&&body)throw Error("Chapter "+c.id+": remove the procedure text or clear proposed N/A.");
-  if(body||references||proposedNA||rationale)chapters[c.id]={body,references,proposedNA,rationale};
+  const customerValidated=raw.customerValidated===true;
+  if(customerValidated&&(!references||!(body||proposedNA&&rationale)))throw Error("Chapter "+c.id+": validation requires objective evidence and a drafted procedure or documented N/A rationale.");
+  if(body||references||proposedNA||rationale||customerValidated)chapters[c.id]={body,references,proposedNA,rationale,customerValidated};
  }
- const result={...fields,kind:template.kind,authority:template.authority,templateId:template.templateId,linkedDoc:input.linkedDoc||null,chapters};
+ const result={...fields,kind:template.kind,authority:template.authority,templateId:template.templateId,linkedDoc:input.linkedDoc||null,requiredAuthorities,chapters,validationComplete:validationProgress(template,chapters).outstanding===0};
  if(new TextEncoder().encode(JSON.stringify(result)).length>300000)throw Error("Draft exceeds 300 KB. Use controlled DMS references for lengthy supporting procedures.");
  return result;
 }
@@ -69,6 +74,14 @@ export function draftProgress(template,chapters={}){
  for(const c of template?.chapters||[]){const state=chapterState(chapters[c.id]);result[state==="proposed-na"?"proposedNA":state]++}
  return result;
 }
+export function chapterValidated(chapter){
+ return chapter?.customerValidated===true&&!!chapter.references?.trim()&&(chapterState(chapter)!=="unwritten");
+}
+export function validationProgress(template,chapters={}){
+ const total=template?.chapters.length||0;
+ const validated=(template?.chapters||[]).filter(c=>chapterValidated(chapters[c.id])).length;
+ return {total,validated,outstanding:total-validated};
+}
 export function nextSnapshotVersion(latest,expected){
  if(!Number.isSafeInteger(expected)||expected<0||expected>99999)throw Error("Invalid snapshot version.");
  if((latest?.snapshot_no||0)!==expected)throw Error("This draft has changed. Reopen the latest snapshot before saving.");
@@ -79,3 +92,4 @@ export function documentKind(d){
  return /\b(MOE|maintenance orga[ns]isation exposition|maintenance organization exposition)\b/i.test(str)?"MOE":/\b(POE|production orga[ns]isation exposition|production organization exposition)\b/i.test(str)?"POE":"";
 }
 export function canLinkDraftDocument(doc,org,kind){return !!(doc&&doc.organization_id===org&&doc.status==="draft"&&documentKind(doc)===kind)}
+

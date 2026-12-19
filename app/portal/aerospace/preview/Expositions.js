@@ -13,7 +13,7 @@ export default function Expositions({data,go,refresh}){
  const rows=data.records.flatMap(d=>(d.authorities.length?d.authorities:["Unassigned"]).map(a=>{
  const check=d.checks.find(x=>x.authority===a),e=check?.evidence||{},current=d.status==="current",archive=["superseded","withdrawn"].includes(d.status);
  const baseline=baselineFor(a,d.kind),matrix=coverage(baseline,getMatrix(baseline,check));
- const gaps=[!baseline&&"Authority not assigned",baseline&&(matrix.unreviewed||matrix.gap)&&"Clause assessment outstanding",!check?.match&&"Revision evidence",(!e.am||!e.counter)&&"Signature evidence",!check?.ready&&"Scope or decision checks",d.distribution!=="company"&&"Distribution",(!d.review_date||d.review_date<data.today)&&"Review date",e.effective>data.today&&"Future effective date"].filter(Boolean);
+ const gaps=[!baseline&&"Authority not assigned",baseline&&(matrix.unreviewed||matrix.gap)&&"Clause assessment outstanding",!check?.match&&"Revision evidence",(!e.am||!e.counter)&&"Signature evidence",!check?.ready&&"Scope or decision checks",d.authored&&!check?.evidence?.releaseGate&&"Controlled release evidence outstanding",d.distribution!=="company"&&"Distribution",(!d.review_date||d.review_date<data.today)&&"Review date",e.effective>data.today&&"Future effective date"].filter(Boolean);
  return {...d,key:d.id+a,a,check,e,current,archive,gaps};
  })).filter(r=>(authority==="All"||authority===r.a)&&(kind==="All"||kind===r.kind)&&[r.document_number,r.title,r.revision,r.e.scope,r.e.schedule,r.status].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
  const filters=[r=>true,r=>!r.archive&&r.gaps.length,r=>!r.archive&&(!r.e.am||!r.e.counter||!r.check?.match),r=>r.current&&(r.total!==r.ack||!r.total||r.distribution!=="company")];
@@ -50,6 +50,7 @@ export default function Expositions({data,go,refresh}){
  <div className="flex"><button onClick={()=>go(4)}>Approvals &amp; Capability</button><button onClick={()=>go(2)}>Independent Monitoring</button><button onClick={()=>go(8)}>Management of Change</button><button onClick={()=>go(7)}>People &amp; Authorisations</button></div></article>
  {r&&<aside><h2>{r.kind} · {r.a}</h2><b>{data.name} · {r.document_number} · Rev {r.revision} · {r.status}</b><p>{r.title}</p><Link href={"/portal/documents/"+r.id}>Open DMS revision ↗</Link>
  <p className="alert">{r.gaps.join(" · ")||"Existing release evidence checks recorded. Review the structured clause matrix separately and confirm actual approval conditions."}</p>
+ {r.authored&&<p><b>Studio-authored manual:</b> {r.check?.match&&r.e.releaseGate?"Release evidence recorded (DMS rechecks exact revision before release)":"Release held pending customer validation and regulatory disposition"}.</p>}
  <p>Review due · {show(r.review_date)}<br/>Effective date · {show(r.e.effective)}<br/>Route · {show(r.e.route)}</p>
  {Object.entries(fields).map(([k,v])=><p key={k}><b>{v}</b><br/>{show(r.e[k])}</p>)}
  <p>{r.kind==="MOE"?"CEO countersignature required if different from AM.":"Check applicable AMC for countersignature by the Chief Executive or senior company manager if different."}</p>
