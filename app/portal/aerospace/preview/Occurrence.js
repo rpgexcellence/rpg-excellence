@@ -40,17 +40,17 @@ function arcPath(start,length){
  if(length>=100-1e-9)return "M "+point(start)+" A 43 43 0 0 1 "+point(start+50)+" A 43 43 0 0 1 "+point(start+100);
  return "M "+point(start)+" A 43 43 0 "+(length>50?1:0)+" 1 "+point(start+length);
 }
-export function StatusChart({stats,selected,onSelect,subject="Occurrence"}){
+export function StatusChart({stats,selected,onSelect,subject="Occurrence",colors={}}){
  const segments=occurrenceStageSegments(stats.stages);
  return <><div className={c.donutrow}>
   <div className={c.interactiveRing}>
     <svg viewBox="0 0 110 110" aria-label={subject+" status breakdown"}>
       <circle cx="55" cy="55" r="43" fill="none" stroke="#e3ecf3" strokeWidth="12"/>
-      {segments.map(({label,count,start,length},i)=><path key={label} className={c.segment} d={arcPath(start,length)} fill="none" stroke={tones[i%tones.length]} strokeWidth="12" role="button" tabIndex={0} aria-label={label+": "+count+" of "+stats.total+" records ("+Math.round(length)+"%). View records"} aria-pressed={selected===label} data-muted={Boolean(selected&&selected!==label)} onClick={()=>onSelect(label)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(label)}}}><title>{label}: {count} ({Math.round(length)}%) · View records</title></path>)}
+      {segments.map(({label,count,start,length},i)=><path key={label} className={c.segment} d={arcPath(start,length)} fill="none" stroke={colors[label]||tones[i%tones.length]} strokeWidth="12" role="button" tabIndex={0} aria-label={label+": "+count+" of "+stats.total+" records ("+Math.round(length)+"%). View records"} aria-pressed={selected===label} data-muted={Boolean(selected&&selected!==label)} onClick={()=>onSelect(label)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(label)}}}><title>{label}: {count} ({Math.round(length)}%) · View records</title></path>)}
     </svg>
     <button type="button" className={c.ringCentre} aria-label={"View all "+stats.total+" "+subject.toLowerCase()+" records"} title="View all records" onClick={()=>onSelect("")}><strong>{stats.total}</strong><small>records</small></button>
   </div>
-  <ul className={c.drillLegend}>{segments.length?segments.map(({label,count,length},i)=><li key={label}><button type="button" aria-pressed={selected===label} title={label+": "+Math.round(length)+"% · View records"} onClick={()=>onSelect(label)}><i style={{background:tones[i%tones.length]}}/><span>{label}</span><b>{count}</b><span aria-hidden="true">→</span></button></li>):<li>No records in scope</li>}</ul>
+  <ul className={c.drillLegend}>{segments.length?segments.map(({label,count,length},i)=><li key={label}><button type="button" aria-pressed={selected===label} title={label+": "+Math.round(length)+"% · View records"} onClick={()=>onSelect(label)}><i style={{background:colors[label]||tones[i%tones.length]}}/><span>{label}</span><b>{count}</b><span aria-hidden="true">→</span></button></li>):<li>No records in scope</li>}</ul>
  </div><p className={c.chartHint}>{selected?"Filtered: "+selected+" · Select centre for all records":"Select a segment or status to view matching records."}</p></>
 }
 function exportReport(lines,day,scope){const url=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="RPG-Occurrence-Register-"+day+"-"+scope+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}

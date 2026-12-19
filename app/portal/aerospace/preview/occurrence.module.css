@@ -65,3 +65,5 @@
 @container(max-width:700px){.findingPairs{grid-template-columns:1fr}.findingControls .multiFilter{flex:1 1 170px}.findingControls .multiPanel{min-width:0}}
 
 .page tbody th small{display:block;font-size:11px;color:#617b90;font-weight:450;margin-top:3px;overflow-wrap:anywhere}
+
+.approvalHero{background-image:linear-gradient(90deg,#112e49fa 8%,#12344cdd 62%,#18344970),url('/aerospace/inspection.webp')}
