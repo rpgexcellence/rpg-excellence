@@ -38,13 +38,29 @@ export function ExpositionReviewForm({record,fields,onSubmit,saving}){
  const [authority,setAuthority]=useState(record.a==="Unassigned"?"":record.a);
  const check=record.checks.find(x=>x.authority===authority),e=check?.match?check.evidence:{};
  const baseline=baselineFor(authority,record.kind);
- return <form onSubmit={onSubmit}><p className="alert">Saving records evidence for this revision and authority. It does not sign a statement or confer approval. The structured matrix is not yet enforced by the DMS release rule.</p>
+ return <form onSubmit={onSubmit}><p className="alert">Saving records evidence for this revision and authority. It does not sign a statement or confer approval. For studio-authored manuals, controlled release requires the linked validated snapshot, the completed matrix and recorded regulatory disposition for every applicable authority.</p>
  <label>Authority<select required name="authority" value={authority} onChange={ev=>setAuthority(ev.target.value)}><option value="">Select authority</option><option>UK CAA</option><option>EASA</option></select><small>Save your review before switching authority; unsaved entries will be cleared.</small></label>
  <div key={authority}>
  {Object.entries(fields).map(([k,v])=><label key={k}>{v}<textarea name={k} maxLength={600} defaultValue={e[k]||""}/></label>)}
  <label>Change route<select name="route" defaultValue={e.route||""}><option value="">Pending assessment</option><option>Authority approval recorded</option><option>Approved procedure applied</option></select></label>
  <label>Effective date <input type="date" name="effective" defaultValue={e.effective||""}/></label>
+ <section style={{background:"#edf4fa",padding:12,borderRadius:8}}>
+ <h3>Regulatory submission and release evidence</h3>
+ <p>Customer submits the manual to the applicable competent authority. This tool records evidence only; it never submits, signs or grants approval. Initial issues require approval; eligible amendments require the approved change procedure and evidence that copies were submitted.</p>
+ {record.authoring?.filter(s=>s.authority===authority).map(s=><p key={s.draftId}>Linked snapshot {s.snapshotNo}: {s.progress.validated}/{s.progress.total} chapters customer validated · scope {s.scope.join(" + ")}</p>)}
+ {!record.authoring?.some(s=>s.authority===authority)&&<p><b>No linked authoring snapshot for this authority.</b> Link while the DMS document remains a draft.</p>}
+ <label>Independent compliance review / pre-audit evidence reference<textarea name="independentReviewRef" maxLength={600} defaultValue={e.independentReviewRef||""}/></label>
+ <label>Authority submission reference and evidence<textarea name="submissionRef" maxLength={600} defaultValue={e.submissionRef||""}/></label>
+ <label>Accountable Manager signature date<input type="date" name="signatureOn" defaultValue={e.signatureOn||""}/></label>
+ <label>Submission date<input type="date" name="submittedOn" defaultValue={e.submittedOn||""}/></label>
+ <label>Approval decision / authorised amendment disposition date<input type="date" name="dispositionOn" defaultValue={e.dispositionOn||""}/></label>
+ <label><input type="checkbox" name="customerResponsibility" value="yes"/> The customer has validated detailed applicable clauses, AMC/GM, supplementary requirements, applicability and objective evidence, including N/A decisions.</label>
+ <label><input type="checkbox" name="approvedFileConfirmed" value="yes"/> I verified that the attached DMS file is the exact approved or correctly notified operational revision, not the unapproved RPG working-draft export.</label>
+ <label><input type="checkbox" name="releaseConfirmed" value="yes"/> Record completed release evidence for this authority after independent DMS verification, Accountable Manager endorsement and authority disposition. Unchecked saves an incomplete evidence review only.</label>
+ {e.releaseGate&&<p>Previous release evidence recorded for snapshot {e.releaseGate.snapshotNo}. Reconfirm when saving a new review.</p>}
+ </section>
  <MatrixEditor baseline={baseline} rows={getMatrix(baseline,check)}/>
  <label><input type="checkbox" name="confirmed" value="yes"/> I verified the original evidence for this revision and authority.</label>
  </div><button disabled={saving||!baseline} className="main">{saving?"Saving…":"Save review and matrix"}</button></form>;
 }
+
