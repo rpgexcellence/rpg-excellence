@@ -1,6 +1,9 @@
 "use client";
 import Executive from "./Executive";
 import Occurrence from "./Occurrence";
+import Approvals from "./Approvals";
+import {getApprovalCapabilitySnapshot} from "./approval-actions";
+import {demoApprovals} from "./approvals-demo.mjs";
 import Findings from "./Findings";
 import {demoFindings} from "./findings-demo.mjs";
 import {matchesFramework,frameworks} from "./executive-metrics.mjs";
@@ -73,7 +76,7 @@ useEffect(()=>{
  if(test||[2,7,9,10].includes(active))return;
  let cancelled=false;
  setSnapshot(null);
- (active===8?getAviationChanges():getOperations(active)).then(data=>{if(!cancelled)setSnapshot({...data,active})})
+ (active===8?getAviationChanges():active===4?getApprovalCapabilitySnapshot():getOperations(active)).then(data=>{if(!cancelled)setSnapshot({...data,active})})
  .catch(()=>{if(!cancelled)setSnapshot({active,error:true})});
  return ()=>{cancelled=true};
 },[active,revision]);
@@ -114,6 +117,7 @@ if(!test&&active===9)return <div className={art.hub} style={{padding:"20px 24px 
 const today=supplierSnapshot?.asOf||new Date().toISOString().slice(0,10);
 const currentApproval=x=>x.status==="valid"&&(!x.expiry_date||x.expiry_date>=today)&&(!x.issue_date||x.issue_date<=today)&&x.next_verification>=today&&[...(x.supplier_regulatory_verifications||[])].sort((a,b)=>String(b.verified_at).localeCompare(String(a.verified_at)))[0]?.outcome==="verified";
 
+if(active===4)return <Approvals key={test?"test-approvals":"live-approvals"} data={test?demoApprovals:snapshot?.active===4?snapshot:null} test={test} go={go} profile={profile} profiles={profiles} onProfile={P} onRefresh={()=>refresh(x=>x+1)}/>;
 if(!test&&active===8){
  const register=snapshot?.active===8?snapshot:null;
  if(!register||register.error)return <div style={{padding:24}}>{back}{register?<p role="alert">Unable to load the aviation change register. Check your H&S access. <button style={button} onClick={()=>refresh(x=>x+1)}>Retry</button></p>:<p role="status">Loading aviation changes…</p>}</div>;
