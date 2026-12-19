@@ -16,7 +16,8 @@ import SupplierManagementBoard from "../../../../components/SupplierManagementBo
 import {getAviationSuppliers} from "./supplier-actions";
 const sharedLinks=[[["Assessments","/portal/history"],["Document register","/portal/documents?section=register"]],[["Risk assessments","/portal/health-safety/risk-assessment"],["Incidents","/portal/incidents"]],[["Audit programme","/portal/internal-audit-programme"],["Audit hub","/portal/internal-audit"]],[["Document register","/portal/documents?section=register"],["Approvals","/portal/documents?section=approvals"]],[["Company setup","/portal/company/setup"],["Documents","/portal/documents"]],[["Incident register","/portal/incidents?view=register"],["New report","/portal/incidents/new"]],[["Asset register","/portal/asset-management/register"],["Documents","/portal/documents"]],[["People and roles","/portal/company/people"],["Training","/portal/health-safety/training"]],[["Management of Change","/portal/health-safety/moc"]],[["Supplier register","/portal/suppliers"],["Supplier management board","/portal/suppliers?view=board"]],[["NC register","/portal/internal-audit-actions"],["CAPA-8D","/portal/rca"]],[["Executive workspace","/portal/executive-workspace"],["Reports","/portal/reports"]]];
 import s from "../../soa/management-board/board.module.css";
-import {getOperations,getTestManager} from "./operations";
+import MocRegister from "../../health-safety/moc/MocRegister";
+import {getAviationChanges,getOperations,getTestManager} from "./operations";
 import {exampleSources,exampleSnapshot,testPeople,testSupplier,testAudit} from "./examples.mjs";
 import {bucket,sources as liveSources} from "./evidence.mjs";
 const modules=["Regulatory Compliance","Aviation Safety Management","Independent Monitoring","Exposition Management Studio","Approvals & Capability","Occurrence Reporting","Product & Airworthiness","People & Authorisations","Management of Change","Supplier Assurance","Findings & CAPA","Safety & Management Review"];
@@ -72,7 +73,7 @@ useEffect(()=>{
  if(test||[2,7,9,10].includes(active))return;
  let cancelled=false;
  setSnapshot(null);
- getOperations(active).then(data=>{if(!cancelled)setSnapshot({...data,active})})
+ (active===8?getAviationChanges():getOperations(active)).then(data=>{if(!cancelled)setSnapshot({...data,active})})
  .catch(()=>{if(!cancelled)setSnapshot({active,error:true})});
  return ()=>{cancelled=true};
 },[active,revision]);
@@ -113,6 +114,11 @@ if(!test&&active===9)return <div className={art.hub} style={{padding:"20px 24px 
 const today=supplierSnapshot?.asOf||new Date().toISOString().slice(0,10);
 const currentApproval=x=>x.status==="valid"&&(!x.expiry_date||x.expiry_date>=today)&&(!x.issue_date||x.issue_date<=today)&&x.next_verification>=today&&[...(x.supplier_regulatory_verifications||[])].sort((a,b)=>String(b.verified_at).localeCompare(String(a.verified_at)))[0]?.outcome==="verified";
 
+if(!test&&active===8){
+ const register=snapshot?.active===8?snapshot:null;
+ if(!register||register.error)return <div style={{padding:24}}>{back}{register?<p role="alert">Unable to load the aviation change register. Check your H&S access. <button style={button} onClick={()=>refresh(x=>x+1)}>Retry</button></p>:<p role="status">Loading aviation changes…</p>}</div>;
+ return <MocRegister aviation rows={register.rows} today={register.today} canCreate={register.canCreate} onBack={()=>go(-1)} onRefresh={()=>refresh(x=>x+1)}/>;
+}
 const dashboard=active===-1;
 const sourcesSettled=Boolean((auditData||auditError)&&(peopleData||peopleError)&&(supplierSnapshot||supplierError));
 const data=test?exampleSnapshot(active):snapshot?.active===active?snapshot:null;
