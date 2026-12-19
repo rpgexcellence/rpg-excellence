@@ -1,13 +1,13 @@
 "use server";
 import {pilotContext} from "./access";
-import {baselineFor,readMatrix} from "./exposition-matrix.mjs";
+import {baselineFor,readMatrix,isExpositionOwnerContext} from "./exposition-matrix.mjs";
 import {companyDocumentContext,companyDocumentRows} from "../../../../lib/company-documents";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 
 async function context(){
  const {org,user}=await pilotContext("evidence");
  const ctx=await companyDocumentContext();
- if(ctx.organization.id!==org.id||ctx.user.id!==user.id||org.owner_id!==user.id)throw Error("Organisation mismatch");
+ if(!isExpositionOwnerContext(org,user,ctx))throw Error("Organisation mismatch");
  return {org,user,client:ctx.client,admin:createAdminClient()};
 }
 const kind=d=>/\b(MOE|maintenance organisation exposition|maintenance organization exposition)\b/i.test(d.document_number+" "+d.title)?"MOE":/\b(POE|production organisation exposition|production organization exposition)\b/i.test(d.document_number+" "+d.title)?"POE":"";

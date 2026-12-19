@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {BASELINES,baselineFor,coverage,getMatrix,readMatrix,matrixCsv} from "../app/portal/aerospace/preview/exposition-matrix.mjs";
+import {BASELINES,baselineFor,coverage,getMatrix,readMatrix,matrixCsv,isExpositionOwnerContext} from "../app/portal/aerospace/preview/exposition-matrix.mjs";
 const base=baselineFor("UK CAA","MOE");
 const empty=b=>({matrixBaseline:b.id});
 const payload=(b,fields)=>({...empty(b),...fields});
@@ -64,4 +64,13 @@ test("CSV includes every baseline row, identifies revision and neutralises sprea
  assert.ok(csv.includes("'=HYPERLINK"));
  const stale=matrixCsv(base,{document_number:"MOE-1",revision:"3"},{match:false,authority:"UK CAA",evidence:{matrix}});
  assert.ok(!stale.includes("HYPERLINK"));assert.ok(stale.includes("Not assessed"));
+});
+
+test("exposition uses the verified DMS owner while retaining tenant and actor isolation",()=>{
+ const org={id:"org-1",name:"Pilot"},user={id:"owner-1"},ctx={organization:{id:"org-1",owner_id:"owner-1"},user:{id:"owner-1"}};
+ assert.equal(isExpositionOwnerContext(org,user,ctx),true);
+ assert.equal(isExpositionOwnerContext(org,user,{...ctx,organization:{id:"org-2",owner_id:"owner-1"}}),false);
+ assert.equal(isExpositionOwnerContext(org,user,{...ctx,organization:{id:"org-1",owner_id:"other"}}),false);
+ assert.equal(isExpositionOwnerContext(org,user,{...ctx,user:{id:"other"}}),false);
+ assert.equal(isExpositionOwnerContext(null,user,ctx),false);
 });

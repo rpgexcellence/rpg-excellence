@@ -110,3 +110,9 @@ export function matrixCsv(baseline,record,check){
  return [record.document_number,record.revision,baseline.authority,baseline.id,req.clause,req.topic,req.section,STATE_LABELS[r.status]||STATE_LABELS.unreviewed,r.section,r.evidence,r.rationale,Object.keys(rows).length?check.checked_at:""];
  })].map(row=>row.map(csvCell).join(",")).join("\r\n");
 }
+
+// pilotContext intentionally selects only id/name on its owner-filtered query.
+// Verify the separately resolved DMS context and its actual owner field.
+export function isExpositionOwnerContext(org,user,ctx){
+ return !!(user?.id&&org?.id&&ctx?.organization?.id===org.id&&ctx?.user?.id===user.id&&ctx.organization.owner_id===user.id);
+}
