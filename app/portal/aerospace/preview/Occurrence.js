@@ -10,7 +10,7 @@ const riskTone={critical:"red",high:"red",medium:"amber",low:"green",unassessed:
 const empty={references:[],authority:[],risk:[],status:[],stage:"",attention:"",mine:false};
 const tabs=["Occurrence register","By authority","By safety risk","By status","Investigation & CAPA"];
 function Tag({tone="grey",children}){return <span className={c.tag} data-tone={tone}>{children}</span>}
-function MultiFilter({label,placeholder,options,selected,onChange}){
+export function MultiFilter({label,placeholder,options,selected,onChange}){
  const [open,setOpen]=useState(false),[query,setQuery]=useState("");
  const root=useRef(null),trigger=useRef(null),search=useRef(null),id=useId();
  const visible=options.filter(o=>o.label.toLowerCase().includes(query.trim().toLowerCase()));
@@ -40,15 +40,15 @@ function arcPath(start,length){
  if(length>=100-1e-9)return "M "+point(start)+" A 43 43 0 0 1 "+point(start+50)+" A 43 43 0 0 1 "+point(start+100);
  return "M "+point(start)+" A 43 43 0 "+(length>50?1:0)+" 1 "+point(start+length);
 }
-function StatusChart({stats,selected,onSelect}){
+export function StatusChart({stats,selected,onSelect,subject="Occurrence"}){
  const segments=occurrenceStageSegments(stats.stages);
  return <><div className={c.donutrow}>
   <div className={c.interactiveRing}>
-    <svg viewBox="0 0 110 110" aria-label="Occurrence status breakdown">
+    <svg viewBox="0 0 110 110" aria-label={subject+" status breakdown"}>
       <circle cx="55" cy="55" r="43" fill="none" stroke="#e3ecf3" strokeWidth="12"/>
       {segments.map(({label,count,start,length},i)=><path key={label} className={c.segment} d={arcPath(start,length)} fill="none" stroke={tones[i%tones.length]} strokeWidth="12" role="button" tabIndex={0} aria-label={label+": "+count+" of "+stats.total+" records ("+Math.round(length)+"%). View records"} aria-pressed={selected===label} data-muted={Boolean(selected&&selected!==label)} onClick={()=>onSelect(label)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(label)}}}><title>{label}: {count} ({Math.round(length)}%) · View records</title></path>)}
     </svg>
-    <button type="button" className={c.ringCentre} aria-label={"View all "+stats.total+" occurrence records"} title="View all records" onClick={()=>onSelect("")}><strong>{stats.total}</strong><small>records</small></button>
+    <button type="button" className={c.ringCentre} aria-label={"View all "+stats.total+" "+subject.toLowerCase()+" records"} title="View all records" onClick={()=>onSelect("")}><strong>{stats.total}</strong><small>records</small></button>
   </div>
   <ul className={c.drillLegend}>{segments.length?segments.map(({label,count,length},i)=><li key={label}><button type="button" aria-pressed={selected===label} title={label+": "+Math.round(length)+"% · View records"} onClick={()=>onSelect(label)}><i style={{background:tones[i%tones.length]}}/><span>{label}</span><b>{count}</b><span aria-hidden="true">→</span></button></li>):<li>No records in scope</li>}</ul>
  </div><p className={c.chartHint}>{selected?"Filtered: "+selected+" · Select centre for all records":"Select a segment or status to view matching records."}</p></>
