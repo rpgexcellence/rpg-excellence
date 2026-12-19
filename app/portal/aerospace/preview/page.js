@@ -1,4 +1,6 @@
 "use client";
+import Expositions from "./Expositions";
+import {getExpositions} from "./exposition-actions";
 import Executive from "./Executive";
 import Occurrence from "./Occurrence";
 import Approvals from "./Approvals";
@@ -23,7 +25,7 @@ import MocRegister from "../../health-safety/moc/MocRegister";
 import {getAviationChanges,getOperations,getTestManager} from "./operations";
 import {exampleSources,exampleSnapshot,testPeople,testSupplier,testAudit} from "./examples.mjs";
 import {bucket,sources as liveSources} from "./evidence.mjs";
-const modules=["Regulatory Compliance","Aviation Safety Management","Independent Monitoring","Exposition Management Studio","Approvals & Capability","Occurrence Reporting","Product & Airworthiness","People & Authorisations","Management of Change","Supplier Assurance","Findings & CAPA","Safety & Management Review"];
+const modules=["Regulatory Compliance","Aviation Safety Management","Independent Monitoring","Expositions & Manuals","Approvals & Capability","Occurrence Reporting","Product & Airworthiness","People & Authorisations","Management of Change","Supplier Assurance","Findings & CAPA","Safety & Management Review"];
 const imagery=["orbit","flight","inspection","engine","orbit","flight","engine","inspection","engine","inspection","inspection","orbit"];
 const scene=name=>({"--scene":"var(--"+(name||"flight")+")"});
 const cardScene=index=>scene(["inspection","flight","engine","orbit"][index%4]);
@@ -76,7 +78,7 @@ useEffect(()=>{
  if(test||[2,7,9,10].includes(active))return;
  let cancelled=false;
  setSnapshot(null);
- (active===8?getAviationChanges():active===4?getApprovalCapabilitySnapshot():getOperations(active)).then(data=>{if(!cancelled)setSnapshot({...data,active})})
+ (active===3?getExpositions():active===8?getAviationChanges():active===4?getApprovalCapabilitySnapshot():getOperations(active)).then(data=>{if(!cancelled)setSnapshot({...data,active})})
  .catch(()=>{if(!cancelled)setSnapshot({active,error:true})});
  return ()=>{cancelled=true};
 },[active,revision]);
@@ -95,6 +97,7 @@ const personnel=new Map((peopleData?.people||[]).map(p=>[p.id,p]));
 const duePersonnel=(peopleData?.authorizations||[]).filter(a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"&&due(a,personnelToday));
 const [columns,setColumns]=useState({}),[picker,setPicker]=useState(null);
 const back=<button style={button} onClick={()=>go(-1)}>← Aerospace Hub</button>;
+if(!test&&active===3)return <div style={{padding:"18px 3% 60px",background:"#edf3f8"}}>{back}<header className={s.hero+" "+art.banner} style={scene("engine")}><div><span>Aerospace · Regulatory Compliance Intelligence</span><h1>Expositions &amp; Manuals</h1><p>Approval scope, signed commitments and staff access · Admin pilot</p></div></header><Expositions data={snapshot?.active===3?snapshot:null} go={go} refresh={()=>refresh(x=>x+1)}/></div>;
 if(!test&&active===7)return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"}}>{back}<header className={s.hero+" "+art.banner} style={scene(imagery[active])}><div><span>AEROSPACE · PERSONNEL ASSURANCE</span><h1>People &amp; Authorisations</h1><p>Review appointments, competence and coverage across aviation, aerospace and defence.</p></div></header>
 {peopleData?<Personnel data={peopleData} refresh={async()=>setPeopleData(await getAviationPeopleSnapshot())}/>:<p role="status">{peopleError?"Personnel records unavailable":"Loading personnel records…"}</p>}</div>;
 const selectedAudits=(auditData?.audits||[]).filter(a=>active===-1||!statuses.length||statuses.includes(a.status)).filter(a=>profile==="Integrated"||(a.internal_audit_selected_standards||[]).some(x=>{return matchesFramework(x.internal_audit_standard_catalogue?.display_name,profile);}));
@@ -175,7 +178,7 @@ return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"
 <div><span>Aerospace, Aviation &amp; Defence · {test?"Read-only test data · 14 Dec 2026 UTC":"Admin pilot · Live records"}</span>
 <h1>{modules[active]||"Accountable Manager Dashboard"}</h1>
 <p>{data?.name} · {data?.today||"Current portfolio"} · Owner organisation</p>
-<nav><a href={test?"?workspace=-1":"?mode=test"}>{test?"Return to live dashboard":"View test records"}</a>{!dashboard&&back}</nav></div></header>
+<nav><a href={test?"?workspace=-1":"?mode=test"}>{test?"Return to live dashboard":"View test records"}</a>{!dashboard&&back}{active===0&&!test&&<button style={button} onClick={()=>go(3)}>Expositions &amp; Manuals →</button>}</nav></div></header>
 {test&&<details className={art.note}><summary>Read-only test data · 14 Dec 2026 UTC</summary>
 {manager&&<p><strong>{manager.site}</strong> · Accountable Manager (test) · {manager.email}</p>}
 <p>Read-only examples. No live records, emails or external reports. Dates are measured against the fixed test date.</p>
