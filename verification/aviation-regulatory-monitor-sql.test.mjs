@@ -15,7 +15,7 @@ const rows=async()=> (await db.query("select change_kind,publication_url,fingerp
 try{
  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table public.organizations(id uuid primary key,owner_id uuid not null); grant select on public.organizations to service_role;");
  await db.query("insert into public.organizations values($1,$2),($3,$4)",[org,actor,other,otherActor]);
- await db.exec(await readFile(new URL("../docs/aviation-regulatory-monitoring/schema.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../supabase/migrations/20261219164746_aviation_regulatory_monitoring.sql",import.meta.url),"utf8"));
  await db.exec("set role service_role");
  let first=await claim();assert.ok(first);assert.equal(await claim(),null);
  await assert.rejects(record("2000-01-01T00:00:00Z",[a]),/lease/i);
