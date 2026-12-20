@@ -17,7 +17,7 @@ export async function documentCommand(form) {
     const {data:d,error}=await client.from('company_documents').select('id,status').eq('id',id).eq('organization_id',organization.id).maybeSingle();
     if(error||!d||d.status!=='draft') throw new Error('The draft is unavailable.');
     for(const k of ['title','document_type','standard','description','owner_person_id','change_reason','change_impact','distribution','due_date','review_date']) payload[k]=text(form,k);
-    payload.reviews=[...form.getAll('verifiers').map(person_id=>({person_id,role:'verifier'})),...form.getAll('approvers').map(person_id=>({person_id,role:'approver'}))];
+    payload.reviews=[...form.getAll('verifiers').map(person_id=>({person_id,role:'verifier'})),...form.getAll('approvers').map(person_id=>({person_id,role:'approver'})),...form.getAll('combined_reviewers').filter(Boolean).map(person_id=>({person_id,role:'combined'}))];
     payload.recipients=form.getAll('recipients');
     const file=form.get('file');
     if(file?.size) {
@@ -37,7 +37,7 @@ export async function documentCommand(form) {
       payload={...payload,file_path:uploadedPath,file_name:safeName(file.name),file_sha256:createHash('sha256').update(bytes).digest('hex')};
     }
   }
-  if(['accept','confirm','changes_required','withdraw','recall'].includes(command)) payload={role:text(form,'role'),comments:text(form,'comments')};
+  if(['accept','confirm','changes_required','withdraw','recall'].includes(command)) payload={role:text(form,'role'),comments:text(form,'comments'),review_attestation:text(form,'review_attestation')};
   const {data:documentId,error}=await client.rpc('company_document_command',{p_org:organization.id,p_id:id,p_command:command,p_data:payload});
   if(error) {
     if(uploadedPath) await createAdminClient().storage.from(COMPANY_DOCUMENT_BUCKET).remove([uploadedPath]);
@@ -116,3 +116,4 @@ export async function recordPeriodicReview(form){
  if(payload.outcome==='moc')redirect('/portal/health-safety/moc/new?review='+event);
  redirect('/portal/documents/'+target+'?saved=review_'+payload.outcome);
 }
+
