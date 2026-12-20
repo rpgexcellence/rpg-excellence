@@ -3,26 +3,27 @@ import {useState} from "react";
 import Link from "next/link";
 import {DAYS,DEFAULT_CADENCE,cadenceDescription,nextScheduledCheck} from "../../../../lib/aviation-regulatory-cadence.mjs";
 import c from "./setup.module.css";
+import {SOURCES} from "../../../../lib/aviation-regulatory-sources.mjs";
 const utc=value=>value?new Date(value).toISOString().slice(0,16).replace("T"," ")+" UTC":"Not recorded";
 export default function RegulatorySchedule({site,schedule,saveCadence,live}){
  const saved=schedule?.cadence||DEFAULT_CADENCE;
  const [frequency,setFrequency]=useState(saved.frequency),[weekday,setWeekday]=useState(saved.weekday);
  const rows=schedule?.health||[],healthy=rows.filter(r=>r.status==="ok"&&r.last_success_at).length;
  const mostRecent=rows.map(r=>r.last_attempt_at).filter(Boolean).sort().at(-1);
- const complete=rows.length===5&&healthy===5&&rows.every(r=>r.last_attempt_at===mostRecent);
- const allSuccess=rows.length===5&&rows[0]?.last_success_at&&rows.every(r=>r.last_success_at===rows[0].last_success_at)?rows[0].last_success_at:null;
+ const complete=rows.length===SOURCES.length&&healthy===SOURCES.length&&rows.every(r=>r.last_attempt_at===mostRecent);
+ const allSuccess=rows.length===SOURCES.length&&rows[0]?.last_success_at&&rows.every(r=>r.last_success_at===rows[0].last_success_at)?rows[0].last_success_at:null;
  const now=new Date();
  return <section id="regulatory-schedule" className={c.delivery}>
   <small>Regulatory monitoring</small>
   <div className={c.scheduleHeading}><h2>Monitoring frequency</h2><b>{schedule?.enabled?"Daily scanner enabled":"Scanner unavailable / disabled"}</b></div>
   <div className={c.scheduleStats}>
    <div><small>Shared source scan</small><strong>Daily · 06:30 UTC</strong></div>
-   <div><small>Source health</small><strong>{schedule?.health?healthy+" / 5 sources OK":"Unavailable"}</strong></div>
+   <div><small>Source health</small><strong>{schedule?.health?healthy+" / "+SOURCES.length+" sources OK":"Unavailable"}</strong></div>
    <div><small>Last complete scan</small><strong>{utc(allSuccess)}</strong></div>
    <div><small>Next nominal scan</small><strong>{schedule?.enabled?utc(nextScheduledCheck(DEFAULT_CADENCE,now)):"Not scheduled"}</strong></div>
   </div>
-  {mostRecent&&!complete&&<p role="status">Latest source check incomplete ({utc(mostRecent)}); review source health before relying on the listing.</p>}
-  <p>The public EASA/UK CAA feed is shared and scanned daily. Site frequency controls when new matching changes trigger management notifications; the register itself remains updated daily.</p>
+  {mostRecent&&!complete&&<p role="status">Latest source validation is incomplete ({utc(mostRecent)}); review source health before relying on the listing.</p>}
+  <p>The registered public official-source indexes are shared and scanned daily. Site frequency controls when new matching changes trigger management notifications; the register itself remains updated daily.</p>
   {schedule?.message&&<aside role="status">{schedule.message}</aside>}
   <form action={saveCadence} className={c.regulatoryForm}>
    <label>Management notification frequency<select name="frequency" value={frequency} onChange={e=>setFrequency(e.target.value)} disabled={!schedule}>

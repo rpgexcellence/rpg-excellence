@@ -51,5 +51,18 @@ try{
   await assert.rejects(review(org,actor),e=>e.code==="42501");
   await db.exec("reset role");
  }
+ const before=await rows();
+ await db.exec(await readFile(new URL("../docs/aviation-regulatory-monitoring/global-source-schema.sql",import.meta.url),"utf8"));
+ await db.exec("set role service_role");
+ assert.deepEqual(await rows(),before,"existing observations preserved");
+ const faa=item("https://www.federalregister.gov/documents/2026/12/19/2026-12345/test","d");
+ const sixth=await advance();assert.equal(await record(sixth,[faa],null,"faa-register"),1);
+ assert.equal((await db.query("select change_kind from public.aviation_regulatory_observations where source_id='faa-register'")).rows[0].change_kind,"baseline");
+ await assert.rejects(record(sixth,[faa],null,"untrusted-source"),/check constraint/i);
+ const seventh=await advance();assert.equal(await record(seventh,[{...faa,fingerprint:"e".repeat(64)}],null,"faa-register"),1);
+ assert.equal((await db.query("select count(*)::int n from public.aviation_regulatory_observations where source_id='faa-register' and change_kind='revised'")).rows[0].n,1);
+ await db.exec("reset role");
+ for(const role of ["anon","authenticated"]){await db.exec("set role "+role);await assert.rejects(record(seventh,[faa],null,"faa-register"),e=>e.code==="42501");await db.exec("reset role")}
+ console.log("PASS expanded source allowlist: preserved history, new source baseline and revision, untrusted source blocked, privileges unchanged");
  console.log("PASS isolated regulatory database: scan lease, stale rejection, baseline/new/revision, duplicates, source failure, retained history, applicable decision constraints, owner write checks, scoped review selection, append-only and denied public access");
 }finally{await db.close()}
