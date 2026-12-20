@@ -15,7 +15,7 @@ Drafted chapter counts measure authored content only. Proposed N/A requires a re
 
 ## PDF / HTML
 
-A saved snapshot can be exported to a PDF. The PDF layout plans all actual chapter pages, contents and the complete draft page register including front matter. Every page identifies the snapshot, issue/revision and date. The register only describes the generated **working draft** pages; it is not an effective-date approval or page-level approved revision history. The standard PDF font may reject some Unicode content; Unicode HTML export preserves source text (no controlled pagination). Export does not upload or amend a DMS document.
+A saved snapshot can be exported to a PDF. The PDF layout plans all actual chapter pages, contents and the complete draft page register including front matter. Every page identifies the snapshot, issue/revision and date. The register only describes the generated **working draft** pages; it is not an effective-date approval or page-level approved revision history. PDF export now embeds subsets of the bundled DejaVu Sans regular/bold fonts (the license is included at public/fonts/exposition/LICENSE-DejaVu.txt), and supports tested Latin/extended Latin, Greek, Cyrillic and technical symbols. Font assets are fetched from the same RPG origin only, when generating a PDF. Unsupported glyphs and right-to-left/bidirectional layout are rejected explicitly rather than silently substituted; Unicode HTML export preserves source text (no controlled pagination). The generated page register is recalculated using the embedded font metrics; historical snapshot content is unchanged. A fresh PDF export is a draft rendition, not an approved operational file. Export does not upload or amend a DMS document.
 
 ## Acceptance steps
 

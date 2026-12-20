@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const fontBytes=async()=>({regular:await readFile(new URL("../public/fonts/exposition/DejaVuSans.ttf",import.meta.url)),bold:await readFile(new URL("../public/fonts/exposition/DejaVuSans-Bold.ttf",import.meta.url))});
 import {TEMPLATES,templateFor,readDraft,draftProgress,chapterState,nextSnapshotVersion,canLinkDraftDocument,documentKind} from "../app/portal/aerospace/preview/exposition-builder-model.mjs";
 import {planDraftPages,wrapLines,draftHtml,generateDraftPdf} from "../app/portal/aerospace/preview/exposition-builder-export.mjs";
 const make=(auth="UK CAA",kind="MOE",chapters={})=>{const t=templateFor(auth,kind);return {authority:auth,kind,templateId:t.templateId,title:"Test manual",number:"UAT-AUTHOR",issue:"1",revision:"0",change:"Initial test draft",chapters}};
@@ -54,9 +56,36 @@ test("Unicode HTML escapes supplied active markup and labels the draft",()=>{
  const s=snap(make("EASA","POE",{"1.1":{body:"<script>alert(1)</script> £ żółć"}}));
  const h=draftHtml(s,"<unsafe>");assert.ok(h.startsWith("<!doctype html>"));assert.ok(!h.includes("<script>"));assert.ok(h.includes("&lt;script&gt;"));assert.ok(h.includes("żółć"));assert.ok(h.includes("NOT APPROVED"));
 });
-test("generated PDF opens and physical page count matches the computed register",async(t)=>{
- let PDFDocument;try{({PDFDocument}=await import("pdf-lib"))}catch{t.skip("pdf-lib not installed in standalone scratch; full repository CI executes PDF test");return}
+test("generated PDF opens and physical page count matches the computed register",async()=>{
+ const {PDFDocument}=await import("pdf-lib");
  const s=snap(make("UK CAA","POE",{"1.1":{body:"Working text. ".repeat(400)}}));
- const r=await generateDraftPdf(s,"RPG Excellence");const parsed=await PDFDocument.load(r.bytes);
+ const r=await generateDraftPdf(s,"RPG Excellence",{fontBytes:await fontBytes()});const parsed=await PDFDocument.load(r.bytes);
  assert.equal(parsed.getPageCount(),r.pageCount);assert.equal(r.register.length,r.pageCount);assert.ok(r.pageCount>templateFor("UK CAA","POE").chapters.length);
+});
+
+test("embedded Unicode fonts export European languages and technical characters across draft fields",async()=>{
+ const {PDFDocument,PDFName,PDFRawStream,decodePDFRawStream}=await import("pdf-lib");
+ const input={...make("EASA","POE",{"1.1":{body:"próbka Δ é Łódź Ελληνικά Ж Ω µ ² ± ≤ ≥ →",references:"Dokument źródłowy – Δ",rationale:"UAT only: κίνδυνος"}}),title:"UAT POE – Δ Łódź",change:"Próba – Δ"};
+ const r=await generateDraftPdf(snap(input),"UAT Łódź",{fontBytes:await fontBytes()});
+ const parsed=await PDFDocument.load(r.bytes);
+ assert.equal(parsed.getPageCount(),r.pageCount);
+ assert.deepEqual(r.register.map(x=>x.page),Array.from({length:r.pageCount},(_,i)=>i+1));
+ const fontMaps=[];
+ for(const [,object] of parsed.context.enumerateIndirectObjects()){
+  if(object?.get?.(PDFName.of("Type"))?.toString()!=="/Font"||object?.get?.(PDFName.of("Subtype"))?.toString()!=="/Type0")continue;
+  const map=parsed.context.lookup(object.get(PDFName.of("ToUnicode")));
+  assert.ok(map instanceof PDFRawStream);
+  fontMaps.push(Buffer.from(decodePDFRawStream(map).decode()).toString("ascii"));
+ }
+ assert.equal(fontMaps.length,2);
+ const all=fontMaps.join("\n").toUpperCase();
+ for(const hex of ["0394","0141","00F3","00E9","0416","2264","2192"])assert.ok(all.includes(hex),"missing Unicode mapping U+"+hex);
+});
+test("unsupported glyph and bidirectional text fail closed rather than export changed content",async()=>{
+ const bytes=await fontBytes();
+ for(const [value,pattern] of [["漢字",/U\+6F22/],["UAT مرحبا",/bidirectional text/]]){
+  const s=snap(make("EASA","POE",{"1.1":{body:value}}));
+  await assert.rejects(()=>generateDraftPdf(s,"RPG Excellence",{fontBytes:bytes}),pattern);
+  assert.ok(draftHtml(s,"RPG Excellence").includes(value));
+ }
 });
