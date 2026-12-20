@@ -2,6 +2,8 @@
 import {pilotContext} from "./access";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {SOURCES,officialLink,validateReview} from "../../../../lib/aviation-regulatory-monitor.mjs";
+import {regulatoryAlertSummary} from "../../../../lib/aviation-regulatory-notification-server";
+import {screenedChange} from "../../../../lib/aviation-regulatory-notifications.mjs";
 import {runRegulatoryScan} from "../../../../lib/aviation-regulatory-scan-job.mjs";
 const LIMIT=300;
 export async function scanRegulatorySources(){
@@ -24,7 +26,10 @@ export async function getRegulatoryMonitor(){
   if(error)return {available:false,enabled:false,sources:SOURCES};
   for(const row of data||[])reviews[row.observation_id]=row;
  }
- return {available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,review:reviews[x.id]||null})),total:observations.count??null};
+ let notifications={available:false,rules:[]};
+ try{notifications=await regulatoryAlertSummary(db,org.id)}catch{}
+ const {rules,...delivery}=notifications;
+ return {notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count??null};
 }
 export async function recordRegulatoryReview(observationId,input){
  const {org,user}=await pilotContext("audits");

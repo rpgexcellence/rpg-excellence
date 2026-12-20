@@ -1,6 +1,8 @@
 import {getOrganizationAccess} from "../../../lib/organization-access";
 import {createAdminClient} from "../../../lib/supabase/admin";
 import {eligible,read,directory} from "../../../lib/communication-server";
+import {regulatoryAlertsForUser} from "../../../lib/aviation-regulatory-notification-server";
+import {officialLink,SOURCES} from "../../../lib/aviation-regulatory-monitor.mjs";
 import {notFound} from "next/navigation";
 export async function inbox(id,pendingOnly=false){
  const {organization,user}=await getOrganizationAccess();
@@ -27,5 +29,14 @@ export async function inbox(id,pendingOnly=false){
    }else if(!await eligible(db,user.id,organization.id,x.incident_id))continue;
    seen.add(r.run_id);rows.push(r);
  }
- return {rows,db,user};
+ // Regulatory acknowledgements are recipient-specific; existing case alerts remain unchanged.
+ try{
+ const regulatory=await regulatoryAlertsForUser(db,organization.id,user.id,id,pendingOnly);
+ for(const a of regulatory.rows){
+  const o=a.aviation_regulatory_observations,source=SOURCES.find(s=>s.id===o?.source_id);
+  if(!source||officialLink(source,o.publication_url)!==o.publication_url)continue;
+  rows.push({run_id:a.id,stage:1,created_at:a.created_at,regulatory:true,delivery:a.status,publication:{title:o.title,url:o.publication_url,authority:source.authority,kind:o.publication_kind,change:o.change_kind},communication_runs:{ack_at:a.ack_at,communication_rules:{organization_id:organization.id,site_id:a.site_id,event_key:"regulatory_change",revision:1}}});
+ }
+ }catch{/* Existing case alerts remain usable during a regulatory storage outage. */}
+ return {rows,db,user,org:organization.id};
 }
