@@ -52,7 +52,7 @@ try{
   await db.exec("reset role");
  }
  const before=await rows();
- await db.exec(await readFile(new URL("../docs/aviation-regulatory-monitoring/global-source-schema.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../supabase/migrations/20261220101533_aviation_global_regulatory_sources.sql",import.meta.url),"utf8"));
  await db.exec("set role service_role");
  assert.deepEqual(await rows(),before,"existing observations preserved");
  const faa=item("https://www.federalregister.gov/documents/2026/12/19/2026-12345/test","d");
