@@ -79,3 +79,22 @@
 @container(max-width:580px){.scheduleStats{grid-template-columns:1fr}}
 
 .box div.cols{margin:15px 0}
+
+.frameworkGroup{border:1px solid #d5e3ed;border-radius:9px;margin:9px 0;overflow:hidden}
+.frameworkGroup summary{cursor:pointer;background:#eff5fa;padding:12px;display:flex;justify-content:space-between;gap:8px;list-style:none}
+.frameworkGroup summary:before{content:'▸';color:#08686d}.frameworkGroup[open] summary:before{content:'▾'}.frameworkGroup summary b{flex:1}
+.frameworkGroup summary span{font-size:12px;color:#466079}
+.groupActions{padding:8px 12px 0;display:flex;justify-content:flex-end}
+.box .groupActions button,.box .frameworkLevels button{min-height:28px;padding:5px 10px;font-size:12px;background:#edf3f8;color:#133759}
+.frameworkList{display:grid;gap:7px;padding:8px}
+.frameworkCard{border:1px solid #d5e3ed;border-radius:8px;padding:10px;background:white}
+.frameworkCard[data-selected=true]{border-color:#60b4ae;background:#f1faf9}
+.frameworkTick{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.frameworkTick input{width:16px;height:16px;accent-color:#087d79}
+.frameworkTick b{flex:1;font-size:13px}
+.frameworkTick small{color:#925615;font-size:11px}.frameworkTick small[data-status="Automated index current"]{color:#00665b}
+.frameworkDetail{font-size:12px;color:#465f74;margin:4px 0}
+.frameworkLevels{border-top:1px solid #d5e3ed;margin-top:8px;padding-top:8px}.frameworkLevels>div:first-child{display:flex;justify-content:space-between;align-items:center}
+.frameworkLevels .roles{margin-top:7px}.frameworkLevels .roles label span{font-weight:600}
+.coverageNote{display:block!important;font-size:10px!important;color:#466079!important;white-space:normal!important;font-weight:400!important}
+.regulatoryForm input:not([type=hidden]){box-sizing:border-box;width:100%;padding:9px;border:1px solid #cbdae4;border-radius:7px;font:inherit;display:block;margin-top:6px}

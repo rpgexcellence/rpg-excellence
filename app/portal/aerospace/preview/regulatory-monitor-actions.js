@@ -5,6 +5,7 @@ import {SOURCES,officialLink,validateReview} from "../../../../lib/aviation-regu
 import {regulatoryAlertSummary} from "../../../../lib/aviation-regulatory-notification-server";
 import {screenedChange} from "../../../../lib/aviation-regulatory-notifications.mjs";
 import {runRegulatoryScan} from "../../../../lib/aviation-regulatory-scan-job.mjs";
+import {MANUAL_EVENTS,coverageFor} from "../../../../lib/aviation-global-frameworks.mjs";
 const LIMIT=300;
 export async function scanRegulatorySources(){
  const {user}=await pilotContext("audits");
@@ -13,12 +14,15 @@ export async function scanRegulatorySources(){
 export async function getRegulatoryMonitor(){
  const {org}=await pilotContext("audits");
  const db=createAdminClient();
- const [health,observations]=await Promise.all([
+ const [health,observations,baseline,manual,sites]=await Promise.all([
   db.from("aviation_regulatory_scan_state").select("source_id,last_attempt_at,last_success_at,status,error,last_count"),
-  db.from("aviation_regulatory_observations").select("*",{count:"exact"}).order("observed_at",{ascending:false}).order("id").limit(LIMIT)
+  db.from("aviation_regulatory_observations").select("*",{count:"exact"}).in("change_kind",["new","revised"]).order("observed_at",{ascending:false}).order("id").limit(LIMIT),
+  db.from("aviation_regulatory_observations").select("*",{count:"exact"}).eq("change_kind","baseline").order("observed_at",{ascending:false}).order("id").limit(LIMIT),
+  db.from("communication_rules").select("id,site_id,settings,created_at").eq("organization_id",org.id).in("event_key",MANUAL_EVENTS).eq("state","active").order("created_at",{ascending:false}).limit(50),
+  db.from("organization_sites").select("id,site_name").eq("organization_id",org.id)
  ]);
- if(health.error||observations.error)return {available:false,enabled:false,sources:SOURCES};
- const rows=(observations.data||[]).filter(x=>SOURCES.some(s=>s.id===x.source_id&&officialLink(s,x.publication_url)===x.publication_url));
+ if(health.error||observations.error||baseline.error)return {available:false,enabled:false,sources:SOURCES};
+ const rows=[...(observations.data||[]),...(baseline.data||[])].filter(x=>SOURCES.some(s=>s.id===x.source_id&&officialLink(s,x.publication_url)===x.publication_url));
  const ids=rows.map(x=>x.id),reviews={};
  // Get latest review per observation by stable per-record ordering; never return another organisation's review.
  for(let i=0;i<ids.length;i+=100){
@@ -29,7 +33,9 @@ export async function getRegulatoryMonitor(){
  let notifications={available:false,rules:[]};
  try{notifications=await regulatoryAlertSummary(db,org.id)}catch{}
  const {rules,...delivery}=notifications;
- return {notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count??null};
+ const name=id=>sites.data?.find(s=>s.id===id)?.site_name||"Site reference "+id;
+ const siteScopes=rules.map(r=>({site:name(r.site_id),frameworks:(r.settings?.authorities||[]).map(key=>({key,levels:coverageFor(key,r.settings)}))}));
+ return {siteScopes,manualAvailable:!manual.error,manualChecks:(manual.data||[]).map(r=>({...r,site:name(r.site_id)})),notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count!=null&&baseline.count!=null?observations.count+baseline.count:null};
 }
 export async function recordRegulatoryReview(observationId,input){
  const {org,user}=await pilotContext("audits");

@@ -1,0 +1,7 @@
+# Global regulatory coverage
+
+Site configuration: Administration → Communication Setup → Aviation → Regulatory change assessment. Select framework(s), at least one publication coverage level per framework, topic(s), and activate a new version. Existing active v1 rules retain their authority and topic match; no new framework is enabled automatically. The daily shared scan and optional weekly notification gate are unchanged.
+
+Automatic monitoring is bounded to 11 fixed public indexes, not full coverage of the 24 frameworks. Six new adapters observe public metadata only. First successful scans produce baselines, not alerts. New/revised observations after activation are screened by authority, publication coverage and topics. The three mandatory management roles retain human review and objective-evidence responsibilities. Manual checks record source, outcome, evidence and management handoff but do not send automatic alerts. Restricted/licensed content must be reviewed through approved access. Failed/stale sources require manual follow-up. No automated legal applicability, compliance assurance or authority submission.
+
+The expanded allowlist migration preserves existing source states and observations, privileges and routing rules.
