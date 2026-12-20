@@ -44,17 +44,42 @@ export function planDraftPages(snapshot,measure){
  const groups=chunk(register,ROWS);pages.filter(p=>p.type==="lep").forEach((p,i)=>p.rows=groups[i]);
  return {pages,toc,register};
 }
-export async function generateDraftPdf(snapshot,orgName){
- const {PDFDocument,StandardFonts,rgb}=await import("pdf-lib");
+const FONT_ASSETS={regular:"/fonts/exposition/DejaVuSans.ttf",bold:"/fonts/exposition/DejaVuSans-Bold.ttf"};
+async function localFont(path){
+ const response=await fetch(path,{credentials:"same-origin",cache:"force-cache"});
+ if(!response.ok)throw Error("The bundled exposition PDF font could not be loaded. Retry or use the Unicode HTML draft export.");
+ return new Uint8Array(await response.arrayBuffer());
+}
+// The browser uses the pinned, same-origin, licensed fonts. An injected byte
+// pair lets the regression suite exercise the exact same exporter in Node.
+export async function generateDraftPdf(snapshot,orgName,{fontBytes}={}){
+ const [{PDFDocument,rgb},{default:fontkit}]=await Promise.all([import("pdf-lib"),import("@pdf-lib/fontkit")]);
  const {data,t}=ensure(snapshot);
- const doc=await PDFDocument.create();const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+ const [regularBytes,boldBytes]=fontBytes?[fontBytes.regular,fontBytes.bold]:await Promise.all([localFont(FONT_ASSETS.regular),localFont(FONT_ASSETS.bold)]);
+ const doc=await PDFDocument.create();
+ doc.registerFontkit(fontkit);
+ const options={subset:true,features:{liga:false,clig:false}};
+ const [font,bold]=await Promise.all([doc.embedFont(regularBytes,options),doc.embedFont(boldBytes,options)]);
+ const characterSets=new Map([[font,new Set(font.getCharacterSet())],[bold,new Set(bold.getCharacterSet())]]);
+ const checkedText=(text,face)=>{
+  const s=String(text);
+  for(const ch of s){
+   const cp=ch.codePointAt(0);
+   // This layout is left-to-right; never generate a potentially reordered
+   // controlled document. Preserve such content in the Unicode HTML export.
+   if(/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]/u.test(ch))throw Error("Right-to-left or bidirectional text needs a layout review. Use the Unicode HTML draft export.");
+   if(!characterSets.get(face).has(cp))throw Error("The bundled PDF font cannot render U+"+cp.toString(16).toUpperCase().padStart(4,"0")+". Use the Unicode HTML draft export; no substitute glyph was written.");
+  }
+  return s;
+ };
+ const width=(text,face,fs)=>face.widthOfTextAtSize(checkedText(text,face),fs);
  const navy=rgb(.045,.15,.26),teal=rgb(0,.39,.38),gray=rgb(.26,.35,.43),red=rgb(.62,.15,.12),light=rgb(.9,.94,.95);
  const size=10.5;
- const measure=s=>font.widthOfTextAtSize(s,size);
+ const measure=s=>width(s,font,size);
  const plan=planDraftPages(snapshot,measure);
- const draw=(p,s,x,y,fs=10,face=font,color=navy)=>{p.drawText(String(s),{x,y,size:fs,font:face,color})};
- const wrapped=(p,s,x,y,fs=10,face=font,color=navy,width=BODY_WIDTH)=>{const lines=wrapLines(s,width,t=>face.widthOfTextAtSize(t,fs));lines.forEach((l,i)=>draw(p,l,x,y-i*(fs+4),fs,face,color));return y-lines.length*(fs+4)};
- const fit=(p,s,x,y,fs,max,face=font,color=navy)=>{while(face.widthOfTextAtSize(String(s),fs)>max&&fs>5.5)fs-=.25;if(face.widthOfTextAtSize(String(s),fs)>max)throw Error("A header or index entry is too long for PDF export.");draw(p,s,x,y,fs,face,color)};
+ const draw=(p,s,x,y,fs=10,face=font,color=navy)=>{p.drawText(checkedText(s,face),{x,y,size:fs,font:face,color})};
+ const wrapped=(p,s,x,y,fs=10,face=font,color=navy,maxWidth=BODY_WIDTH)=>{const lines=wrapLines(s,maxWidth,t=>width(t,face,fs));lines.forEach((l,i)=>draw(p,l,x,y-i*(fs+4),fs,face,color));return y-lines.length*(fs+4)};
+ const fit=(p,s,x,y,fs,max,face=font,color=navy)=>{while(width(s,face,fs)>max&&fs>5.5)fs-=.25;if(width(s,face,fs)>max)throw Error("A header or index entry is too long for PDF export.");draw(p,s,x,y,fs,face,color)};
  const pcount=plan.pages.length,date=snapshot.created_at.slice(0,10);
  doc.setTitle(data.title+" - DRAFT");doc.setAuthor(String(orgName||"RPG Excellence"));doc.setSubject("Unapproved exposition working draft");
  try{
@@ -75,7 +100,8 @@ export async function generateDraftPdf(snapshot,orgName){
    const progress=draftProgress(t,data.chapters);y=wrapped(page,progress.drafted+" of "+progress.total+" chapters drafted; "+progress.proposedNA+" proposed N/A; "+progress.unwritten+" unwritten.",LEFT,y,12,bold,navy)-15;
    const validation=validationProgress(t,data.chapters);y=wrapped(page,validation.validated+" of "+validation.total+" chapters customer validated; independent review and regulatory disposition required.",LEFT,y,11,bold,navy)-15;
    y=wrapped(page,"Snapshot change: "+data.change,LEFT,y,11,font,navy)-22;
-   wrapped(page,"This exported snapshot is an unapproved authoring record. The page register describes this generated PDF only. It is not an effective-date approval, signature, operational instruction or authority acceptance.",LEFT,y,11,bold,red);
+   y=wrapped(page,"This exported snapshot is an unapproved authoring record. The page register describes this generated PDF only. It is not an effective-date approval, signature, operational instruction or authority acceptance.",LEFT,y,11,bold,red);
+   if(y<64)throw Error("The cover content cannot fit safely. Shorten the title or snapshot change summary, or use the Unicode HTML draft export.");
   }else if(x.type==="toc"||x.type==="lep"){
    draw(page,x.type==="toc"?"0.1 Contents":"0.2 Draft page register",LEFT,701,19,bold);
    const y0=677;draw(page,x.type==="toc"?"Chapter and title":"Page / section",LEFT,y0,9,bold);draw(page,x.type==="toc"?"Page":"Issue / Rev / Snapshot date",x.type==="toc"?PAGE_WIDTH-RIGHT-35:PAGE_WIDTH-RIGHT-157,y0,9,bold);
