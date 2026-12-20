@@ -8,6 +8,8 @@ import { resolvePortalAdminAccess } from '../../../lib/portal-admin-access';
 import s from './documents.module.css';
 import DocumentRegisterFilter from './DocumentRegisterFilter';
 import DocumentHubLinks from './DocumentHubLinks';
+import { RECOVERY_COMPANY_ID, RECOVERY_EMAILS, RECOVERY_COMPANY_NAME, canChooseRecoveredDocumentWorkspace } from '../../../lib/rpg-document-recovery.mjs';
+import { selectDocumentWorkspace } from './workspace-actions';
 import DocumentReports from './DocumentReports';
 import DocumentHubOverview, { awaitingDocumentApproval, documentReviewDates, reviewAttention } from './DocumentHubOverview';
 export const metadata = { title: 'Document Control Centre | RPG Excellence' };
@@ -88,7 +90,17 @@ export default async function DocumentsPage({ searchParams }) {
   const q = await searchParams;
   const section = typeof q?.section === 'string' && Object.hasOwn(sectionTitles, q.section) ? q.section : '';
   const context = await companyDocumentContext();
-  const { client, organization, user } = context;
+  const { client, organization, user, defaultOrganizationId, defaultOrganizationName } = context;
+  // This opt-in exposes only the pre-existing protected recovery workspace to
+  // the two already-authorised RPG accounts. No new memberships or roles.
+  let recoveryAvailable = false;
+  if (defaultOrganizationId !== RECOVERY_COMPANY_ID && RECOVERY_EMAILS.includes(String(user?.email || '').toLowerCase())) {
+    const [member, level] = await Promise.all([
+      client.rpc('company_document_member', { p_org: RECOVERY_COMPANY_ID }),
+      client.rpc('company_document_access_level', { p_org: RECOVERY_COMPANY_ID }),
+    ]);
+    recoveryAvailable = !member.error && !level.error && canChooseRecoveredDocumentWorkspace(user.email, member.data, level.data);
+  }
   const documentLinks = (table, key) => companyDocumentRows(client, table, 'document_id,' + key, query => query, ['document_id', key]);
   const [options, tagLinks, siteLinks, departmentLinks, all, reviewRows, { access: rpg }] = await Promise.all([
     loadDocumentFormOptions(context),
@@ -182,14 +194,21 @@ export default async function DocumentsPage({ searchParams }) {
   return <main className={`${s.page} ${s.registerPage} ${s.hubPage} ${section === 'reports' ? s.reportPage : ''}`}><div className={s.shell}>
     <header className={s.hubHero}>
       <div><small>RPG EXCELLENCE / DOCUMENT MANAGEMENT</small><h1>{sectionTitles[section] || 'Document Control Centre'}</h1>
+        <p><strong>Document workspace: {organization.name}</strong></p>
         <p>{section === 'reports' ? 'Explore document status, review schedules and records requiring attention.' : 'Create, review, approve and release controlled documents.'}</p></div>
       <nav className={s.hubHeroLinks} aria-label="Document management shortcuts">
-        <Link href="/portal/tasks?module=documents">My document tasks</Link>
+        {organization.id !== defaultOrganizationId ? <Link href={root + '?section=approvals'}>Workspace approvals</Link> : <Link href="/portal/tasks?module=documents">My document tasks</Link>}
         {options.settingsAdmin && <Link href={root + '/settings'}>Numbering settings</Link>}
         {rpg && <Link href="/portal/rpg-documents/admin">RPG private document administration</Link>}
         <Link href="/portal">Dashboard</Link>
       </nav>
     </header>
+    {recoveryAvailable && <form action={selectDocumentWorkspace} className={s.hubRegister} aria-label="Choose authorised document workspace">
+      <p>Choose the company register you need. This affects Document Management only; existing role and document permissions still apply.</p>
+      <button className={s.hubCreate} type="submit" name="workspace" value={organization.id === RECOVERY_COMPANY_ID ? 'default' : 'recovered'}>
+        {organization.id === RECOVERY_COMPANY_ID ? 'Return to ' + defaultOrganizationName : 'Open ' + RECOVERY_COMPANY_NAME + ' document workspace'}
+      </button>
+    </form>}
     {typeof q?.error === 'string' && <div role="alert" className={s.error}>{q.error}</div>}
     {showOverview && <DocumentHubOverview documents={all} reviewDates={reviewDates} registerHref={registerHref} awaitingApproval={awaitingApproval}/>}
     {section === 'reports' && <DocumentReports companyName={organization.name} asOf={reviewDates.today}
@@ -211,7 +230,7 @@ export default async function DocumentsPage({ searchParams }) {
     <section className={s.hubRegister} id="register" aria-labelledby="register-title">
       <header className={s.hubRegisterHead}>
         <h2 id="register-title">{sectionTitles[section] || 'Company document register'}</h2>
-        {section === 'approvals' && <Link className={s.hubCreate} href="/portal/tasks?module=documents&status=verification">My document approvals →</Link>}
+        {section === 'approvals' && organization.id === defaultOrganizationId && <Link className={s.hubCreate} href="/portal/tasks?module=documents&status=verification">My document approvals →</Link>}
         {['', 'register'].includes(section) && <nav className={s.hubTabs} aria-label="Document Hub view">
           <Link href={registerHref({ section: 'register', view: '' }, true)} aria-current={view === 'operational' ? 'page' : undefined}>Operational view</Link>
           <Link href={registerHref({ section: '', view: '' }, true)} aria-current={view === 'management' ? 'page' : undefined}>Management view</Link>
