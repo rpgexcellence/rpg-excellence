@@ -6,7 +6,8 @@ import {linkedSnapshot,releaseEvidence,expositionWorkflow} from "../app/portal/a
 const id="a0000000-0000-4000-8000-000000000001";
 const doc={id,document_number:"UAT-MOE",revision:"0",status:"approved",file_sha256:"a".repeat(64),previous_document_id:null};
 const baseline=baselineFor("UK CAA","MOE"),t=templateFor("UK CAA","MOE");
-const draft=(chapters={},requiredAuthorities=["UK CAA"])=>({authority:"UK CAA",kind:"MOE",templateId:t.templateId,title:"UAT only",number:doc.document_number,issue:"1",revision:doc.revision,linkedDoc:id,change:"test",chapters,requiredAuthorities});
+const cover={legalName:"Fictional UAT organisation",principalAddress:"Fictional location",telephone:"UAT",fax:"N/A",email:"uat@example.invalid",approvalRef:"UAT ONLY",approvalState:"certificate",copyNumber:"UAT",evidence:"Synthetic test fixture",issueDate:"2026-12-01",revisionDate:"2026-12-19",validated:true};
+const draft=(chapters={},requiredAuthorities=["UK CAA"])=>({authority:"UK CAA",kind:"MOE",templateId:t.templateId,title:"UAT only",number:doc.document_number,issue:"1",revision:doc.revision,linkedDoc:id,change:"test",chapters,requiredAuthorities,cover});
 const chapters=Object.fromEntries(t.chapters.map(c=>[c.id,{body:"Fictitious UAT procedure",references:"UAT evidence reference",customerValidated:true}]));
 const snapshot={draft_id:"a0000000-0000-4000-8000-000000000002",snapshot_no:1,authority:"UK CAA",kind:"MOE",template_id:t.templateId,document_number:doc.document_number,revision:doc.revision,linked_doc:id,created_at:"2026-12-19T00:00:00Z",payload:readDraft(draft(chapters))};
 const matrix={baseline:baseline.id,rows:Object.fromEntries(baseline.rows.map(r=>[r.id,{status:"mapped",section:r.section,evidence:"UAT"}]))};
@@ -87,4 +88,9 @@ test("stale file, snapshot or DMS decision must not show current release evidenc
  const changedReview=workflow({...workflowDoc,status:"current"},["UK CAA"],[snapshot],[wfCheck],[reviews[0],{...reviews[1],decided_at:"2026-12-18T10:00:00Z"}])[0];
  assert.equal(changedReview.releaseReady,false);
  assert.equal(changedReview.stages[5].status,"review");
+});
+test("chapter validation alone cannot satisfy the current structured identity release gate",()=>{
+ const p=readDraft({...draft(chapters),cover:{...cover,validated:false}});
+ assert.equal(p.validationComplete,false);
+ assert.throws(()=>check(input,evidence,doc,{...snapshot,payload:{...p,validationComplete:true}}),/structured document identity/);
 });

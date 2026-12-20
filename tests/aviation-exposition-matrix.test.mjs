@@ -31,7 +31,7 @@ test("not applicable needs conditional row and rationale; gap needs action",()=>
  assert.throws(()=>readMatrix(payload(base,{"matrix:a1:status":"not_applicable","matrix:a1:rationale":"No"}),base),/eligible/);
  assert.throws(()=>readMatrix(payload(base,{"matrix:a14:status":"not_applicable"}),base),/rationale/);
  assert.throws(()=>readMatrix(payload(base,{"matrix:a14:status":"gap"}),base),/required action/);
- const r=readMatrix(payload(base,{"matrix:a14:status":"not_applicable","matrix:a14:rationale":"No subcontracting; verified scope"}),base);
+ const r=readMatrix(payload(base,{"matrix:a14:status":"not_applicable","matrix:a14:rationale":"No subcontracting; verified scope","matrix:a14:evidence":"UAT approval schedule"}),base);
  assert.equal(coverage(base,r.rows).not_applicable,1);
 });
 test("authorities, kind, file digest and source revisions cannot reuse assessments",()=>{
@@ -51,7 +51,7 @@ test("unknown statuses are rejected, unknown injected rows are not retained",()=
  assert.equal(result.rows.fake,undefined);
 });
 test("malformed stored evidence cannot inflate counts",()=>{
- const counts=coverage(base,{a1:{status:"mapped",section:3,evidence:"reference"},a2:{status:"not_applicable",rationale:"no"},a3:{status:"gap"},a14:{status:"not_applicable",rationale:"Scope review"}});
+ const counts=coverage(base,{a1:{status:"mapped",section:3,evidence:"reference"},a2:{status:"not_applicable",rationale:"no"},a3:{status:"gap"},a14:{status:"not_applicable",rationale:"Scope review",evidence:"UAT certificate"}});
  assert.equal(counts.mapped,0);assert.equal(counts.not_applicable,1);assert.equal(counts.gap,0);
  assert.equal(counts.unreviewed,base.rows.length-1);
 });
@@ -73,4 +73,22 @@ test("exposition uses the verified DMS owner while retaining tenant and actor is
  assert.equal(isExpositionOwnerContext(org,user,{...ctx,organization:{id:"org-1",owner_id:"other"}}),false);
  assert.equal(isExpositionOwnerContext(org,user,{...ctx,user:{id:"other"}}),false);
  assert.equal(isExpositionOwnerContext(null,user,ctx),false);
+});
+test("both POE profiles distinguish all six flight-test clauses and parent scope",()=>{
+ for(const a of ["UK CAA","EASA"]){
+  const b=baselineFor(a,"POE"),ft=b.rows.filter(r=>/^ft[1-6]$/.test(r.id));
+  assert.equal(ft.length,6);
+  assert.deepEqual(ft.map(r=>r.clause),["i","ii","iii","iv","v","vi"].map(x=>"21.A.143(a)(13)("+x+")"));
+  const counts=coverage(b,{a13:{status:"mapped",section:"1.13",evidence:"UAT"},ft1:{status:"not_applicable",evidence:"UAT",rationale:"Contradictory scope"}});
+  assert.equal(counts.not_applicable,0);
+ }
+});
+test("all profiles require source-specific evidence; conditional N/A needs evidence and rationale",()=>{
+ for(const b of Object.values(BASELINES)){
+  assert.equal(b.rows.find(r=>r.id==="scope-review").conditional,false);
+  assert.equal(b.rows.find(r=>r.id==="support-docs").conditional,false);
+  if(b.kind==="MOE")assert.equal(b.rows.filter(r=>r.id.startsWith("cm-")).length,3);
+  if(b.authority==="EASA")assert.equal(b.rows.filter(r=>r.id.startsWith("is-")).length,13);
+ }
+ assert.throws(()=>readMatrix(payload(base,{"matrix:a14:status":"not_applicable","matrix:a14:rationale":"Scope only"}),base),/objective evidence/);
 });

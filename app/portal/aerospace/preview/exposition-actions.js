@@ -5,6 +5,7 @@ import {companyDocumentContext,companyDocumentRows} from "../../../../lib/compan
 import {createAdminClient} from "../../../../lib/supabase/admin";
 
 import {linkedSnapshot,latestAuthoringSnapshots,releaseEvidence,expositionWorkflow} from "./exposition-release-model.mjs";
+import {coverValidated} from "./exposition-cover-model.mjs";
 import {templateFor,validationProgress} from "./exposition-builder-model.mjs";
 const SNAP="draft_id,snapshot_no,authority,kind,template_id,document_number,revision,linked_doc,payload,created_at";
 async function context(){
@@ -35,7 +36,7 @@ export async function getExpositions(){
  const seriesDocuments=new Set(documents.filter(x=>x.series_id===d.series_id&&d.series_id).map(x=>x.id));
  const authored=allSnapshots.filter(s=>s.document_number===d.document_number||s.linked_doc===d.id||seriesDocuments.has(s.linked_doc));
  const authorities=[...new Set([...history.filter(x=>x.series===d.series_id&&d.series_id).map(x=>x.authority),...authored.flatMap(s=>[s.authority,...(s.payload.requiredAuthorities||[])])])].sort();
- const authoring=authorities.map(a=>linkedSnapshot(snapshots,d,a)).filter(Boolean).map(s=>({authority:s.authority,draftId:s.draft_id,snapshotNo:s.snapshot_no,progress:validationProgress(templateFor(s.authority,s.kind),s.payload.chapters),scope:s.payload.requiredAuthorities||[s.authority]}));
+ const authoring=authorities.map(a=>linkedSnapshot(snapshots,d,a)).filter(Boolean).map(s=>({authority:s.authority,draftId:s.draft_id,snapshotNo:s.snapshot_no,progress:validationProgress(templateFor(s.authority,s.kind),s.payload.chapters),identityValidated:coverValidated(s.payload.cover),currentTemplate:s.template_id===templateFor(s.authority,s.kind)?.templateId,scope:s.payload.requiredAuthorities||[s.authority]}));
  const manualKind=kind(d)||kind(docs.find(x=>x.series_id===d.series_id)),reviews=rev.filter(x=>x.document_id===d.id);
  const workflow=expositionWorkflow({...d,kind:manualKind},authorities,snapshots,checks,reviews,today,authored.length>0);
  records.push({...d,authoring,authored:authored.length>0,kind:manualKind,checks,authorities,workflow,total:recipients.length,ack:recipients.filter(x=>x.acknowledged_at).length,decisions:reviews.map(x=>[x.role,x.decision||"pending"].join(" · "))});

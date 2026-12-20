@@ -9,7 +9,7 @@ export function MatrixSummary({record}){
  return counts.mapped+" / "+counts.total+" mapped";
 }
 function Source({baseline}){
- return <div><p><b>{baseline.reg}</b><br/><a href={baseline.url} target="_blank" rel="noreferrer">{baseline.guidance} ↗</a></p><small>Baseline {baseline.id}. Starter exposition-level coverage only; verify source currency, approval scope, applicable AMC/GM and any additional requirements. EASA foreign MOE guidance is not a universal template for every EU approval.</small></div>;
+ return <div><p><b>{baseline.reg}</b><br/><a href={baseline.url} target="_blank" rel="noreferrer">{baseline.guidance} ↗</a></p><small>Baseline {baseline.id}. Expanded candidate checklist, not exhaustive; verify source currency, approval scope, applicable AMC/GM and any additional requirements. EASA foreign MOE guidance is not a universal template for every EU approval.</small></div>;
 }
 export function MatrixView({record}){
  const baseline=baselineFor(record.a,record.kind);
@@ -25,7 +25,7 @@ function MatrixEditor({baseline,rows}){
  if(!baseline)return <p>Select the relevant authority to open the clause assessment.</p>;
  return <section><h3>Structured clause evidence</h3><Source baseline={baseline}/>
  <input type="hidden" name="matrixBaseline" value={baseline.id}/>
- <p>Open each requirement to enter its manual/DMS cross-reference. Select Gap identified and describe the missing action, or record a scope-based rationale where non-applicability is permitted.</p>
+ <p>Open each requirement to enter its manual/DMS cross-reference. Select Gap identified and describe the missing action, or record a scope-based rationale and objective evidence where non-applicability is permitted.</p>
  {baseline.rows.map(req=>{const item=rows[req.id]||{},prefix="matrix:"+req.id+":";return <details key={req.id} style={{borderBottom:"1px solid #dce6ee",padding:"7px 0"}}><summary style={{cursor:"pointer"}}><strong>{req.clause}</strong> · {req.topic}<small>{req.section}</small></summary>
  <label>Assessment<select name={prefix+"status"} defaultValue={item.status||"unreviewed"}>{REVIEW_STATES.filter(s=>s!=="not_applicable"||req.conditional).map(s=><option key={s} value={s}>{STATE_LABELS[s]}</option>)}</select></label>
  <label>Manual section / DMS cross-reference<textarea name={prefix+"section"} maxLength={300} defaultValue={item.section||""}/></label>
@@ -46,8 +46,8 @@ export function ExpositionReviewForm({record,fields,onSubmit,saving}){
  <label>Effective date <input type="date" name="effective" defaultValue={e.effective||""}/></label>
  <section style={{background:"#edf4fa",padding:12,borderRadius:8}}>
  <h3>Regulatory submission and release evidence</h3>
- <p>Customer submits the manual to the applicable competent authority. This tool records evidence only; it never submits, signs or grants approval. Initial issues require approval; eligible amendments require the approved change procedure and evidence that copies were submitted.</p>
- {record.authoring?.filter(s=>s.authority===authority).map(s=><p key={s.draftId}>Linked snapshot {s.snapshotNo}: {s.progress.validated}/{s.progress.total} chapters customer validated · scope {s.scope.join(" + ")}</p>)}
+ <p>Customer submits the manual to the applicable competent authority. This tool records evidence only; it never submits, signs or grants approval. Initial issues require approval; eligible amendments require the approved change procedure and evidence that copies were submitted. The detailed organisation-specific regulatory checklist and independent review must be referenced; this starter matrix cannot determine legal compliance.</p>
+ {record.authoring?.filter(s=>s.authority===authority).map(s=><p key={s.draftId}>Linked snapshot {s.snapshotNo}: {s.progress.validated}/{s.progress.total} chapters customer validated · {s.currentTemplate?"Current template":"Upgrade required"} · {s.identityValidated?"Identity validated":"Identity validation pending"} · scope {s.scope.join(" + ")}</p>)}
  {!record.authoring?.some(s=>s.authority===authority)&&<p><b>No linked authoring snapshot for this authority.</b> Link while the DMS document remains a draft.</p>}
  <label>Independent compliance review / pre-audit evidence reference<textarea name="independentReviewRef" maxLength={600} defaultValue={e.independentReviewRef||""}/></label>
  <label>Authority submission reference and evidence<textarea name="submissionRef" maxLength={600} defaultValue={e.submissionRef||""}/></label>

@@ -4,7 +4,7 @@ import {pilotContext} from "./access";
 import {companyDocumentContext,companyDocumentRows} from "../../../../lib/company-documents";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {isExpositionOwnerContext} from "./exposition-matrix.mjs";
-import {readDraft,validUuid,nextSnapshotVersion,documentKind,canLinkDraftDocument} from "./exposition-builder-model.mjs";
+import {readDraft,validUuid,nextSnapshotVersion,documentKind,canLinkDraftDocument,canUpgradeTemplate} from "./exposition-builder-model.mjs";
 
 const TABLE="aviation_exposition_draft_snapshots",META="draft_id,snapshot_no,authority,kind,template_id,title,document_number,revision,linked_doc,change_summary,created_at",SNAP=META+",payload";
 async function context(){
@@ -45,7 +45,11 @@ export async function saveAuthoringDraft(draftId,expected,payload){
   const {data,error}=await admin.from(TABLE).select("snapshot_no,authority,kind,template_id").eq("org",org.id).eq("draft_id",draftId).order("snapshot_no",{ascending:false}).limit(1).maybeSingle();
   if(error||!data)return {ok:false,error:"Draft unavailable. Reopen the register."};
   latest=data;
-  if(latest.authority!==draft.authority||latest.kind!==draft.kind||latest.template_id!==draft.templateId)return {ok:false,error:"Authority and template are fixed for this draft. Create a separate draft for another profile."};
+  if(latest.authority!==draft.authority||latest.kind!==draft.kind)return {ok:false,error:"Authority and manual kind are fixed for this draft."};
+  if(latest.template_id!==draft.templateId){
+   if(!canUpgradeTemplate(latest,draft))return {ok:false,error:"Unsupported template change."};
+   if(draft.cover.validated||Object.values(draft.chapters).some(c=>c.customerValidated))return {ok:false,error:"Save the upgraded working snapshot before revalidating its identity or chapters."};
+  }
  }
  let version;
  try{version=nextSnapshotVersion(latest,expected)}catch(err){return {ok:false,error:err.message}}
@@ -59,3 +63,4 @@ export async function saveAuthoringDraft(draftId,expected,payload){
  if(error||!snapshot)return {ok:false,error:error?.code==="23505"?"Another session saved this draft. Reopen the latest snapshot.":"Save could not be confirmed. Refresh the register before retrying."};
  return {ok:true,snapshot,history:await history(admin,org,id)};
 }
+

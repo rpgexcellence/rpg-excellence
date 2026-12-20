@@ -52,13 +52,44 @@ const source={
  euPoe:{id:"easa-poe-2024-07-amc-r1",reg:"EU 748/2012, EASA Easy Access Rules, Jul 2024, 21.A.143",guidance:"AMC/GM to 21.A.143; Part-IS applicability from 16 Oct 2025",url:"https://www.easa.europa.eu/en/document-library/easy-access-rules/online-publications/easy-access-rules-initial-airworthiness-and?kw=307&page=0"}
 };
 const make=(authority,kind,meta,rows)=>({...meta,authority,kind,rows:rows.map(([id,clause,topic,section,conditional=false])=>({id,clause,topic,section,conditional}))});
-export const BASELINES={
+export const LEGACY_BASELINES={
  "UK CAA|MOE":make("UK CAA","MOE",source.ukMoe,moe.map(row=>row[0]==="a3"||row[0]==="a4"||row[0]==="a5"?[...row.slice(0,2),row[2]+" (UK 145.A.30(b)(1)–(3), as applicable)",...row.slice(3)]:row)),
  "EASA|MOE":make("EASA","MOE",source.euMoe,[...moe.map(row=>row[0]==="a3"||row[0]==="a4"||row[0]==="a5"?[...row.slice(0,2),row[2]+" (EU 145.A.30(b), (c), (ca), as applicable)",...row.slice(3)]:row),partISMOE]),
  "UK CAA|POE":make("UK CAA","POE",source.ukPoe,poe.map(row=>row[0]==="a3"||row[0]==="a4"?[...row.slice(0,2),row[2]+" (UK 21.A.145(c)(4) also applies)",...row.slice(3)]:row)),
  "EASA|POE":make("EASA","POE",source.euPoe,[...poe,partISPOE]),
 };
-export function baselineFor(authority,kind){return BASELINES[authority+"|"+kind]||null}
+// Additive, versioned review rows. These are scoped prompts, not an exhaustive legal determination.
+const ftom=[
+ ["ft1","(i)","Flight-test process and permit-to-fly interface"],
+ ["ft2","(ii)","Crew composition, competence, currency and flight-time policy"],
+ ["ft3","(iii)","Non-crew carriage and flight-test training"],
+ ["ft4","(iv)","Flight-test safety risk policy and method"],
+ ["ft5","(v)","Identification of test instruments and equipment"],
+ ["ft6","(vi)","Required test documents and configuration records"]
+].map(([id,sub,topic])=>[id,"21.A.143(a)(13)"+sub,topic,"Flight-test manual / controlled supporting procedure",true]);
+const compliance=[
+ ["cm-plan","145.A.200(a)(6) / AMC1, AMC2, AMC3, AMC4","Independent audit programme, audit coverage and methods","3.8.1"],
+ ["cm-product","145.A.200(a)(6) / AMC1","Product sampling, audits and inspections","3.8.2"],
+ ["cm-corrective","145.A.200(a)(6) / AMC4; 145.A.95","Findings, corrective action, escalation and effectiveness","3.8.3"]
+];
+const isTopics=[
+ ["200","ISMS governance, scope and applicability"],["205","Information security risk assessment"],["210","Information security risk treatment"],
+ ["215","Internal reporting"],["220","Security event detection, response and recovery"],["225","Response to competent authority findings"],
+ ["230","External reporting"],["235","Contracted security activities"],["240","Personnel requirements"],["245","Controlled records"],
+ ["250","ISMS manual and controlled references"],["255","ISMS changes"],["260","Continual improvement"]
+];
+const detailRows=(b)=>{
+ const rows=b.kind==="MOE"?[...compliance,["supplements","Applicable bilateral / authority supplements","Assess bilateral privileges, supplement requirements and accepted references","1.9 / 1.11 / supporting supplements",true]]:[...ftom,["prod-monitor","21.A.139(e) / AMC1 21.A.139(e)","Independent monitoring, impartiality, reporting and corrective action","Production management system / independent monitoring"]];
+ if(b.authority==="EASA"){
+  const prefix=b.kind==="MOE"?"IS.I.OR.":"IS.D.OR.";
+  rows.push(...isTopics.map(([n,topic])=>["is-"+n,prefix+n,topic,b.kind==="MOE"?"Part 3A / linked ISMM":"Information security / linked ISMM",n!=="200"]));
+ }
+ rows.push(["support-docs","Controlled supporting documents / exposition guidance","Check actual documents, versions, summaries, authority acceptance where required and accessibility","0.4 / amendment control / supporting records"]);
+ rows.push(["scope-review","Detailed applicability and source currency review","Reference a complete organisation-specific clause, AMC/GM and supplementary requirements checklist verified against current authority sources","Independent compliance review"]);
+ return rows.map(([id,clause,topic,section,conditional=false])=>({id,clause,topic,section,conditional}));
+};
+export const BASELINES=Object.fromEntries(Object.entries(LEGACY_BASELINES).map(([key,b])=>[key,{...b,id:b.id.replace(/-r1$/,"-r2"),rows:[...b.rows,...detailRows(b)]}]));
+export function baselineFor(authority,kind,{legacy=false}={}){return (legacy?LEGACY_BASELINES:BASELINES)[authority+"|"+kind]||null}
 export const REVIEW_STATES=["unreviewed","gap","mapped","not_applicable"];
 export const STATE_LABELS={unreviewed:"Not assessed",gap:"Gap identified",mapped:"Evidence mapped",not_applicable:"Not applicable"};
 const clean=(value,max)=>typeof value==="string"?value.trim().slice(0,max):"";
@@ -72,7 +103,7 @@ export function readMatrix(input,baseline){
   if(!REVIEW_STATES.includes(status))throw Error("Invalid assessment status: "+req.clause);
   const section=clean(input[prefix+"section"],300),evidence=clean(input[prefix+"evidence"],600),rationale=clean(input[prefix+"rationale"],600);
   if(status==="mapped"&&(!section||!evidence))throw Error(req.clause+": enter manual section and evidence reference");
-  if(status==="not_applicable"&&(!req.conditional||!rationale))throw Error(req.clause+": non-applicability requires an eligible requirement and rationale");
+  if(status==="not_applicable"&&(!req.conditional||!rationale||!evidence))throw Error(req.clause+": non-applicability requires an eligible requirement, objective evidence and rationale");
   if(status==="gap"&&!rationale)throw Error(req.clause+": describe the gap or required action");
   rows[req.id]={status,section,evidence,rationale};
  }
@@ -87,8 +118,13 @@ export function coverage(baseline,rows={}){
  for(const req of baseline?.rows||[]){
   const r=rows[req.id];let state=r?.status;
   if(state==="mapped"&&(!clean(r.section,300)||!clean(r.evidence,600)))state="unreviewed";
-  if(state==="not_applicable"&&(!req.conditional||!clean(r.rationale,600)))state="unreviewed";
+  if(state==="not_applicable"&&(!req.conditional||!clean(r.rationale,600)||!clean(r.evidence,600)))state="unreviewed";
   if(state==="gap"&&!clean(r.rationale,600))state="unreviewed";
+  // A parent applicability decision cannot contradict its detailed FTOM rows.
+  if(/^ft[1-6]$/.test(req.id)){
+   if(rows.a13?.status==="not_applicable"&&state==="mapped")state="unreviewed";
+   if(rows.a13?.status==="mapped"&&["ft1","ft4","ft5","ft6"].includes(req.id)&&state==="not_applicable")state="unreviewed";
+  }
   counts[REVIEW_STATES.includes(state)?state:"unreviewed"]++;
  }
  return counts;

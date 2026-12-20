@@ -1,4 +1,5 @@
 import {baselineFor} from "./exposition-matrix.mjs";
+import {readCover,coverValidated,emptyCover} from "./exposition-cover-model.mjs";
 
 // Original, concise drafting prompts aligned to the top-level guidance headings.
 // The EASA POE outline is an RPG suggested structure, not a prescribed EASA format.
@@ -26,13 +27,46 @@ const euPoeMap=Object.fromEntries(Array.from({length:13},(_,i)=>["a"+(i+1),["1."
 Object.assign(euPoeMap,{a11:["1.11","2."],b:["1.10","4.1"],c:["1.9","1.10","2.12"],"amc-staff":["0.4","1.1","2.1"],"gm-xref":["1.9","1.10"],"part-is":["3."]});
 const enriched=(base,chapters,map,extra={})=>({...base,...extra,templateId:base.id+"-author-v1",chapters:chapters.map(c=>({...c,conditional:!!c.conditional,clauses:base.rows.filter(r=>(map[r.id]||[]).some(k=>k.endsWith(".")?c.id.startsWith(k):c.id===k)).map(r=>r.clause)}))});
 const euGeneral=general.map(c=>c.id==="1.2"?{...c,title:"Safety and information security policies and targets"}:c);
-export const TEMPLATES={
- "UK CAA|MOE":enriched(baselineFor("UK CAA","MOE"),[...intro,...general,...maintenance,{id:"2.34",title:"Critical parts handling, storage, maintenance and removal",conditional:true},...line,...management,...customers,...supporting],moeMap,{outline:"CAP2375 issue 04 – top-level outline"}),
- "EASA|MOE":enriched(baselineFor("EASA","MOE"),[...intro,abbreviations,...euGeneral,...maintenance,...line,...management,...is,...customers,...supporting],moeMap,{outline:"UG.CAO.00024-010 – foreign Part-145 top-level outline; supplementary bilateral sections must be assessed separately"}),
- "UK CAA|POE":enriched(baselineFor("UK CAA","POE"),[...intro,abbreviations,{id:"0.6",title:"Organisation introduction"},...ukPoeGeneral,...ukPoeProduction,...ukPoeManagement,...ukPoeDocs],ukPoeMap,{outline:"CAP2967 issue 03 – top-level outline with selected safety subtopics"}),
- "EASA|POE":enriched(baselineFor("EASA","POE"),[...intro,abbreviations,...euPoeGeneral,...euPoeSystem,...euPoeIS,...euPoeDocs],euPoeMap,{outline:"RPG suggested structure mapped to EU 21.A.143 and applicable Part-IS; not a prescribed EASA chapter numbering"})
+export const LEGACY_TEMPLATES={
+ "UK CAA|MOE":enriched(baselineFor("UK CAA","MOE",{legacy:true}),[...intro,...general,...maintenance,{id:"2.34",title:"Critical parts handling, storage, maintenance and removal",conditional:true},...line,...management,...customers,...supporting],moeMap,{outline:"CAP2375 issue 04 – top-level outline"}),
+ "EASA|MOE":enriched(baselineFor("EASA","MOE",{legacy:true}),[...intro,abbreviations,...euGeneral,...maintenance,...line,...management,...is,...customers,...supporting],moeMap,{outline:"UG.CAO.00024-010 – foreign Part-145 top-level outline; supplementary bilateral sections must be assessed separately"}),
+ "UK CAA|POE":enriched(baselineFor("UK CAA","POE",{legacy:true}),[...intro,abbreviations,{id:"0.6",title:"Organisation introduction"},...ukPoeGeneral,...ukPoeProduction,...ukPoeManagement,...ukPoeDocs],ukPoeMap,{outline:"CAP2967 issue 03 – top-level outline with selected safety subtopics"}),
+ "EASA|POE":enriched(baselineFor("EASA","POE",{legacy:true}),[...intro,abbreviations,...euPoeGeneral,...euPoeSystem,...euPoeIS,...euPoeDocs],euPoeMap,{outline:"RPG suggested structure mapped to EU 21.A.143 and applicable Part-IS; not a prescribed EASA chapter numbering"})
 };
-export function templateFor(authority,kind){return TEMPLATES[authority+"|"+kind]||null}
+function currentTemplate(previous){
+ const b=baselineFor(previous.authority,previous.kind);
+ const moe=previous.kind==="MOE",uk=previous.authority==="UK CAA";
+ const chapters=previous.chapters.map(c=>({...c,clauses:[...c.clauses]}));
+ const prefix=uk?"4.4":"1.13";
+ const extra=moe?[
+  {id:"3.8.1",title:"Audit programme and audit procedures",after:"3.8",row:"cm-plan"},
+  {id:"3.8.2",title:"Product audits and inspections",after:"3.8.1",row:"cm-product"},
+  {id:"3.8.3",title:"Findings and corrective action",after:"3.8.2",row:"cm-corrective"}
+ ]:b.rows.filter(r=>/^ft[1-6]$/.test(r.id)).map((r,i)=>({id:prefix+"."+(i+1),title:r.topic,after:i?prefix+"."+i:prefix,row:r.id,conditional:true}));
+ for(const c of extra){const i=chapters.findIndex(x=>x.id===c.after);chapters.splice(i+1,0,{id:c.id,title:c.title,conditional:!!c.conditional,clauses:[b.rows.find(r=>r.id===c.row).clause]})}
+ const link=(id,rows)=>{const c=chapters.find(x=>x.id===id);if(c)c.clauses=[...new Set([...c.clauses,...rows.map(r=>r.clause)])]};
+ if(!moe)link(uk?"3.2.2":"2.4",b.rows.filter(r=>r.id==="prod-monitor"));
+ if(!uk){
+  const targets=moe?{"200":"1.2","205":"3A.1","210":"3A.2","215":"3A.3","220":"3A.4","225":"3.8.1","230":"3A.5","235":"3A.6","240":"3A.7","245":"3A.8","250":"3A.9","255":"1.10","260":"3A.9"}:{"200":"3.1","205":"3.2","210":"3.2","215":"3.3","220":"3.3","225":"2.4","230":"3.3","235":"3.4","240":"3.4","245":"3.4","250":"3.1","255":"2.12","260":"3.4"};
+  for(const [n,id] of Object.entries(targets))link(id,b.rows.filter(r=>r.id==="is-"+n));
+ }
+ link("0.4",b.rows.filter(r=>r.id==="support-docs"));
+ link(moe?"1.11":uk?"1.10":"1.10",b.rows.filter(r=>r.id==="scope-review"||r.id==="supplements"));
+ return {...previous,...b,templateId:b.id+"-author-v2",chapters};
+}
+export const TEMPLATES=Object.fromEntries(Object.entries(LEGACY_TEMPLATES).map(([key,t])=>[key,currentTemplate(t)]));
+export function templateFor(authority,kind,templateId){
+ const key=authority+"|"+kind,current=TEMPLATES[key],old=LEGACY_TEMPLATES[key];
+ return !templateId?current||null:current?.templateId===templateId?current:old?.templateId===templateId?old:null;
+}
+export function upgradeDraft(input){
+ const current=templateFor(input.authority,input.kind),old=templateFor(input.authority,input.kind,input.templateId);
+ if(!current||!old||current===old)throw Error("Only a supported historical template can be upgraded.");
+ return {...input,templateId:current.templateId,cover:emptyCover(),validationComplete:false,change:"Upgrade to current regulatory template; revalidate all chapters and identity.",chapters:Object.fromEntries(Object.entries(input.chapters||{}).map(([id,c])=>[id,{...c,customerValidated:false}]))};
+}
+export function canUpgradeTemplate(previous,current){
+ return !!(previous&&current&&previous.authority===current.authority&&previous.kind===current.kind&&previous.template_id===templateFor(previous.authority,previous.kind,previous.template_id)?.templateId&&previous.template_id!==current.templateId&&current.templateId===templateFor(current.authority,current.kind)?.templateId);
+}
 export function emptyChapter(){return {body:"",references:"",proposedNA:false,rationale:"",customerValidated:false}}
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v);
 const txt=(x,max,label,required=false)=>{
@@ -46,6 +80,7 @@ export function readDraft(input){
  if(!plain(input))throw Error("Invalid draft.");
  const template=templateFor(input.authority,input.kind);
  if(!template||input.templateId!==template.templateId)throw Error("Unknown or outdated chapter template. Reload the authoring workspace.");
+ const cover=readCover(input.cover);
  const fields={title:txt(input.title,160,"Manual title",true),number:txt(input.number,60,"Document number",true),issue:txt(input.issue,20,"Issue",true),revision:txt(input.revision,20,"Revision",true),change:txt(input.change,500,"Snapshot change summary",true)};
  if(input.linkedDoc&&!validUuid(input.linkedDoc))throw Error("Invalid DMS reference.");
  const authorities=input.requiredAuthorities??[template.authority];
@@ -62,7 +97,7 @@ export function readDraft(input){
   if(customerValidated&&(!references||!(body||proposedNA&&rationale)))throw Error("Chapter "+c.id+": validation requires objective evidence and a drafted procedure or documented N/A rationale.");
   if(body||references||proposedNA||rationale||customerValidated)chapters[c.id]={body,references,proposedNA,rationale,customerValidated};
  }
- const result={...fields,kind:template.kind,authority:template.authority,templateId:template.templateId,linkedDoc:input.linkedDoc||null,requiredAuthorities,chapters,validationComplete:validationProgress(template,chapters).outstanding===0};
+ const result={...fields,kind:template.kind,authority:template.authority,templateId:template.templateId,linkedDoc:input.linkedDoc||null,requiredAuthorities,chapters,cover,validationComplete:coverValidated(cover)&&validationProgress(template,chapters).outstanding===0};
  if(new TextEncoder().encode(JSON.stringify(result)).length>300000)throw Error("Draft exceeds 300 KB. Use controlled DMS references for lengthy supporting procedures.");
  return result;
 }
