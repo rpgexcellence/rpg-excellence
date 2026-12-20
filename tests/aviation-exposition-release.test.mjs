@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {templateFor,readDraft,validationProgress} from "../app/portal/aerospace/preview/exposition-builder-model.mjs";
 import {baselineFor} from "../app/portal/aerospace/preview/exposition-matrix.mjs";
-import {linkedSnapshot,releaseEvidence} from "../app/portal/aerospace/preview/exposition-release-model.mjs";
+import {linkedSnapshot,releaseEvidence,expositionWorkflow} from "../app/portal/aerospace/preview/exposition-release-model.mjs";
 const id="a0000000-0000-4000-8000-000000000001";
 const doc={id,document_number:"UAT-MOE",revision:"0",status:"approved",file_sha256:"a".repeat(64),previous_document_id:null};
 const baseline=baselineFor("UK CAA","MOE"),t=templateFor("UK CAA","MOE");
@@ -51,4 +51,40 @@ test("later unlinked snapshot invalidates the earlier attached snapshot",()=>{
  assert.equal(linkedSnapshot([snapshot,{...snapshot,snapshot_no:2,linked_doc:null}],doc,"UK CAA"),undefined);
  assert.equal(linkedSnapshot([snapshot,{...snapshot,snapshot_no:2}],doc,"UK CAA").snapshot_no,2);
  assert.equal(linkedSnapshot([snapshot],doc,"EASA"),undefined);
+});
+
+const workflowDoc={...doc,kind:"MOE"};
+const wfCheck={authority:"UK CAA",match:true,ready:true,evidence:{...evidence,...Object.fromEntries(["submissionRef","independentReviewRef","signatureOn","submittedOn","dispositionOn"].map(k=>[k,input[k]])),releaseGate:check()}};
+const workflow=(d=workflowDoc,scope=["UK CAA"],ss=[snapshot],cc=[wfCheck],rr=reviews,authored=true)=>expositionWorkflow(d,scope,ss,cc,rr,"2026-12-19",authored);
+test("release progress displays an unassigned or unlinked draft without inventing evidence",()=>{
+ const a=workflow(workflowDoc,[],[],[],[],false)[0];
+ assert.equal(a.authority,"Unassigned");
+ assert.ok(a.stages.every(x=>x.status==="pending"));
+ const b=workflow({...workflowDoc,status:"draft"},["UK CAA"],[],[],[],false)[0];
+ assert.equal(b.stages[0].status,"not-tracked");
+ assert.equal(b.stages[5].status,"pending");
+});
+test("approved DMS status and recorded regulator disposition do not equal controlled release",()=>{
+ const a=workflow()[0];
+ assert.equal(a.releaseReady,true);
+ assert.deepEqual(a.stages.map(s=>s.status),["recorded","recorded","recorded","recorded","recorded","review"]);
+ assert.equal(workflow({...workflowDoc,status:"current"})[0].stages[5].status,"recorded");
+});
+test("dual-scope workflow keeps authorities separate; missing EASA is never marked recorded",()=>{
+ const a=workflow(workflowDoc,["UK CAA","EASA"]);
+ assert.equal(a.length,2);
+ assert.equal(a[0].releaseReady,true);
+ assert.equal(a[1].releaseReady,false);
+ assert.ok(a[1].stages.every(s=>s.status==="pending"));
+});
+test("stale file, snapshot or DMS decision must not show current release evidence",()=>{
+ const staleFile=workflow(workflowDoc,["UK CAA"],[snapshot],[{...wfCheck,match:false}])[0];
+ assert.equal(staleFile.releaseReady,false);
+ assert.equal(staleFile.stages[2].status,"pending");
+ const staleSnapshot=workflow(workflowDoc,["UK CAA"],[snapshot,{...snapshot,snapshot_no:2}])[0];
+ assert.equal(staleSnapshot.releaseReady,false);
+ assert.equal(staleSnapshot.stages[4].status,"pending");
+ const changedReview=workflow({...workflowDoc,status:"current"},["UK CAA"],[snapshot],[wfCheck],[reviews[0],{...reviews[1],decided_at:"2026-12-18T10:00:00Z"}])[0];
+ assert.equal(changedReview.releaseReady,false);
+ assert.equal(changedReview.stages[5].status,"review");
 });

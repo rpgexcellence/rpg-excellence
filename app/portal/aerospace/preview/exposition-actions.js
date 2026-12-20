@@ -4,7 +4,7 @@ import {baselineFor,readMatrix,isExpositionOwnerContext} from "./exposition-matr
 import {companyDocumentContext,companyDocumentRows} from "../../../../lib/company-documents";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 
-import {linkedSnapshot,latestAuthoringSnapshots,releaseEvidence} from "./exposition-release-model.mjs";
+import {linkedSnapshot,latestAuthoringSnapshots,releaseEvidence,expositionWorkflow} from "./exposition-release-model.mjs";
 import {templateFor,validationProgress} from "./exposition-builder-model.mjs";
 const SNAP="draft_id,snapshot_no,authority,kind,template_id,document_number,revision,linked_doc,payload,created_at";
 async function context(){
@@ -22,20 +22,25 @@ export async function getExpositions(){
  const series=new Set(docs.map(d=>d.series_id));
  const visible=documents.filter(d=>series.has(d.series_id)&&d.series_id||kind(d)).reverse();
  const history=await companyDocumentRows(admin,"aviation_exposition_reviews","seq,doc,series,authority,evidence,checked_at,digest,ready,revision",q=>q.eq("org",org.id),["seq"]);
- const snapshots=latestAuthoringSnapshots(await companyDocumentRows(admin,"aviation_exposition_draft_snapshots",SNAP,q=>q.eq("org",org.id),["draft_id","snapshot_no"]));
+ const allSnapshots=await companyDocumentRows(admin,"aviation_exposition_draft_snapshots",SNAP,q=>q.eq("org",org.id),["draft_id","snapshot_no"]);
+ const snapshots=latestAuthoringSnapshots(allSnapshots);
+ const today=new Date().toISOString().slice(0,10);
  const records=[];
  for(let i=0;i<visible.length;i+=60){
  const batch=visible.slice(i,i+60),ids=batch.map(d=>d.id);
- const [rec,rev]=await Promise.all([companyDocumentRows(client,"company_document_recipients","document_id,person_id,acknowledged_at",q=>q.in("document_id",ids),["document_id","person_id"]),companyDocumentRows(client,"company_document_reviews","document_id,person_id,role,decision",q=>q.in("document_id",ids),["document_id","person_id","role"])]);
+ const [rec,rev]=await Promise.all([companyDocumentRows(client,"company_document_recipients","document_id,person_id,acknowledged_at",q=>q.in("document_id",ids),["document_id","person_id"]),companyDocumentRows(client,"company_document_reviews","id,document_id,person_id,role,decision,decided_by,decided_at,accepted_at",q=>q.in("document_id",ids),["document_id","person_id","role"])]);
  for(const d of batch){
  const recipients=rec.filter(x=>x.document_id===d.id);
  const checks=history.filter(x=>x.doc===d.id).reverse().map(({digest,...x})=>({...x,match:!!digest&&digest===d.file_sha256&&x.revision===d.revision}));
- const authored=snapshots.filter(s=>s.document_number===d.document_number||s.linked_doc===d.id);
- const authorities=[...new Set([...history.filter(x=>x.series===d.series_id).map(x=>x.authority),...authored.flatMap(s=>s.payload.requiredAuthorities||[s.authority])])];
- const authoring=authored.filter(s=>s.linked_doc===d.id&&s.revision===d.revision).map(s=>({authority:s.authority,draftId:s.draft_id,snapshotNo:s.snapshot_no,progress:validationProgress(templateFor(s.authority,s.kind),s.payload.chapters),scope:s.payload.requiredAuthorities||[s.authority]}));
- records.push({...d,authoring,authored:authored.length>0,kind:kind(d)||kind(docs.find(x=>x.series_id===d.series_id)),checks,authorities,total:recipients.length,ack:recipients.filter(x=>x.acknowledged_at).length,decisions:rev.filter(x=>x.document_id===d.id).map(x=>[x.role,x.decision||"pending"].join(" · "))});
+ const seriesDocuments=new Set(documents.filter(x=>x.series_id===d.series_id&&d.series_id).map(x=>x.id));
+ const authored=allSnapshots.filter(s=>s.document_number===d.document_number||s.linked_doc===d.id||seriesDocuments.has(s.linked_doc));
+ const authorities=[...new Set([...history.filter(x=>x.series===d.series_id&&d.series_id).map(x=>x.authority),...authored.flatMap(s=>[s.authority,...(s.payload.requiredAuthorities||[])])])].sort();
+ const authoring=authorities.map(a=>linkedSnapshot(snapshots,d,a)).filter(Boolean).map(s=>({authority:s.authority,draftId:s.draft_id,snapshotNo:s.snapshot_no,progress:validationProgress(templateFor(s.authority,s.kind),s.payload.chapters),scope:s.payload.requiredAuthorities||[s.authority]}));
+ const manualKind=kind(d)||kind(docs.find(x=>x.series_id===d.series_id)),reviews=rev.filter(x=>x.document_id===d.id);
+ const workflow=expositionWorkflow({...d,kind:manualKind},authorities,snapshots,checks,reviews,today,authored.length>0);
+ records.push({...d,authoring,authored:authored.length>0,kind:manualKind,checks,authorities,workflow,total:recipients.length,ack:recipients.filter(x=>x.acknowledged_at).length,decisions:reviews.map(x=>[x.role,x.decision||"pending"].join(" · "))});
  }}
- return {name:org.name,records,today:new Date().toISOString().slice(0,10)};
+ return {name:org.name,records,today};
 }
 export async function recordExposition(id,authority,digest,input){
  const {org,user,client,admin}=await context();
@@ -60,3 +65,4 @@ export async function recordExposition(id,authority,digest,input){
  if(result.error)throw Error("Unable to record check");
  return true;
 }
+
