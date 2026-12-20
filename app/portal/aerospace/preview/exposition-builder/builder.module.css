@@ -26,3 +26,5 @@
 .prompt{background:#eff5f8;padding:12px;border-radius:7px;color:#3e6078}.body label{margin-top:15px}.body .checkbox{flex-direction:row;align-items:flex-start;color:#8a5815}.checkbox input{width:auto;margin:4px 0 0}.text{min-height:290px}.pager,.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pager{justify-content:space-between}.release{display:flex;justify-content:space-between;gap:16px;align-items:center}.release p{max-width:700px;margin-bottom:3px}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.editor{grid-template-columns:minmax(200px,270px) minmax(0,1fr)}.release{display:block}}
 @media(max-width:760px){.shell{padding:12px 10px 40px}.hero{display:block;padding:20px}.grid,.editor{grid-template-columns:1fr}.wide{grid-column:auto}.nav{position:static}.chapterList{max-height:240px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.source .checkbox{flex-direction:row;align-items:flex-start}.source .checkbox input{width:auto;margin:4px 0 0}

@@ -1,4 +1,5 @@
 import {baselineFor,coverage} from "./exposition-matrix.mjs";
+import {coverValidated} from "./exposition-cover-model.mjs";
 import {templateFor,validationProgress,validUuid} from "./exposition-builder-model.mjs";
 
 export function latestAuthoringSnapshots(rows){
@@ -16,6 +17,7 @@ export function releaseEvidence(input,evidence,doc,baseline,snapshot,reviews,tod
  if(doc.status!=="approved")throw Error("Complete the assigned independent DMS verification and approval before recording release evidence.");
  if(!snapshot||!validUuid(snapshot.draft_id)||snapshot.payload?.validationComplete!==true||snapshot.linked_doc!==doc.id||snapshot.authority!==baseline.authority||snapshot.document_number!==doc.document_number||snapshot.revision!==doc.revision)throw Error("Link and save the latest fully customer-validated authoring snapshot for this authority while the DMS record is a draft.");
  const t=templateFor(snapshot.authority,snapshot.kind);
+ if(!coverValidated(snapshot.payload.cover))throw Error("Complete customer validation of the structured document identity and supporting evidence.");
  if(!t||snapshot.template_id!==t.templateId||snapshot.payload.templateId!==t.templateId||validationProgress(t,snapshot.payload.chapters).outstanding!==0)throw Error("Complete customer validation for every chapter of the current template.");
  if(!doc.file_sha256||!/^([a-f0-9]{64})$/i.test(doc.file_sha256))throw Error("A controlled file digest is required.");
  const counts=coverage(baseline,evidence.matrix?.rows);
@@ -45,7 +47,7 @@ const step=(status,detail)=>({status,detail});
 const byAuthority=(doc,a,snapshots,checks,reviews,today,authored)=>{
  const s=linkedSnapshot(snapshots,doc,a), t=s&&templateFor(s.authority,s.kind);
  const p=t&&validationProgress(t,s.payload?.chapters);
- const validated=!!(p?.total&&p.outstanding===0&&s.payload?.validationComplete===true&&s.template_id===t.templateId&&s.payload.templateId===t.templateId);
+ const validated=!!(p?.total&&p.outstanding===0&&s.payload?.validationComplete===true&&coverValidated(s.payload.cover)&&s.template_id===t.templateId&&s.payload.templateId===t.templateId);
  const check=checks.find(x=>x.authority===a), e=check?.match===true?check.evidence||{}:{}, g=e.releaseGate;
  const original=e.confirmed==="yes";
  const signed=original&&nonempty(e.am)&&nonempty(e.counter)&&date(e.signatureOn)&&e.signatureOn<=today;
@@ -66,7 +68,7 @@ const byAuthority=(doc,a,snapshots,checks,reviews,today,authored)=>{
  const releaseReady=gateMatches&&date(e.effective)&&e.effective<=today;
  const status=doc.status;
  return {authority:a,releaseReady,stages:[
-  validated?step("recorded",p.validated+"/"+p.total+" chapters validated"):s&&p?.total?step("pending",p.validated+"/"+p.total+" chapters validated"):step(authored?"pending":"not-tracked",authored?"Link the current revision":"No Studio draft linked"),
+  validated?step("recorded",p.validated+"/"+p.total+" chapters and identity validated"):s&&p?.total?step("pending",p.validated+"/"+p.total+" chapters; "+(!coverValidated(s.payload?.cover)?"identity outstanding":s.template_id!==t.templateId?"template upgrade required":"validation outstanding")):step(authored?"pending":"not-tracked",authored?"Link the current revision":"No Studio draft linked"),
   independent?step("recorded","Independent review recorded"):step("pending",internal?"Add pre-audit evidence":"DMS verification and approval outstanding"),
   signed?step("recorded","Signed "+e.signatureOn):step("pending","Signed statement / date outstanding"),
   submitted?step("recorded","Submitted "+e.submittedOn):step("pending","Submission evidence outstanding"),

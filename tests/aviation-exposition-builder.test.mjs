@@ -89,3 +89,38 @@ test("unsupported glyph and bidirectional text fail closed rather than export ch
   assert.ok(draftHtml(s,"RPG Excellence").includes(value));
  }
 });
+import {coverValidated,readCover} from "../app/portal/aerospace/preview/exposition-cover-model.mjs";
+import {LEGACY_TEMPLATES,upgradeDraft,canUpgradeTemplate} from "../app/portal/aerospace/preview/exposition-builder-model.mjs";
+const verifiedCover={legalName:"Fictional UAT Δ Organisation Ltd",principalAddress:"Test Way, Łódź, Poland – example only",telephone:"+00 000 000",fax:"N/A – no fax",email:"uat@example.invalid",approvalRef:"UAT-APPLICATION-ONLY",approvalState:"initial_application",copyNumber:"UAT copy",evidence:"Synthetic fixture only",issueDate:"2026-12-01",revisionDate:"2026-12-19",validated:true};
+test("structured cover requires real fields, evidence and distinct chronological dates before validation",()=>{
+ assert.equal(coverValidated(readCover(verifiedCover)),true);
+ assert.throws(()=>readCover({...verifiedCover,evidence:""}),/substantiate/);
+ assert.throws(()=>readCover({...verifiedCover,issueDate:"2026-12-31"}),/precede/);
+ assert.throws(()=>readCover({...verifiedCover,revisionDate:"2026-02-30"}),/Invalid/);
+ assert.throws(()=>readCover({...verifiedCover,approvalState:"approved"}),/Invalid/);
+ assert.equal(coverValidated(readCover({...verifiedCover,validated:false})),false);
+});
+test("legacy snapshots retain original templates and contents; upgrade clears validation",()=>{
+ const current=templateFor("EASA","POE"),old=LEGACY_TEMPLATES["EASA|POE"];
+ const original={...make("EASA","POE"),templateId:old.templateId,chapters:{"1.1":{body:"próbka, Δ, é.",references:"UAT",customerValidated:true}}};
+ const oldSnap={payload:original,snapshot_no:1,created_at:"2026-12-19T20:00:00Z"};
+ assert.equal(old.chapters.length,36);
+ assert.ok(planDraftPages(oldSnap,s=>s.length*5).toc.some(r=>r.label.startsWith("1.13 ")));
+ assert.ok(draftHtml(oldSnap,"UAT").includes("próbka, Δ, é."));
+ const upgraded=upgradeDraft(original);
+ assert.equal(upgraded.templateId,current.templateId);
+ assert.equal(upgraded.chapters["1.1"].body,original.chapters["1.1"].body);
+ assert.equal(upgraded.chapters["1.1"].customerValidated,false);
+ assert.equal(upgraded.cover.validated,false);
+ assert.equal(original.chapters["1.1"].customerValidated,true);
+ assert.equal(canUpgradeTemplate({...original,template_id:old.templateId},upgraded),true);
+ assert.throws(()=>readDraft(original),/outdated/);
+});
+test("current PDF uses the revision date and preserves exact structured cover fields and draft status",async()=>{
+ const input={...make("UK CAA","POE",{"1.1":{body:"próbka, Δ, é."}}),cover:verifiedCover};
+ const snapshot=snap(input);
+ const h=draftHtml(snapshot,"UAT");for(const value of Object.values(verifiedCover).filter(v=>typeof v==="string"&&v!=="initial_application"))assert.ok(h.includes(value));
+ const result=await generateDraftPdf(snapshot,"UAT",{fontBytes:await fontBytes()});
+ assert.ok(result.register.every(r=>r.date==="2026-12-19"));
+ assert.equal(result.pageCount,result.register.length);
+});
