@@ -61,3 +61,21 @@
 .preview>div{padding:12px 0;border-top:1px solid #d1e1ee}
 .preview p{font-size:13px;margin:6px 0}
 .preview strong{display:block;font-size:13px;color:#264969}
+
+/* Keep the routing settings and independent schedule in the same visual grid. */
+.box .regulatoryStack{display:grid;gap:14px;min-width:0}
+.box .regulatoryForm{display:block;margin:0}
+.box .regulatoryForm label{display:block;margin:8px 0}
+.box .regulatoryForm textarea{min-height:66px}
+.box .regulatoryForm button{margin-bottom:6px}
+.scheduleHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.scheduleHeading b{font-size:12px;color:#08686d}
+.scheduleStats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scheduleStats>div{min-width:0;background:#eef5fa;border-radius:7px;padding:10px}
+.scheduleStats small{display:block;letter-spacing:0;font-size:10px}
+.scheduleStats strong{font-size:13px;display:block}
+.cadenceWarning{background:#fff3d9;color:#78440e!important;border-radius:7px;padding:9px}
+.scheduleHistory{margin-top:12px;cursor:pointer}
+@container(max-width:580px){.scheduleStats{grid-template-columns:1fr}}
+
+.box div.cols{margin:15px 0}
