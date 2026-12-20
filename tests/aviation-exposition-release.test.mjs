@@ -94,3 +94,16 @@ test("chapter validation alone cannot satisfy the current structured identity re
  assert.equal(p.validationComplete,false);
  assert.throws(()=>check(input,evidence,doc,{...snapshot,payload:{...p,validationComplete:true}}),/structured document identity/);
 });
+
+
+test("one combined reviewer is sufficient, with full exact-file and authority gates unchanged",()=>{
+ const combined=[{...reviews[0],role:"combined"}];
+ const result=check(input,evidence,doc,snapshot,combined);
+ assert.equal(result.reviewDecisions.length,1);
+ assert.equal(result.reviewDecisions[0].role,"combined");
+ assert.throws(()=>check(input,evidence,doc,snapshot,[...combined,reviews[1]]),/confirmed/);
+ assert.throws(()=>check(input,evidence,doc,snapshot,[{...combined[0],accepted_at:null}]),/confirmed/);
+ assert.throws(()=>check({...input,approvedFileConfirmed:""},evidence,doc,snapshot,combined),/exact authority-approved/);
+ const a=workflow(workflowDoc,["UK CAA","EASA"],[snapshot],[{...wfCheck,evidence:{...wfCheck.evidence,releaseGate:result}}],combined);
+ assert.equal(a[0].releaseReady,true);assert.equal(a[1].releaseReady,false);
+});
