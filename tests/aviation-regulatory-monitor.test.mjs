@@ -59,3 +59,12 @@ test("regulatory tickboxes OR within category, AND between categories",()=>{
  assert.ok(!observationMatches(r,{authority:["EASA"],topic:["Part 21"]}));
  assert.ok(!observationMatches(r,{change:["Baseline"]}));
 });
+
+ test("every regulatory decision requires a non-empty controlled evidence reference",()=>{
+ const base={rationale:"Original publication reviewed; rationale recorded",handoff:"No handoff",owner:"",target:"",reference:"DMS-EVID-001"};
+ for(const decision of ["Applicable — action required","Not applicable","Further assessment required","Monitor proposal"]){
+ const input={...base,decision,...(decision==="Applicable — action required"?{handoff:"Audit programme",owner:"Responsible manager",target:"2027-01-15"}:{})};
+ assert.equal(validateReview(input).reference,"DMS-EVID-001");
+ for(const reference of ["","   ",null,undefined,"x".repeat(161)])assert.throws(()=>validateReview({...input,reference}),/objective evidence reference/);
+ }
+ });
