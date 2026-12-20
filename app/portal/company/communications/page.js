@@ -2,6 +2,7 @@ import {context,read,directory} from '../../../../lib/communication-server';
 import {REGULATORY_EVENT,validateScope,recipients} from "../../../../lib/aviation-regulatory-notifications.mjs";
 import {regulatoryAlertSummary,regulatoryPilot} from "../../../../lib/aviation-regulatory-notification-server";
 import RegulatorySetup from "./RegulatorySetup";
+import {CADENCE_EVENT,validateCadence,cadenceForRow} from "../../../../lib/aviation-regulatory-cadence.mjs";
 import {events,resolve} from '../../../../lib/communication-model.mjs';
 import {redirect} from 'next/navigation';
 import Link from 'next/link';
@@ -13,6 +14,22 @@ async function saveReview(fd){
  if(!Number.isInteger(days)||days<1||days>30)throw Error('Choose 1 to 30 days');
  await read(db.from('supplier_review_rules').insert({organization_id:org,actor:user,days,mail:fd.has('mail')}));
  redirect(root+'?review=saved#supplier-settings');
+}
+async function saveCadence(fd){
+ 'use server';
+ const {db,org,user}=await context(),siteId=String(fd.get('site')||''),reason=String(fd.get('schedule_reason')||'').trim();
+ const {sites}=await directory(db,org,'regulatory');
+ const site=sites.find(s=>s.id===siteId);
+ if(!site||!await regulatoryPilot(db,org))throw Error('Regulatory schedule not available');
+ const url=root+'?site='+site.id+'&event='+REGULATORY_EVENT;
+ let settings;
+ try{settings=validateCadence({frequency:fd.get('frequency'),weekday:fd.get('weekday')})}catch{redirect(url+'&schedule=invalid#regulatory-schedule')}
+ if(!reason||reason.length>400)redirect(url+'&schedule=invalid#regulatory-schedule');
+ const latest=await read(db.from('communication_rules').select('revision').eq('organization_id',org).eq('site_id',site.id).eq('event_key',CADENCE_EVENT).gte('revision',0).order('revision',{ascending:false}).limit(1));
+ const revision=(latest[0]?.revision||0)+1;
+ if(revision!==Number(fd.get('schedule_revision')))redirect(url+'&schedule=conflict#regulatory-schedule');
+ const {error}=await db.from('communication_rules').insert({organization_id:org,site_id:site.id,event_key:CADENCE_EVENT,revision,state:'active',settings,actor:user,reason});
+ redirect(url+'&schedule='+(error?'conflict':'saved')+'#regulatory-schedule');
 }
 async function save(fd){
  'use server';
@@ -59,6 +76,14 @@ export default async function Page({searchParams}){
    return slots.get(p.email);
  })]));
  const summary=key===REGULATORY_EVENT?await regulatoryAlertSummary(db,org):null;
+ let schedule=null;
+ if(key===REGULATORY_EVENT&&summary?.available){
+  const [history,health]=await Promise.all([
+   read(db.from('communication_rules').select('revision,settings,created_at,reason').eq('organization_id',org).eq('site_id',site.id).eq('event_key',CADENCE_EVENT).eq('state','active').gt('revision',0).order('revision',{ascending:false}).limit(10)),
+   db.from('aviation_regulatory_scan_state').select('source_id,last_success_at,last_attempt_at,status')
+  ]);
+  schedule={cadence:cadenceForRow(history[0]),history,revision:(history[0]?.revision||0)+1,health:health.error?null:health.data,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",message:({saved:'Monitoring cadence saved. Routing version unchanged.',invalid:'Choose a supported frequency and enter a reason.',conflict:'Version conflict. Reload and retry.'})[s.schedule]};
+ }
  const picked=rules.find(x=>String(x.revision)===s.restore)||rules[0];
  return <div className={css.box}><header className={css.hero}>
  <div><small>Administration　 /　 IMS Manager only</small>
@@ -75,7 +100,7 @@ export default async function Page({searchParams}){
  <small>Switching email off pauses all outstanding reminders. When enabled, the last IMS Manager to save receives escalations while authorised.</small>
  </details>
  <form className={css.site} method="get"><label>Site <select name="site" defaultValue={site.id}>{sites.map(x=><option key={x.id} value={x.id}>{x.site_name}</option>)}</select></label> <input type="hidden" name="event" value={key}/><button>Switch site</button></form>
- {key===REGULATORY_EVENT?<RegulatorySetup key={site.id+picked?.revision+s.restore} {...{site:{id:site.id,site_name:site.site_name},coverage,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save,summary,storage:summary?.available}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check all three appointments and notification storage.',scope:'Select at least one authority and topic.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated for future observations.',paused:'New notifications paused.'})[s.msg]}/>:<Setup key={site.id+key+picked?.revision+s.restore} {...{site:{id:site.id,site_name:site.site_name},coverage,eventKey:key,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check coverage for both stages.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated.',paused:'New notifications paused. Existing cases retain their rules.'})[s.msg]}/>}
+ {key===REGULATORY_EVENT?<RegulatorySetup key={site.id+picked?.revision+s.restore} {...{site:{id:site.id,site_name:site.site_name},coverage,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save,summary,storage:summary?.available,schedule,saveCadence}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check all three appointments and notification storage.',scope:'Select at least one authority and topic.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated for future observations.',paused:'New notifications paused.'})[s.msg]}/>:<Setup key={site.id+key+picked?.revision+s.restore} {...{site:{id:site.id,site_name:site.site_name},coverage,eventKey:key,initial:picked?.settings,revision:(rules[0]?.revision||0)+1,save}} live={live[0]?.state==='active'?'Active v'+live[0].revision:'Inactive'} message={({coverage:'Activation blocked. Check coverage for both stages.',conflict:'Version conflict. Reload the latest rule.',draft:'Draft saved.',active:'Rule activated.',paused:'New notifications paused. Existing cases retain their rules.'})[s.msg]}/>}
  <section className={css.history}><h2>Version history & delivery</h2>{!rules.length&&'No saved versions.'}{rules.map(r=><p key={r.id}><b>v{r.revision} · {r.state}</b> · {r.created_at.slice(0,16)} UTC · {r.reason} <Link href={root+'?site='+site.id+'&event='+key+'&restore='+r.revision}>Load version</Link>{r.communication_runs.map((x,i)=><small key={i}> · {x.ack_at?'Acknowledged':'Unacknowledged'} · {x.communication_receipts.filter(a=>a.accepted).length}/{x.communication_receipts.length} accepted by provider</small>)}</p>)}</section></div>
 }
 import Setup from './Setup';
