@@ -20,7 +20,7 @@ try{
  await db.query("insert into organization_person_authorizations(organization_id,person_id,function_key,status,authorised_at,authorised_by,aviation_details) values($1,$2,'aviation_accountable_manager','authorised',now(),$3,$4)",[org,person,user,JSON.stringify({site_ids:[site]})]);
  await db.query("insert into communication_rules values($1,$2,$3,'regulatory_change',1,'active',$4,'2026-12-19')",[rule,org,site,JSON.stringify({authorities:["EASA"],topics:["Part 145 / Maintenance"]})]);
  await db.query("insert into aviation_regulatory_observations values($1,'easa-decisions','baseline','2026-12-20',$3),($2,'easa-decisions','new','2026-12-20',$3)",[base,change,JSON.stringify(["Part 145 / Maintenance"])]);
- await db.exec(await readFile(new URL("../docs/aviation-regulatory-monitoring/notification-schema.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../supabase/migrations/20261220063847_aviation_regulatory_management_notifications.sql",import.meta.url),"utf8"));
  await db.exec("set role service_role");
  const insert=(observation=change,o=org,s=site,p=person,u=user)=>db.query("insert into aviation_regulatory_alerts(organization_id,site_id,rule_id,observation_id,person_id,user_id,roles) values($1,$2,$3,$4,$5,$6,array['Accountable Manager']) on conflict(organization_id,observation_id,user_id) do nothing returning id",[o,s,rule,observation,p,u]);
  await assert.rejects(insert(base),/Invalid regulatory alert scope/);
