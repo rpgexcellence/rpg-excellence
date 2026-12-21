@@ -41,7 +41,7 @@ try{
  await db.exec("reset role");
  for(const r of ["anon","authenticated"]){await db.exec("set role "+r);await assert.rejects(db.query("select * from aviation_regulatory_alerts"),e=>e.code==="42501");await assert.rejects(db.query("select * from aviation_regulatory_notification_health"),e=>e.code==="42501");await db.exec("reset role")}
  // Exercise release migration using the real constraint trigger for all adapters.
- await db.exec(await readFile(new URL("../docs/aviation-regulatory-monitoring/release-schema.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../supabase/migrations/20261221143309_aviation_regulatory_release_hardening.sql",import.meta.url),"utf8"));
  await db.query("update organization_person_authorizations set status='authorised' where person_id=$1",[person]);
  const ins=(ruleId,observation,o=org,s=site,p=person,u=user,roles=["Accountable Manager"])=>db.query("insert into aviation_regulatory_alerts(organization_id,site_id,rule_id,observation_id,person_id,user_id,roles) values($1,$2,$3,$4,$5,$6,$7) on conflict(organization_id,observation_id,user_id) do nothing returning id",[o,s,ruleId,observation,p,u,roles]);
  let ix=20;
