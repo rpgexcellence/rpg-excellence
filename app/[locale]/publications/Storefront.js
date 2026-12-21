@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./storefront.module.css";
+import { usePublicationBasket } from "../../../components/PublicationBasket";
 
 const auditSlug = "decoding-iso-19011-2026";
 const environmentalSlug = "decoding-iso-14001-2026";
@@ -72,7 +73,7 @@ function PublicationCarousel({ books, productPath }) {
 
 export default function Storefront({ locale, products, standards, featured }) {
   const [filter, setFilter] = useState("featured");
-  const [basket, setBasket] = useState([]);
+  const { slugs: basket, add, open: openBasket, ready: basketReady } = usePublicationBasket();
   const [modal, setModal] = useState(null);
   const dialog = useRef(null);
   const standard = standards.find(item => item.id === filter);
@@ -110,11 +111,6 @@ export default function Storefront({ locale, products, standards, featured }) {
     products.find(book => book.slug === auditSlug),
     ...products.filter(book => !featured.includes(book.slug) && book.slug !== auditSlug),
   ].filter(Boolean);
-  const selectedBooks = basket.map(slug => products.find(book => book.slug === slug));
-  const add = slug => {
-    if (basket.includes(slug)) setModal("basket");
-    else setBasket(current => current.includes(slug) ? current : [...current, slug]);
-  };
   const isVisible = book => filter === "all" || (filter === "featured" ? featured.includes(book.slug) : book.standard === filter);
   const toolLinks = standard ? [
     ...(standard.tools ?? []).map(([label, name]) => [label, `/portal?standard=${encodeURIComponent(name)}#new-assessment`]),
@@ -160,7 +156,7 @@ export default function Storefront({ locale, products, standards, featured }) {
           <h2 id="publications-results">{standard ? (counts[standard.id] ? standard.name : `${standard.name} resources`) : filter === "all" ? "All publications" : "Featured publications"}</h2>
           <div className={styles.toolbar}>
             {filter !== "all" && <button className={styles["text-button"]} type="button" onClick={() => browse("all")}>View all publications</button>}
-            <button className={styles["basket-button"]} type="button" onClick={() => setModal("basket")}>Basket <span aria-live="polite">{basket.length}</span></button>
+            <button className={styles["basket-button"]} type="button" disabled={!basketReady} onClick={openBasket}>Basket <span aria-live="polite">{basket.length}</span></button>
           </div>
         </div>
         {standard && <div className={styles["resource-box"]}>
@@ -178,7 +174,7 @@ export default function Storefront({ locale, products, standards, featured }) {
               <div className={styles["card-meta"]}>{book.pages} pages · {book.format}</div>
               <div className={styles["card-price"]}>{book.fromPrice ? "From " : ""}{money.format(book.amount / 100)}</div>
               <div className={styles.actions}>
-                {book.fromPrice ? <Link className={styles.primary} href={productPath(book.slug) + "#choose-edition"}>Choose edition</Link> : <button className={styles.primary} type="button" onClick={() => add(book.slug)}>{basket.includes(book.slug) ? "In basket" : "Add to basket"}</button>}
+                {book.fromPrice ? <Link className={styles.primary} href={productPath(book.slug) + "#choose-edition"}>Choose edition</Link> : <button className={styles.primary} type="button" disabled={!basketReady} onClick={() => add(book.slug)}>{basket.includes(book.slug) ? "In basket" : "Add to basket"}</button>}
                 <button className={styles["soft-button"]} type="button" onClick={() => setModal(book)}>Preview</button>
                 <Link className={styles["text-button"]} href={productPath(book.slug)}>View &amp; purchase</Link>
               </div>
@@ -189,25 +185,15 @@ export default function Storefront({ locale, products, standards, featured }) {
     </div>
     <dialog ref={dialog} className={styles.modal} aria-labelledby="publication-dialog-title" onClose={() => setModal(null)}>
       {modal && <><div className={styles["dialog-head"]}>
-        <h2 id="publication-dialog-title">{modal === "basket" ? "Publication basket" : modal.title}</h2>
+        <h2 id="publication-dialog-title">{modal.title}</h2>
         <form method="dialog"><button className={styles["soft-button"]}>Close</button></form>
       </div>
-      {modal === "basket" ? <>
-        <p>Open each publication to complete its purchase.</p>
-        {selectedBooks.length ? <>
-          {selectedBooks.map(book => <div className={styles["basket-row"]} key={book.slug}>
-            <span>{book.title}</span><strong>{money.format(book.amount / 100)}</strong>
-            <Link href={productPath(book.slug)}>View &amp; purchase</Link>
-            <button type="button" className={styles["soft-button"]} onClick={() => setBasket(current => current.filter(slug => slug !== book.slug))}>Remove<span className={styles["sr-only"]}> {book.title}</span></button>
-          </div>)}
-          <p className={styles.total}>Total {money.format(selectedBooks.reduce((sum, book) => sum + book.amount, 0) / 100)}</p>
-        </> : <p>Your basket is empty.</p>}
-      </> : <div className={styles.detail}>
+      <div className={styles.detail}>
         <Cover book={modal} eager />
         <div><p>{modal.desc}</p><p>{modal.pages} pages · {modal.format}</p><p><strong>{modal.fromPrice ? "From " : ""}{money.format(modal.amount / 100)}</strong></p>
           <Link className={styles.primary} href={productPath(modal.slug)}>View &amp; purchase</Link>
         </div>
-      </div>}</>}
+      </div></>}
     </dialog>
   </main>;
 }

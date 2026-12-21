@@ -1,6 +1,7 @@
 import WebsiteTopicMenu from "./WebsiteTopicMenu";
 import { HOW_IT_WORKS_GROUPS } from "../lib/howItWorks";
 import AccountMenu from "./AccountMenu";
+import { HeaderBasket } from "./PublicationBasket";
 import Link from "next/link";
 import ISO9001ReleaseBar from "./ISO9001ReleaseBar";
 const AUDITOR_TRAINING = "/internal-audit-training";
@@ -111,6 +112,7 @@ export default function Header({ locale, nav, variant = "default", hideAccountId
         </nav>
 
         <Link href={`/${locale}/partners`} className="headerPartnerShortcut">Partners</Link>
+        <HeaderBasket />
         <div className="headerAccount">
           {hideAccountIdentity ? <Link className="btn" href="/portal">My platform</Link> : <AccountMenu tone={variant === "home" ? "dark" : "light"}/>}
         </div>

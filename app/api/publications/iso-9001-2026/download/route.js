@@ -1,3 +1,4 @@
+import { isVerifiedPublicationPurchase } from "../../../../../lib/publications.mjs";
 import Stripe from "stripe";
 import { isPlatformOwner } from "../../../../../lib/portal-admin-access";
 import { createClient } from "../../../../../lib/supabase/server";
@@ -21,10 +22,7 @@ export async function GET(request) {
     if (!sessionId || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) return new Response("Invalid checkout reference.", { status: 400 });
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (session.payment_status !== "paid" || session.mode !== "payment" ||
-        session.metadata?.purchase_type !== "digital_publication" ||
-        session.metadata?.publication_code !== "ISO9001-2026-GUIDE" ||
-        session.metadata?.owner_id !== user.id || session.amount_total !== 2999 || session.currency !== "gbp") {
+    if (!isVerifiedPublicationPurchase(session, user.id, "ISO9001-2026-GUIDE")) {
       return new Response("Purchase not verified.", { status: 403 });
     }
     return await deliverPdf();
