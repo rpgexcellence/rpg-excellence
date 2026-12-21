@@ -107,3 +107,13 @@ test("one combined reviewer is sufficient, with full exact-file and authority ga
  const a=workflow(workflowDoc,["UK CAA","EASA"],[snapshot],[{...wfCheck,evidence:{...wfCheck.evidence,releaseGate:result}}],combined);
  assert.equal(a[0].releaseReady,true);assert.equal(a[1].releaseReady,false);
 });
+
+test("multiple independent reviewers and supplementary author approval preserve all authority gates",()=>{
+ const combined=reviews.map(r=>({...r,role:"combined"}));
+ const extra={...reviews[1],id:"3",role:"additional_approver",decided_by:"author"};
+ assert.equal(check(input,evidence,doc,snapshot,[...combined,extra]).reviewDecisions.length,3);
+ assert.throws(()=>check(input,evidence,doc,snapshot,[extra]),/confirmed/);
+ assert.throws(()=>check(input,evidence,doc,snapshot,[...combined,{...extra,decision:null}]),/confirmed/);
+ assert.throws(()=>check(input,evidence,doc,snapshot,[...combined,{...extra,decided_by:"v"}]),/distinct authenticated/);
+ assert.throws(()=>check({...input,approvedFileConfirmed:""},evidence,doc,snapshot,[...combined,extra]),/exact authority-approved/);
+});

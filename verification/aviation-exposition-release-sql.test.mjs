@@ -36,19 +36,20 @@ async function cmd(u,id,op,data={},company=org){await actor(u);return(await db.q
 import {readDraft,templateFor} from "../app/portal/aerospace/preview/exposition-builder-model.mjs";
 import {baselineFor} from "../app/portal/aerospace/preview/exposition-matrix.mjs";
 import {releaseEvidence} from "../app/portal/aerospace/preview/exposition-release-model.mjs";
-for(const file of ["20261219095500_aviation_registered_exposition_evidence.sql","20261219211627_aviation_exposition_authoring_snapshots.sql","20261219220246_aviation_authored_exposition_release_gate.sql","20261220190000_aviation_combined_independent_review.sql"]){
+for(const file of ["20261219095500_aviation_registered_exposition_evidence.sql","20261219211627_aviation_exposition_authoring_snapshots.sql","20261219220246_aviation_authored_exposition_release_gate.sql","20261220190000_aviation_combined_independent_review.sql","20261221073000_dms_combined_independent_review.sql"]){
  await db.exec(fs.readFileSync(new URL("../supabase/migrations/"+file,import.meta.url),"utf8"));
 }
 await db.exec("alter role service_role bypassrls");
 const [{today,reviewDue}]=(await db.query("select current_date::text today,(current_date+365)::text as \"reviewDue\"")).rows;
-for(const mode of ["separate","combined"]){
+for(const mode of ["separate","combined","combined_multiple"]){
 const create={document_number:"UAT-MOE-DUAL-"+mode,title:"Fictional UAT MOE - NOT APPROVED",revision:"0",change_reason:"Fictitious test only",change_impact:"No operational use"};
 const id=await cmd(author,null,"create",create);
 const digest="a".repeat(64);
 const save={...create,owner_person_id:pAuthor,distribution:"company",review_date:reviewDue,file_path:org+"/"+id+"/test/fixture.pdf",file_name:"fixture.pdf",file_sha256:digest,reviews:[{person_id:pVerifier,role:"verifier"},{person_id:pApprover,role:"approver"}],recipients:[]};
 await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"verifier"},{person_id:pVerifier,role:"approver"}]}),/different people/);
 await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pForeign,role:"verifier"}]}),/independent company users/);
-await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"}]}),/current Studio-linked/);
+// General DMS may assign the combined reviewer before linking the Studio draft.
+await cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"}]});
 await cmd(author,id,"save",save);
 await actor(foreignUser);assert.equal((await db.query("select * from company_documents where id=$1",[id])).rows.length,0);
 await actor(outsider);assert.equal((await db.query("select * from company_documents where id=$1",[id])).rows.length,0);
@@ -56,7 +57,7 @@ await assert.rejects(cmd(foreignUser,id,"submit"),/access denied/);
 await db.exec("reset role");
 const snapshots={};
 for(const [i,authority] of ["UK CAA","EASA"].entries()){
- const t=templateFor(authority,"MOE"),draftId=U(200+i+(mode==="combined"?10:0));
+ const t=templateFor(authority,"MOE"),draftId=U(200+i+(mode==="combined"?10:mode==="combined_multiple"?20:0));
  const chapters=Object.fromEntries(t.chapters.map(c=>[c.id,{body:"Fictional test procedure.",references:"Synthetic test evidence only",customerValidated:true}]));
  const payload=readDraft({authority,kind:"MOE",templateId:t.templateId,title:create.title,number:create.document_number,revision:create.revision,issue:"1",change:"Fictional UAT only",linkedDoc:id,requiredAuthorities:["UK CAA","EASA"],chapters,cover:{legalName:"Fictional UAT",principalAddress:"Fictional location",telephone:"UAT",fax:"N/A",email:"uat@example.invalid",approvalRef:"SYNTHETIC TEST",approvalState:"certificate",copyNumber:"UAT",evidence:"Synthetic fixture only",issueDate:today,revisionDate:today,validated:true}});
  assert.equal(payload.validationComplete,true);
@@ -68,11 +69,12 @@ for(const [i,authority] of ["UK CAA","EASA"].entries()){
 }
 await actor(author);await assert.rejects(db.query("select * from aviation_exposition_draft_snapshots"),/permission denied/);
 await actor(foreignUser);await assert.rejects(db.query("select * from aviation_exposition_reviews"),/permission denied/);
-if(mode==="combined"){
- await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"},{person_id:pApprover,role:"approver"}]}),/one independent person/);
- await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pAuthor,role:"combined"}]}),/one independent person|active independent/);
+if(mode!=="separate"){
+ const assignments=mode==="combined_multiple"?[{person_id:pVerifier,role:"combined"},{person_id:pApprover,role:"combined"},{person_id:pAuthor,role:"additional_approver"}]:[{person_id:pVerifier,role:"combined"}];
+ await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"},{person_id:pApprover,role:"approver"}]}),/combined independent route/);
+ await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pAuthor,role:"combined"}]}),/active independent/);
  await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pForeign,role:"combined"}]}),/active independent/);
- await cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"}]});
+ await cmd(author,id,"save",{...save,reviews:assignments});
  await cmd(author,id,"submit");
  await assert.rejects(cmd(verifier,id,"confirm",{role:"combined",comments:"No attestation"}),/Confirm independent competence/);
  await assert.rejects(cmd(author,id,"confirm",{role:"combined",comments:"Self review",review_attestation:"yes"}),/independent|assigned/);
@@ -80,9 +82,15 @@ if(mode==="combined"){
  await cmd(verifier,id,"changes_required",{role:"combined",comments:"Synthetic return"});
  await db.exec("reset role");
  assert.equal((await db.query("select status from company_documents where id=$1",[id])).rows[0].status,"draft");
- await cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"}]});
+ await cmd(author,id,"save",{...save,reviews:assignments});
  await cmd(author,id,"submit");
  await cmd(verifier,id,"confirm",{role:"combined",comments:"Synthetic independent verification and approval",review_attestation:"yes"});
+ if(mode==="combined_multiple"){
+   await assert.rejects(cmd(author,id,"confirm",{role:"additional_approver",comments:"Premature self approval"}),/independent decisions must confirm/);
+   await cmd(approver,id,"confirm",{role:"combined",comments:"Synthetic second independent approval",review_attestation:"yes"});
+   await assert.rejects(cmd(author,id,"release"),/approved revision/);
+   await cmd(author,id,"confirm",{role:"additional_approver",comments:"Synthetic additional author approval"});
+ }
  await assert.rejects(cmd(verifier,id,"release"),/author or owner/);
 }else{
 await cmd(author,id,"submit");
@@ -99,8 +107,9 @@ await db.exec("reset role");
 const doc=(await db.query("select * from company_documents where id=$1",[id])).rows[0];
 assert.equal(doc.status,"approved");
 const reviewRows=(await db.query("select id,role,decision,decided_by,decided_at::text,accepted_at::text from company_document_reviews where document_id=$1",[id])).rows;
-assert.equal(new Set(reviewRows.map(r=>r.decided_by)).size,mode==="combined"?1:2);
+assert.equal(new Set(reviewRows.map(r=>r.decided_by)).size,mode==="combined"?1:mode==="combined_multiple"?3:2);
 if(mode==="combined"){assert.equal(reviewRows[0].role,"combined");assert.ok(reviewRows[0].accepted_at);}
+if(mode==="combined_multiple"){assert.equal(reviewRows.find(r=>r.role==="additional_approver").decided_by,author);}
 const input={releaseConfirmed:"yes",submissionRef:"SYNTHETIC SUBMISSION",independentReviewRef:"SYNTHETIC REVIEW",signatureOn:today,submittedOn:today,dispositionOn:today,approvedFileConfirmed:"yes",customerResponsibility:"yes"};
 async function evidenceFor(authority,{badDigest=false,staleSnapshot=false,staleReview=false}={}){
  await db.exec("reset role");
@@ -129,6 +138,6 @@ assert.equal((await db.query("select status from company_documents where id=$1",
 assert.equal((await db.query("select count(distinct authority)::int n from aviation_exposition_reviews where doc=$1 and ready and digest=$2",[id,digest])).rows[0].n,2);
 await actor(foreignUser);assert.equal((await db.query("select * from company_documents where id=$1",[id])).rows.length,0);
 }
-console.log("PASS isolated DMS: sole combined reviewer and distinct test identities, distinct test identities, tenant isolation, immutable snapshots, review order, absent second authority, stale digest, stale snapshot, stale review and positive dual-authority synthetic release.");
+console.log("PASS isolated DMS: single and multiple independent approvals plus additional author approval, distinct test identities, tenant isolation, immutable snapshots, review order, absent second authority, stale digest, stale snapshot, stale review and positive dual-authority synthetic release.");
 await db.close();
 

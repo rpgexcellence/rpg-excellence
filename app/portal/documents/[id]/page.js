@@ -1,6 +1,5 @@
 import ReviewDocument from './ReviewDocument';
 import { randomUUID } from 'node:crypto';
-import { createAdminClient } from '../../../../lib/supabase/admin';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import CompanyDocumentDraftForm from '../../../../components/CompanyDocumentDraftForm';
@@ -9,6 +8,7 @@ import { loadDocumentFormOptions } from '../../../../lib/company-structure';
 import { companyDocumentContext, companyDocumentRows } from '../../../../lib/company-documents';
 import { companyDocumentPreviewType } from '../../../../lib/company-document-preview.mjs';
 import { documentCommand } from '../actions';
+import { documentKind } from '../../aerospace/preview/exposition-builder-model.mjs';
 import { awaitingDocumentApproval } from '../DocumentHubOverview';
 import s from '../documents.module.css';
 
@@ -38,7 +38,7 @@ const historyLabels = new Map([
 
 function HistoryEntry({ event, actor }) {
   const [label, tone] = event.event_type === 'confirm'
-    ? [event.details?.role === 'combined' ? 'Independently verified and approved' : event.details?.role === 'approver' ? 'Approved' : event.details?.role === 'verifier' ? 'Verified' : 'Decision confirmed', 'green']
+    ? [event.details?.role === 'combined' ? 'Independently verified and approved' : event.details?.role === 'additional_approver' ? 'Additional approval' : event.details?.role === 'approver' ? 'Approved' : event.details?.role === 'verifier' ? 'Verified' : 'Decision confirmed', 'green']
     : historyLabels.get(event.event_type) ?? [humanize(event.event_type) || 'Document event', 'neutral'];
   return <li>
     <div className={s.recordHistoryHeading}><strong className={s.recordEventBadge} data-tone={tone}>{label}</strong><span>{actor}</span></div>
@@ -57,7 +57,7 @@ function HistoryEntry({ event, actor }) {
 function statusLabel(document, reviews) {
   return {
     draft: 'Draft',
-    in_review: reviews.some(r=>r.role==='combined')?'Awaiting Independent Review':awaitingDocumentApproval(document, reviews) ? 'Awaiting Approval' : 'Under Verification',
+    in_review: reviews.some(r=>r.role==='combined'&&!r.decision)?'Awaiting Independent Review':awaitingDocumentApproval(document, reviews) ? 'Awaiting Approval' : 'Under Verification',
     approved: 'Approved for Release',
     current: `Current (v${document.revision})`,
     superseded: 'Superseded',
@@ -66,7 +66,7 @@ function statusLabel(document, reviews) {
 }
 
 function decisionDate(reviews, role) {
-  const assigned = reviews.filter(review => review.role === role || review.role === 'combined');
+  const assigned = reviews.filter(review => review.role === role || review.role === 'combined' || (role==='approver'&&review.role==='additional_approver'));
   if (!assigned.length || assigned.some(review => review.decision !== 'confirmed' || !review.decided_at)) return null;
   return assigned.map(review => review.decided_at).sort().at(-1);
 }
@@ -79,7 +79,7 @@ function Lifecycle({ document, reviews }) {
   const steps = [
     ['Draft prepared', document.created_at, document.status === 'draft' ? 'active' : document.created_at ? 'done' : '', 'Date not recorded'],
     ['Verification (Independent)', verification, verification ? 'done' : '', document.status === 'draft' ? 'Pending submission' : 'Decision not recorded'],
-    ['Approval (Independent)', approval, approval ? 'done' : '', verification ? 'Decision not recorded' : 'Pending verification'],
+    ['Approval (All required)', approval, approval ? 'done' : '', verification ? 'Decision not recorded' : 'Pending verification'],
     [current ? 'Released (Current)' : 'Released', document.issued_at, current ? 'released' : document.issued_at ? 'done' : '', 'Pending release'],
     ['Next review', document.review_date, '', 'Not scheduled'],
   ];
@@ -128,17 +128,15 @@ export default async function DocumentPage({ params, searchParams }) {
   ]);
   if (controllerError) throw new Error('Document workflow could not be loaded.');
 
-  const linkedCandidates = d.status==='draft' ? await companyDocumentRows(createAdminClient(),'aviation_exposition_draft_snapshots','draft_id,snapshot_no,kind,linked_doc,document_number,revision',query=>query.eq('org',organization.id),['draft_id','snapshot_no']) : [];
-  const latestDrafts = new Map();
-  linkedCandidates.forEach(row=>latestDrafts.set(row.draft_id,row));
-  const combinedEligible = [...latestDrafts.values()].some(row=>row.linked_doc===d.id&&row.document_number===d.document_number&&row.revision===d.revision&&['MOE','POE'].includes(row.kind));
+  const expositionDocument = Boolean(documentKind(d));
   const people = new Map(options.people.map(person => [person.id, person]));
   const byAccount = new Map(options.people.map(person => [person.user_id, person]));
   const me = options.people.find(person => person.user_id === user.id && person.account_status === 'active' && person.account_type === 'system');
   const isAuthorOwner = d.author_user_id === user.id || d.owner_person_id === me?.id;
   const canEdit = Boolean(context.canAuthor && me && (isAuthorOwner || controller));
   const editable = canEdit && d.status === 'draft';
-  const mine = !isAuthorOwner && d.status === 'in_review' ? reviews.filter(review => review.person_id === me?.id && !review.decision) : [];
+  const mine = d.status === 'in_review' ? reviews.filter(review => review.person_id === me?.id && !review.decision && (!isAuthorOwner || review.role==='additional_approver')) : [];
+  const independentComplete=reviews.some(r=>r.role==='combined'||r.role==='approver')&&reviews.filter(r=>r.role!=='additional_approver').every(r=>r.decision==='confirmed');
   const acknowledged = recipients.find(recipient => recipient.person_id === me?.id)?.acknowledged_at;
   const verificationComplete = reviews.some(review => review.role === 'verifier') && reviews.filter(review => review.role === 'verifier').every(review => review.decision === 'confirmed');
   const selection = { classifications: classificationLinks.map(row => row.classification_key), sites: siteLinks.map(row => row.site_id), departments: departmentLinks.map(row => row.department_id) };
@@ -209,7 +207,7 @@ export default async function DocumentPage({ params, searchParams }) {
         <section className={s.recordPanel}><h2>Purpose and scope</h2><p className={s.recordProse}>{d.description || 'No description recorded.'}</p></section>
       </DocumentRecordPanel>
       {editable ? <CompanyDocumentDraftForm document={d} options={options} reviews={reviews} recipients={recipients} selected={selection}
-        requestId={randomUUID()} draftId={id} combinedEligible={combinedEligible} recordLayout/> : <>
+        requestId={randomUUID()} draftId={id} recordLayout/> : <>
         <DocumentRecordPanel name="details">
           <section className={s.recordPanel}><h2>Document details</h2>
             <Facts entries={[...details, ['Author', name(byAccount.get(d.author_user_id))], ['Review / acknowledgement due', day(d.due_date)], ['File', file || '—']]}/>
@@ -226,7 +224,7 @@ export default async function DocumentPage({ params, searchParams }) {
           {d.legacy_standard_text && !classifications.length && <p className={s.notice}>Previously recorded classification: {d.legacy_standard_text}</p>}
         </DocumentRecordPanel>
         <DocumentRecordPanel name="approval">
-          <div className={s.grid}>{(reviews.some(r=>r.role==='combined')?[['combined','Independent verification and approval']]:[['verifier','Independent verification'], ['approver','Independent approval']]).map(([role, title]) => {
+          <div className={s.grid}>{(reviews.some(r=>r.role==='combined')?[['combined','Independent verification and approval'],['additional_approver','Additional approval']]:[['verifier','Independent verification'], ['approver','Independent approval'],['additional_approver','Additional approval']]).filter(([role])=>role!=='additional_approver'||reviews.some(r=>r.role===role)).map(([role, title]) => {
             const assigned = reviews.filter(review => review.role === role);
             return <section className={s.recordPanel} key={role}><h2><RecordIcon name="approval"/> {title}</h2>
               {assigned.length ? <ul className={s.recordDecisions}>{assigned.map(review => <li key={review.person_id}>
@@ -237,11 +235,14 @@ export default async function DocumentPage({ params, searchParams }) {
             </section>;
           })}</div>
           {mine.map(review => <section className={s.recordPanel} key={review.role}>
-            <h2>{review.role==='combined'?'Your independent review and approval':`Your ${review.role} assignment`}</h2>
+            <h2>{review.role==='combined'?'Your independent review and approval':review.role==='additional_approver'?'Your additional approval':`Your ${review.role} assignment`}</h2>
             {review.role==='combined'?<>
               <p>Review the exact file, applicable requirements and objective evidence. Internal approval is not regulatory approval.</p>
-              <Operation id={id} command="confirm" label="Verify and approve internally"><input type="hidden" name="role" value="combined"/><label>Review findings and competence / evidence reference *<textarea name="comments" required/></label><label><input type="checkbox" name="review_attestation" value="yes" required/> I am competent, authorised and independent of the author and owner, and have verified the revision and approve it for the next regulatory step.</label></Operation>
+              <Operation id={id} command="confirm" label="Verify and approve internally"><input type="hidden" name="role" value="combined"/><label>Review findings and competence / evidence reference *<textarea name="comments" required/></label><label><input type="checkbox" name="review_attestation" value="yes" required/> I am competent, authorised and independent of the author and owner, have verified this exact revision, and approve it internally subject to any applicable release controls.</label></Operation>
               <details><summary>Return for changes</summary><Operation id={id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="combined"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
+            </>:review.role==='additional_approver'?<>
+              {independentComplete?<Operation id={id} command="confirm" label="Approve this revision"><input type="hidden" name="role" value="additional_approver"/><label>Approval comments *<textarea name="comments" required/></label></Operation>:<p className={s.notice}>Wait for all independent verification and approval decisions. This additional approval is not independent verification.</p>}
+              <details><summary>Return draft for changes</summary><Operation id={id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="additional_approver"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
             </>:!review.accepted_at ? <Operation id={id} command="accept" label="Accept this assignment"><input type="hidden" name="role" value={review.role}/></Operation> : <>
               {review.role === 'verifier' || verificationComplete
                 ? <Operation id={id} command="confirm" label={review.role === 'verifier' ? 'Confirm verification' : 'Approve this revision'}>
@@ -259,9 +260,9 @@ export default async function DocumentPage({ params, searchParams }) {
           </details>}
           {d.status === 'approved' && isAuthorOwner && canEdit
             ? <section className={s.recordPanel}><h2>Release and communicate</h2><p>Release publishes this revision to the selected audience and creates acknowledgement tasks.</p>
-                {reviews.some(r=>r.role==='combined')&&<p className={s.notice}>Internal approval is not authority acceptance. <Link href="/portal/aerospace/preview?workspace=3">Record the required exposition authority evidence</Link> before attempting release.</p>}
+                {expositionDocument&&<p className={s.notice}>Internal approval is not authority acceptance. <Link href="/portal/aerospace/preview?workspace=3">Record the required exposition authority evidence</Link> before attempting release.</p>}
                 <Operation id={id} command="release" label="Release approved document"/></section>
-            : ['draft', 'in_review'].includes(d.status) && <p className={s.notice}>Release is locked until the required independent decisions are recorded.</p>}
+            : ['draft', 'in_review'].includes(d.status) && <p className={s.notice}>Release is locked until all required independent and additional decisions are recorded.</p>}
         </DocumentRecordPanel>
         <DocumentRecordPanel name="distribution">
           <section className={s.recordPanel}><h2>Distribution and acknowledgement</h2>
