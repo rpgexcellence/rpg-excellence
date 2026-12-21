@@ -22,3 +22,16 @@ test("unclassified is opt-in manual screening",()=>assert.equal(potentialChange(
 test("paused latest revision disables routing, drafts do not",()=>{assert.deepEqual(latestRules([rule,{...rule,id:"r2",revision:2,state:"paused"}]),[]);assert.deepEqual(latestRules([rule,{...rule,id:"r3",revision:3,state:"draft"}]),[rule])});
 test("scope requires explicit known authorities and topics",()=>{assert.throws(()=>validateScope({authorities:[],topics:["Unclassified"]}));assert.throws(()=>validateScope({authorities:["EASA"],topics:["Invented"]}));assert.deepEqual(validateScope(rule.settings),rule.settings)});
 test("only matching organisation/site, never already assessed",()=>{const rows=alertRows([obs,{...obs,id:"base",change_kind:"baseline"}],rule,people,site);assert.equal(rows.length,2);assert(rows.every(r=>r.organization_id==="A"&&r.site_id==="S1"&&r.observation_id==="o"));assert.deepEqual(alertRows([obs],rule,people,other),[]);assert.deepEqual(alertRows([obs],rule,people,site,new Set(["o"])),[])});
+
+test("two separate user accounts sharing an email are not merged; ambiguous duplicate identity fails closed",()=>{
+ const a=manager("a","A",[role("aviation_accountable_manager")],["S1"],"shared@example.com");
+ const s=manager("s","A",[role("aviation_safety_manager")],["S1"],"shared@example.com");
+ const c=manager("c","A",[role("aviation_compliance_monitoring_manager")],["S1"]);
+ assert.equal(recipients([a,s,c],site).people.length,3);
+ assert.deepEqual(recipients([a,{...a,id:"duplicate"},s,c],site).missing,["Accountable Manager"]);
+});
+test("additional frameworks require explicit coverage; malformed lists rejected",()=>{
+ assert.throws(()=>validateScope({authorities:["FAA"],topics:["Unclassified"]}));
+ assert.throws(()=>validateScope({authorities:"EASA",topics:["Unclassified"]}));
+ assert.doesNotThrow(()=>validateScope({authorities:["FAA"],topics:["Unclassified"],coverageByAuthority:{FAA:["legislation"]}}));
+});

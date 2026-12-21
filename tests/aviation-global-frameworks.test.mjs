@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {FRAMEWORKS,AUTHORITIES,coverageFor,validateCoverage,sourceStatus,frameworkSources,MANUAL_OUTCOMES,validateManualCheck} from "../lib/aviation-global-frameworks.mjs";
+import {FRAMEWORKS,AUTHORITIES,coverageFor,validateCoverage,sourceStatus,frameworkSources,MANUAL_OUTCOMES,validateManualCheck,manualFollowups} from "../lib/aviation-global-frameworks.mjs";
 import {SOURCES,officialLink,parseListing,fetchListing} from "../lib/aviation-regulatory-monitor.mjs";
 import {validateScope,screenedChange,potentialChange} from "../lib/aviation-regulatory-notifications.mjs";
 const source=id=>SOURCES.find(s=>s.id===id);
@@ -23,3 +23,13 @@ const fixtures=[
 });
 test("manual evidence requirements and no false automated status",()=>{const s={authorities:["NATO AQAP"],coverageByAuthority:{"NATO AQAP":["defence"]}};const p={authority:"NATO AQAP",level:"defence",outcome:MANUAL_OUTCOMES[1],reference:"Synthetic publication ref",evidence:"Authorised copy reviewed",handoff:"TEST-001"};assert.deepEqual(validateManualCheck(p,s),p);assert.throws(()=>validateManualCheck({...p,handoff:""},s));assert.throws(()=>validateManualCheck({...p,level:"guidance"},s));assert.equal(sourceStatus([],[]),"Manual check");const ss=frameworkSources("FAA");assert.equal(sourceStatus(ss,[]),"Awaiting first validation scan");assert.equal(sourceStatus(ss,[{source_id:ss[0].id,status:"error"}]),"Source failure / manual follow-up");assert.equal(sourceStatus(ss,[{source_id:ss[0].id,status:"ok",last_success_at:"2026-12-20T00:00:00Z"}],Date.parse("2026-12-20T01:00:00Z")),"Automated index current")});
 test("unregistered fetch destinations rejected",async()=>{await assert.rejects(fetchListing({...source("faa-register"),url:"https://example.com"},()=>{throw Error("unexpected fetch")} ),/not registered/)});
+
+test("failed, disabled and unindexed selected coverage is visible even when evidence was previously recorded",()=>{
+ const settings={authorities:["TCCA","ICAO"],coverageByAuthority:{TCCA:["airworthiness"],ICAO:["standards"]}};
+ const now=Date.parse("2026-12-21T07:00:00Z");
+ const health=[{source_id:"tcca-alerts",status:"error",last_success_at:"2026-12-20T06:30:00Z"}];
+ const checks=[{created_at:"2026-12-21T06:00:00Z",settings:{authority:"TCCA",level:"airworthiness",outcome:MANUAL_OUTCOMES[2]}}];
+ const rows=manualFollowups(settings,checks,health,true,now);
+ assert.equal(rows.length,2);assert.equal(rows[0].check,checks[0]);assert.match(rows[0].status,/failure/);assert.equal(rows[1].check,null);
+ assert.equal(manualFollowups(settings,[],health,false,now).length,2);
+});

@@ -32,5 +32,5 @@ export default function RegulatorySetup({site,coverage,initial,revision,save,liv
  <input type="hidden" name="site" value={site.id}/><input type="hidden" name="event" value={REGULATORY_EVENT}/><input type="hidden" name="revision" value={revision}/>
  <label>Reason for change<textarea name="reason" required maxLength={400}/></label>
  <button name="state" value="draft">Save draft</button> <button disabled={blocked} name="state" value="active">Activate v{revision}</button> {live!=="Inactive"&&<button name="state" value="paused">Pause</button>}
- </form></section><RegulatorySchedule key={schedule?.revision} {...{site,schedule,saveCadence,live}}/><ManualRegulatoryChecks {...{site,activeSettings,manualChecks,saveManualCheck,manualMessage}}/></div></div></>
+ </form></section><RegulatorySchedule key={schedule?.revision} {...{site,schedule,saveCadence,live}}/><ManualRegulatoryChecks {...{site,activeSettings,manualChecks,saveManualCheck,manualMessage,schedule}}/></div></div></>
 }

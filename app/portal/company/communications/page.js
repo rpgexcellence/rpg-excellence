@@ -4,7 +4,7 @@ import {regulatoryAlertSummary,regulatoryPilot} from "../../../../lib/aviation-r
 import RegulatorySetup from "./RegulatorySetup";
 import {MANUAL_EVENT_PREFIX,MANUAL_EVENTS,validateManualCheck} from "../../../../lib/aviation-global-frameworks.mjs";
 import {CADENCE_EVENT,validateCadence,cadenceForRow} from "../../../../lib/aviation-regulatory-cadence.mjs";
-import {events,resolve} from '../../../../lib/communication-model.mjs';
+import {events,resolve,labels} from '../../../../lib/communication-model.mjs';
 import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import css from './setup.module.css';
@@ -55,7 +55,12 @@ async function save(fd){
  let settings;
  if(key===REGULATORY_EVENT){
   if(!await regulatoryPilot(db,org))throw Error('Regulatory notification pilot is not available for this organisation');
-  try{settings=validateScope({authorities:fd.getAll('authorities'),topics:fd.getAll('topics'),coverageByAuthority:JSON.parse(String(fd.get('coverage_json')||'null'))})}catch{redirect(url+'&msg=scope')}
+  // Pausing must work even when the screen contains an incomplete unsaved draft.
+  if(state==='paused'){
+   const active=await read(db.from('communication_rules').select('state,settings').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).neq('state','draft').gt('revision',0).order('revision',{ascending:false}).limit(1).maybeSingle());
+   if(active?.state!=='active')redirect(url+'&msg=conflict');
+   settings=active.settings;
+  }else try{settings=validateScope({authorities:fd.getAll('authorities'),topics:fd.getAll('topics'),coverageByAuthority:JSON.parse(String(fd.get('coverage_json')||'null'))})}catch{redirect(url+'&msg=scope')}
   if(state==='active'){
    const health=await regulatoryAlertSummary(db,org);
    if(!health.available||recipients(people,site).missing.length)redirect(url+'&msg=coverage');
@@ -86,9 +91,10 @@ export default async function Page({searchParams}){
  const live=await read(db.from('communication_rules').select('state,revision,settings').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).neq('state','draft').order('revision',{ascending:false}).limit(1));
  const eligiblePeople=people.filter(p=>events[key][0]!==2||p.secure);
  const slots=new Map();
- const coverage=Object.fromEntries(events[key][2].map(i=>[i,resolve([i],eligiblePeople,site).people.map(p=>{
-   if(!slots.has(p.email))slots.set(p.email,slots.size);
-   return slots.get(p.email);
+ const regulatoryPlan=key===REGULATORY_EVENT?recipients(eligiblePeople,site):null;
+ const coverage=Object.fromEntries(events[key][2].map(i=>[i,(regulatoryPlan?regulatoryPlan.people.filter(p=>p.matched.includes(labels[i])):resolve([i],eligiblePeople,site).people).map(p=>{
+   const identity=regulatoryPlan?p.user:p.email;if(!slots.has(identity))slots.set(identity,slots.size);
+   return slots.get(identity);
  })]));
  const summary=key===REGULATORY_EVENT?await regulatoryAlertSummary(db,org):null;
  let schedule=null,manualChecks=[];
