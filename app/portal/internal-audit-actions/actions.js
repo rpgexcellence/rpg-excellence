@@ -9,8 +9,10 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "../../../lib/supabase/admin";
 import { createClient } from "../../../lib/supabase/server";
 
+import { getWorkspaceModuleAccess, requireSelectedCompanyWorkspace } from "../../../lib/company-workspace";
+import { nonconformityWorkspaceSubscription } from "../../../lib/company-nonconformity-access";
 import { getOrganizationAccess } from "../../../lib/organization-access";
-import { getUserSubscription, hasPlanAccess } from "../../../lib/subscription";
+import { hasPlanAccess } from "../../../lib/subscription";
 import { buildNonconformityAnalytics, buildNonconformityExecutiveBrief, nonconformityDate, buildAuditFieldworkScope, readCompleteAuditRows, parseAuditClauseScope, auditClauseMatches } from "../../../lib/nonconformity-reporting.mjs";
 
 const clean = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
@@ -25,6 +27,7 @@ export async function createManualNonconformity(formData) {
   const { data: { user } } = await client.auth.getUser();
   if (!user) redirect("/portal/login?next=/portal/internal-audit-actions?raise=1");
 
+  if ((await requireSelectedCompanyWorkspace("/portal/internal-audit-actions"))?.secondary) redirect("/portal/internal-audit-actions/new");
   const findingType = clean(formData.get("finding_type"));
   const sourceCategory = clean(formData.get("source_category"));
   const title = clean(formData.get("title"));
@@ -107,11 +110,15 @@ export async function submitPortalAuditAction(formData) {
   const { data: { user } } = await client.auth.getUser();
   if (!user) redirect("/portal/login?next=/portal/internal-audit-actions");
   const admin = createAdminClient();
+  const selectedCompany = await requireSelectedCompanyWorkspace("/portal/internal-audit-actions");
+  const scope = selectedCompany?.secondary ? (await ncContext()).organization.id : null;
   const { data: access, error } = await admin.from("internal_audit_action_access").select("*")
     .eq("id", accessId).eq("assignee_user_id", user.id).maybeSingle();
   if (error || !access) throw new Error(error?.message || "Assigned action not found.");
-  const {data:controlledFinding,error:findingReadError}=await admin.from("internal_audit_findings").select("id,status,closure_verified")
-    .eq("id",access.finding_id).eq("owner_id",access.owner_id).maybeSingle();
+  let finding = admin.from("internal_audit_findings").select("id,status,closure_verified")
+    .eq("id",access.finding_id).eq("owner_id",access.owner_id);
+  if (scope) finding = finding.eq("organization_id", scope);
+  const {data:controlledFinding,error:findingReadError}=await finding.maybeSingle();
   if(findingReadError||!controlledFinding)throw new Error("The controlled finding could not be checked. Refresh before submitting.");
   if(controlledFinding.status==="closed"||controlledFinding.closure_verified===true)throw new Error("This finding is closed. Its response cannot be changed by resubmitting the owner form.");
   if(!["assigned","acknowledged","in_progress","returned","submitted"].includes(access.status))throw new Error("This response is under controlled review. Ask the authorised reviewer to return it before making further changes.");
@@ -174,21 +181,30 @@ async function ncContext(level = 'view') {
   const client = await createClient();
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) throw ncFailure('authentication_required', 'Sign in again before accessing or submitting controlled NC records. Your device draft can be retained.');
-  const [access, subscription] = await Promise.all([
-    getOrganizationAccess('nonconformity', level), getUserSubscription(user.id),
-  ]);
-  if (!hasPlanAccess(subscription, 'professional')) throw ncFailure('plan_required', 'NC workspace access requires Professional access or an RPG platform-administrator entitlement.');
+  const access = await getWorkspaceModuleAccess('nonconformity', level, NC_ROOT);
   if (!access?.allowed || access.user?.id !== user.id || !access.organization?.id || !access.organization?.owner_id) {
     throw ncFailure('module_access_required', `Your current account does not have ${level} access to this company’s Nonconformity module.`);
   }
-  if (subscription?.access_source === 'organization_subscription' && subscription.organization_id !== access.organization.id) {
+  const subscription = await nonconformityWorkspaceSubscription(access);
+  if (!hasPlanAccess(subscription, 'professional')) throw ncFailure('plan_required', 'NC workspace access requires Professional access or an RPG platform-administrator entitlement.');
+  if (!access.switchedCompany && subscription?.access_source === 'organization_subscription' && subscription.organization_id !== access.organization.id) {
     throw ncFailure('organisation_mismatch', 'The subscription and authorised company do not match.');
   }
   return { client, user, organization: access.organization, ownerId: access.organization.owner_id, subscription,
-    isOwner: access.isOwner === true, accessLevel: access.level,
+    isOwner: access.isOwner === true && !access.switchedCompany, switchedCompany: access.switchedCompany, accessLevel: access.level,
     canCreate: ['contribute','review','approve','admin','owner'].includes(access.level),
     canReview: ['review','approve','admin','owner'].includes(access.level),
     canApprove: ['approve','admin','owner'].includes(access.level) };
+}
+async function requireSwitchedCapaGrant(ctx, minimum) {
+  if (!ctx.switchedCompany) return;
+  const access = await getWorkspaceModuleAccess('capa_8d', minimum, NC_ROOT);
+  const scopedGrant = access.permissions.some(permission =>
+    permission.module_key === 'capa_8d' && permission.scope_type === 'organisation',
+  );
+  if (!access.allowed || access.organization?.id !== ctx.organization.id || (!scopedGrant && !access.isOwner && !access.isCompanyAdministrator)) {
+    throw ncFailure('capa_module_access_required', 'The selected company must grant CAPA-8D access for this linked record or decision.');
+  }
 }
 async function requireNcAuditAccess(ctx, minimum = 'view') {
   const audit = await getOrganizationAccess('internal_audit', minimum);
@@ -717,6 +733,7 @@ async function ncManagementState(ctx,admin,findingId){
   const {data:finding,error}=await admin.from('internal_audit_findings').select('*').eq('id',findingId).eq('owner_id',ctx.ownerId).eq('organization_id',ctx.organization.id).maybeSingle();
   if(error)throw ncFailure('finding_unavailable','This finding could not be loaded completely.',true);
   if(!finding||!MANUAL_NC_TYPES.has(finding.finding_type))throw ncFailure('finding_unavailable','This controlled finding is unavailable in the authorised company. Legacy findings without a company assignment require administrator review.');
+  if(finding.linked_rca_case_id)await requireSwitchedCapaGrant(ctx,'view');
   const one=async(table,id)=>{if(!id)return null;let q=admin.from(table).select('*').eq('id',id).eq('owner_id',ctx.ownerId);if(['internal_audits','rca_cases'].includes(table))q=q.eq('organization_id',ctx.organization.id);const {data,error}=await q.maybeSingle();if(error||!data)throw ncFailure('linked_record_unavailable','A linked controlled record could not be checked. Refresh before continuing.',true);return data;};
   const [{data:access,error:accessError},audit,capa]=await Promise.all([
     admin.from('internal_audit_action_access').select('*').eq('finding_id',findingId).eq('owner_id',ctx.ownerId).maybeSingle(),one('internal_audits',finding.audit_id),one('rca_cases',finding.linked_rca_case_id),
@@ -763,7 +780,7 @@ export async function getNonconformityManagementRecord(findingId){
   }catch(error){return ncErrorResponse(error);}
 }
 export async function getNonconformityCapaOptions(){
-  try{const ctx=await ncContext('review');if(!ctx.canReview)throw ncFailure('module_access_required','Review access is required.');const admin=createAdminClient();return {ok:true,cases:await ncReadAll(()=>admin.from('rca_cases').select('id,case_reference,title,status,method').eq('owner_id',ctx.ownerId).eq('organization_id',ctx.organization.id).eq('method','8d'),'controlled CAPA linking options')};}catch(error){return ncErrorResponse(error);}
+  try{const ctx=await ncContext('review');if(!ctx.canReview)throw ncFailure('module_access_required','Review access is required.');await requireSwitchedCapaGrant(ctx,'view');const admin=createAdminClient();return {ok:true,cases:await ncReadAll(()=>admin.from('rca_cases').select('id,case_reference,title,status,method').eq('owner_id',ctx.ownerId).eq('organization_id',ctx.organization.id).eq('method','8d'),'controlled CAPA linking options')};}catch(error){return ncErrorResponse(error);}
 }
 async function ncPortalPersonId(admin,email){
   if(!email)return null;
@@ -778,6 +795,10 @@ export async function manageNonconformity(input){
     if((level==='contribute'&&!ctx.canCreate)||(level==='review'&&!ctx.canReview)||(level==='approve'&&!ctx.canApprove))throw ncFailure('module_access_required','Your current role cannot make this finding-management decision.');
     admin=createAdminClient();const replay=await ncManagementReplay(admin,ctx,request);if(replay)return replay;
     const state=await ncManagementState(ctx,admin,request.findingId),{finding:f,access,audit,capa}=state;
+    if (['start_capa', 'link_capa', 'review_response', 'verify_action', 'verify_finding'].includes(request.operation) ||
+        (request.operation === 'reopen' && capa?.status === 'closed')) {
+      await requireSwitchedCapaGrant(ctx, request.operation === 'start_capa' || request.operation === 'link_capa' ? 'contribute' : level);
+    }
     if(ncVersion(f.updated_at)!==request.expected)throw ncFailure('management_conflict','The finding changed. Refresh and review it before recording a decision.');
     if(ncLinkedVersion(state)!==request.linksDigest)throw ncFailure('management_conflict','A linked owner response, corrective action or evidence record changed. Refresh and review it before recording a decision.');
     if(audit?.status==='closed')throw ncFailure('audit_revision_required','The audit is closed. Use its controlled revision process before amending linked findings.');

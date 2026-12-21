@@ -5,6 +5,8 @@ import { resolveCompanyPersonDepartment } from "../../../../lib/company-person-d
 
 import crypto from "node:crypto";
 import { redirect } from "next/navigation";
+import { getWorkspaceModuleAccess } from "../../../../lib/company-workspace";
+import { canAdministerCompanyPeople } from "../../../../lib/people-workspace-access.mjs";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 import { createClient } from "../../../../lib/supabase/server";
 import {
@@ -38,80 +40,14 @@ const tokenHash = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
 
 export async function requirePeopleAdmin() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/portal/login?next=/portal/company/people");
-  }
-
-  const admin = createAdminClient();
-
-  const { data: owned } = await admin
-    .from("organizations")
-    .select("id,name,owner_id")
-    .eq("owner_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle();
-
-  if (owned) {
-    return {
-      user,
-      admin,
-      organization: owned,
-      actingAsSuperAdministrator: true,
-    };
-  }
-
-  const { data: person } = await admin
-    .from("organization_people")
-    .select("id,organization_id")
-    .eq("user_id", user.id)
-    .eq("account_status", "active")
-    .limit(1)
-    .maybeSingle();
-
-  if (!person) redirect("/portal");
-
-  const { data: authorization } = await admin
-    .from("organization_person_authorizations")
-    .select("id,expires_at")
-    .eq("person_id", person.id)
-    .eq("function_key", "company_administrator")
-    .eq("status", "authorised")
-    .maybeSingle();
-
-  const { data: access } = await admin
-    .from("organization_person_permissions")
-    .select("id")
-    .eq("person_id", person.id)
-    .eq("module_key", "people_access")
-    .eq("access_level", "admin")
-    .maybeSingle();
-
-  const expired =
-    authorization?.expires_at &&
-    authorization.expires_at <
-      new Date().toISOString().slice(0, 10);
-
-  if (!authorization || !access || expired) {
-    redirect("/portal");
-  }
-
-  const { data: organization } = await admin
-    .from("organizations")
-    .select("id,name,owner_id")
-    .eq("id", person.organization_id)
-    .single();
-
+  const destination = "/portal/company/people";
+  const access = await getWorkspaceModuleAccess("people_access", "admin", destination);
+  if (!access.user) redirect("/portal/login?next=" + encodeURIComponent(destination));
+  if (!canAdministerCompanyPeople(access)) redirect("/portal/my-access?error=access");
   return {
-    user,
-    admin,
-    organization,
+    user: access.user,
+    admin: createAdminClient(),
+    organization: access.organization,
     actingAsSuperAdministrator: true,
   };
 }
@@ -126,6 +62,10 @@ export async function createPersonInvitation(
     organization,
     actingAsSuperAdministrator,
   } = await requirePeopleAdmin();
+
+  if (formData.get("organization_id") !== organization.id) {
+    return { error: "Your workspace changed. Reopen the person form in the selected company." };
+  }
 
   const firstName = clean(formData.get("first_name"), 100);
   const lastName = clean(formData.get("last_name"), 100);
