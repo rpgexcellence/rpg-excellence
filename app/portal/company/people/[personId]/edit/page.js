@@ -42,7 +42,7 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
   const permissions = permissionsResult.data || [];
   const authorizationByKey = new Map(authorizations.map((item) => [item.function_key, item]));
   const permissionByKey = new Map(permissions.map((item) => [item.module_key, item]));
-  const pilot=(await getPortalAccess(user)).platformAdministrator;
+  const pilot=(await getPortalAccess(user)).aerospaceHub;
   const editingSelf = person.user_id === user.id;
   const errorMessages = {
     identity: "Enter a valid name and email address.",

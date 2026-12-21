@@ -94,7 +94,7 @@ export default function Occurrence({data,rows,test,go,onRefresh}){
  return <div className={c.page}>
  <header className={c.hero}><div><span>RPG EXCELLENCE / AEROSPACE, AVIATION &amp; DEFENCE</span><h1>Aviation Occurrence Control Centre</h1><p>Report, assess, notify, investigate and close aviation occurrences.</p></div><nav>
  <button onClick={()=>{setFilters({...empty,mine:true});setTab(tabs[0])}} disabled={!available}>My tasks</button>
- <button onClick={()=>exportReport(["RPG Excellence · Aviation occurrence register",test?"READ-ONLY DEMONSTRATION":"Administrator pilot · "+data.name,"Scope: "+scope+" · "+day+" UTC","Filtered authorised records · submission shown as recorded, not independently verified",...ordered.map(r=>[r.reference,r.title,pretty(r.occurrence?.risk),r.occurrence?.authority,occurrenceState(r,now).status,stageOf(r),fmt(r.occurrence?.deadline)].join(" | "))],day,scope)} disabled={!available}>Export register</button>
+ <button onClick={()=>exportReport(["RPG Excellence · Aviation occurrence register",test?"READ-ONLY DEMONSTRATION":"Live owner portfolio · "+data.name,"Scope: "+scope+" · "+day+" UTC","Filtered authorised records · submission shown as recorded, not independently verified",...ordered.map(r=>[r.reference,r.title,pretty(r.occurrence?.risk),r.occurrence?.authority,occurrenceState(r,now).status,stageOf(r),fmt(r.occurrence?.deadline)].join(" | "))],day,scope)} disabled={!available}>Export register</button>
  <button onClick={()=>setView("management")}>Management view</button>
  <Link href={test?"?workspace=5":"?mode=test&workspace=5"}>{test?"Live records":"Test records"}</Link><button type="button" onClick={()=>go(-1)}>Aerospace Hub</button>
  </nav></header>

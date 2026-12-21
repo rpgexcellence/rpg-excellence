@@ -54,7 +54,7 @@ async function save(fd){
  const url=root+'?site='+site.id+'&event='+key;
  let settings;
  if(key===REGULATORY_EVENT){
-  if(!await regulatoryPilot(db,org))throw Error('Regulatory notification pilot is not available for this organisation');
+  if(!await regulatoryPilot(db,org))throw Error('Regulatory monitoring is not available under this organisation's subscription');
   // Pausing must work even when the screen contains an incomplete unsaved draft.
   if(state==='paused'){
    const active=await read(db.from('communication_rules').select('state,settings').eq('organization_id',org).eq('site_id',site.id).eq('event_key',key).neq('state','draft').gt('revision',0).order('revision',{ascending:false}).limit(1).maybeSingle());

@@ -99,7 +99,7 @@ const personnel=new Map((peopleData?.people||[]).map(p=>[p.id,p]));
 const duePersonnel=(peopleData?.authorizations||[]).filter(a=>classify(a,personnel.get(a.person_id),personnelToday)==="current"&&due(a,personnelToday));
 const [columns,setColumns]=useState({}),[picker,setPicker]=useState(null);
 const back=<button style={button} onClick={()=>go(-1)}>← Aerospace Hub</button>;
-if(!test&&active===3)return <div style={{padding:"18px 3% 60px",background:"#edf3f8"}}>{back}<header className={s.hero+" "+art.banner} style={scene("engine")}><div><span>Aerospace · Regulatory Compliance Intelligence</span><h1>Expositions &amp; Manuals</h1><p>Approval scope, signed commitments and staff access · Admin pilot</p></div></header><Expositions data={snapshot?.active===3?snapshot:null} go={go} refresh={()=>refresh(x=>x+1)}/></div>;
+if(!test&&active===3)return <div style={{padding:"18px 3% 60px",background:"#edf3f8"}}>{back}<header className={s.hero+" "+art.banner} style={scene("engine")}><div><span>Aerospace · Regulatory Compliance Intelligence</span><h1>Expositions &amp; Manuals</h1><p>Approval scope, signed commitments and staff access</p></div></header><Expositions data={snapshot?.active===3?snapshot:null} go={go} refresh={()=>refresh(x=>x+1)}/></div>;
 if(!test&&active===7)return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"}}>{back}<header className={s.hero+" "+art.banner} style={scene(imagery[active])}><div><span>AEROSPACE · PERSONNEL ASSURANCE</span><h1>People &amp; Authorisations</h1><p>Review appointments, competence and coverage across aviation, aerospace and defence.</p></div></header>
 {peopleData?<Personnel data={peopleData} refresh={async()=>setPeopleData(await getAviationPeopleSnapshot())}/>:<p role="status">{peopleError?"Personnel records unavailable":"Loading personnel records…"}</p>}</div>;
 const selectedAudits=(auditData?.audits||[]).filter(a=>active===-1||!statuses.length||statuses.includes(a.status)).filter(a=>profile==="Integrated"||(a.internal_audit_selected_standards||[]).some(x=>{return matchesFramework(x.internal_audit_standard_catalogue?.display_name,profile);}));
@@ -177,7 +177,7 @@ function register(list,compact=false){
 }
 return <div className={s.boardPage+" "+art.hub} style={{padding:"20px 24px 60px"}}>
 <header className={s.hero+" "+art.banner} style={scene(imagery[active])}>
-<div><span>Aerospace, Aviation &amp; Defence · {test?"Read-only test data · 14 Dec 2026 UTC":"Admin pilot · Live records"}</span>
+<div><span>Aerospace, Aviation &amp; Defence · {test?"Read-only test data · 14 Dec 2026 UTC":"Live records"}</span>
 <h1>{modules[active]||"Accountable Manager Dashboard"}</h1>
 <p>{data?.name} · {data?.today||"Current portfolio"} · Owner organisation</p>
 <nav><a href={test?"?workspace=-1":"?mode=test"}>{test?"Return to live dashboard":"View test records"}</a>{!dashboard&&back}{active===0&&!test&&<button style={button} onClick={()=>go(3)}>Expositions &amp; Manuals →</button>}</nav></div></header>
