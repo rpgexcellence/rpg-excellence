@@ -133,7 +133,7 @@ await assert.rejects(save(author,null,U(2005),{...combinedPayload,reviews:[]},tr
 await assert.rejects(save(author,null,U(2006),{...combinedPayload,file_sha256:''},true),/valid digest/);
 assert.equal(await save(author,null,genericRequest,combinedPayload,true),generic);
 await assert.rejects(cmd(author,generic,'release'),/approved revision/);
-await assert.rejects(cmd(author,generic,'confirm',{role:'combined',comments:'Unauthorised self review',review_attestation:'yes'}),/assigned independent/);
+await assert.rejects(cmd(author,generic,'confirm',{role:'combined',comments:'Unauthorised self review',review_attestation:'yes'}),/independent assigned user|assigned independent/);
 await assert.rejects(cmd(foreignUser,generic,'confirm',{role:'combined',comments:'Other company',review_attestation:'yes'}),/access denied|unavailable/i);
 await assert.rejects(cmd(outsider,generic,'confirm',{role:'combined',comments:'Unassigned',review_attestation:'yes'}),/unavailable|assigned|access denied/i);
 await assert.rejects(cmd(verifier,generic,'confirm',{role:'combined',comments:'No attestation'}),/independent competence/);
