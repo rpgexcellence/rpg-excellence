@@ -13,9 +13,10 @@ export function linkedSnapshot(rows,doc,authority){
 const nonempty=x=>typeof x==="string"&&x.trim().length>0;
 const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 export function independentReviewConfirmed(reviews){
- const complete=reviews.every(r=>r.decision==="confirmed"&&r.decided_by&&r.decided_at&&r.accepted_at);
- const combined=reviews.length===1&&reviews[0].role==="combined";
- const separate=reviews.some(r=>r.role==="verifier")&&reviews.some(r=>r.role==="approver")&&reviews.every(r=>["verifier","approver"].includes(r.role))&&new Set(reviews.map(r=>r.decided_by)).size===reviews.length;
+ const complete=reviews.every(r=>r.decision==="confirmed"&&r.decided_by&&r.decided_at&&r.accepted_at)&&new Set(reviews.map(r=>r.decided_by)).size===reviews.length;
+ const independent=reviews.filter(r=>r.role!=="additional_approver");
+ const combined=independent.length>0&&independent.every(r=>r.role==="combined");
+ const separate=independent.some(r=>r.role==="verifier")&&independent.some(r=>r.role==="approver")&&independent.every(r=>["verifier","approver"].includes(r.role));
  return complete&&(combined||separate);
 }
 export function releaseEvidence(input,evidence,doc,baseline,snapshot,reviews,today){
@@ -32,7 +33,7 @@ export function releaseEvidence(input,evidence,doc,baseline,snapshot,reviews,tod
  const submissionRef=String(input.submissionRef||"").trim().slice(0,600),submittedOn=String(input.submittedOn||""),dispositionOn=String(input.dispositionOn||""),signatureOn=String(input.signatureOn||""),independentReviewRef=String(input.independentReviewRef||"").trim().slice(0,600);
  if(!submissionRef||!independentReviewRef||!date(signatureOn)||!date(submittedOn)||!date(dispositionOn)||signatureOn>submittedOn||submittedOn>dispositionOn||dispositionOn>today||!date(evidence.effective)||evidence.effective<dispositionOn)throw Error("Record submission and disposition references, independent review evidence and chronological dates (signature ≤ submission ≤ disposition ≤ today; effective date ≥ disposition).");
  if(!["Authority approval recorded","Approved procedure applied"].includes(evidence.route)||!doc.previous_document_id&&evidence.route!=="Authority approval recorded")throw Error("Initial issues require documented competent authority approval. Only eligible amendments may use the approved procedure route.");
- if(!independentReviewConfirmed(reviews)||reviews.some(r=>!date(String(r.decided_at).slice(0,10))||String(r.decided_at).slice(0,10)>signatureOn))throw Error("Independent DMS decisions must be confirmed by a single combined reviewer or distinct authenticated reviewers.");
+ if(!independentReviewConfirmed(reviews)||reviews.some(r=>!date(String(r.decided_at).slice(0,10))||String(r.decided_at).slice(0,10)>signatureOn))throw Error("All required independent and additional DMS decisions must be confirmed by distinct authenticated users.");
  if(input.approvedFileConfirmed!=="yes")throw Error("Confirm the attached DMS PDF is the exact authority-approved or correctly notified operational revision, not the RPG working-draft PDF.");
  if(input.customerResponsibility!=="yes")throw Error("Confirm customer responsibility for applicability, detailed regulatory coverage, validation and evidence.");
  return {version:1,draftId:snapshot.draft_id,snapshotNo:snapshot.snapshot_no,templateId:t.templateId,baseline:baseline.id,submissionRef,signatureOn,submittedOn,dispositionOn,independentReviewRef,approvedFileConfirmed:true,customerResponsibility:true,reviewDecisions:reviews.map(r=>({id:r.id,role:r.role,decidedBy:r.decided_by,decidedAt:r.decided_at})).sort((a,b)=>a.id.localeCompare(b.id)),route:evidence.route};

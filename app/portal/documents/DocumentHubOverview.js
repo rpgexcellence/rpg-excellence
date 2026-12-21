@@ -29,7 +29,7 @@ const segments = [
 
 export function awaitingDocumentApproval(document, assignments) {
   if (document.status !== 'in_review') return false;
-  if(assignments.some(row => row.role === 'combined' && !row.decision)) return true;
+  if(assignments.some(row => ['combined','additional_approver'].includes(row.role) && !row.decision)) return true;
   const verifiers = assignments.filter(row => row.role === 'verifier');
   return verifiers.length > 0 && verifiers.every(row => row.decision === 'confirmed' && row.accepted_at)
     && assignments.some(row => row.role === 'approver' && !row.decision);

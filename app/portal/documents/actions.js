@@ -17,7 +17,7 @@ export async function documentCommand(form) {
     const {data:d,error}=await client.from('company_documents').select('id,status').eq('id',id).eq('organization_id',organization.id).maybeSingle();
     if(error||!d||d.status!=='draft') throw new Error('The draft is unavailable.');
     for(const k of ['title','document_type','standard','description','owner_person_id','change_reason','change_impact','distribution','due_date','review_date']) payload[k]=text(form,k);
-    payload.reviews=[...form.getAll('verifiers').map(person_id=>({person_id,role:'verifier'})),...form.getAll('approvers').map(person_id=>({person_id,role:'approver'})),...form.getAll('combined_reviewers').filter(Boolean).map(person_id=>({person_id,role:'combined'}))];
+    payload.reviews=[...form.getAll('verifiers').map(person_id=>({person_id,role:'verifier'})),...form.getAll('approvers').map(person_id=>({person_id,role:'approver'})),...form.getAll('combined_reviewers').filter(Boolean).map(person_id=>({person_id,role:'combined'})),...form.getAll('additional_approvers').filter(Boolean).map(person_id=>({person_id,role:'additional_approver'}))];
     payload.recipients=form.getAll('recipients');
     const file=form.get('file');
     if(file?.size) {
