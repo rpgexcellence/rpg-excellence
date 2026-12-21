@@ -4,7 +4,7 @@ import Link from "next/link";
 import {getAuthoringWorkspace,openAuthoringDraft,saveAuthoringDraft} from "../exposition-builder-actions";
 import {templateFor,emptyChapter,chapterState,draftProgress,chapterValidated,validationProgress,upgradeDraft} from "../exposition-builder-model.mjs";
 import {COVER_FIELDS,coverMissing,coverValidated,emptyCover} from "../exposition-cover-model.mjs";
-import {draftHtml,generateDraftPdf} from "../exposition-builder-export.mjs";
+import {draftHtml,generateDraftPdf,generateControlledReviewPdf,canExportControlledReview} from "../exposition-builder-export.mjs";
 import styles from "./builder.module.css";
 
 const start=(authority="UK CAA",kind="MOE")=>({authority,kind,templateId:templateFor(authority,kind).templateId,title:kind==="MOE"?"Maintenance Organisation Exposition":"Production Organisation Exposition",number:"",issue:"1",revision:"0",linkedDoc:null,requiredAuthorities:[authority],change:"Initial working draft",cover:emptyCover(),chapters:{}});
@@ -17,6 +17,7 @@ export default function AuthoringPage(){
  const template=form&&templateFor(form.authority,form.kind,form.templateId),progress=template&&draftProgress(template,form.chapters),active=template?.chapters.find(c=>c.id===chapter)||template?.chapters[0],v=active?(form.chapters[active.id]||emptyChapter()):null;
  const validation=template&&validationProgress(template,form.chapters);
  const historical=!!saved&&hist.length>0&&saved.snapshot_no!==hist[0].snapshot_no;
+ const controlledReviewReady=!!(saved&&!historical&&!dirty&&canExportControlledReview(saved)&&workspace?.documents.some(d=>d.id===saved.linked_doc&&d.document_number===saved.document_number&&d.revision===saved.revision&&d.kind===saved.kind));
  const outdated=!!form&&form.templateId!==templateFor(form.authority,form.kind)?.templateId,locked=historical||outdated,cover=form?.cover||emptyCover();
  function upgrade(){if(historical||busy||!outdated)return;F(f=>upgradeDraft(f));D(true);tell("Current template prepared. Save the new working snapshot before recording validation; previous snapshots are preserved.")}
  function updateCover(key,val){F(f=>({...f,cover:{...emptyCover(),...f.cover,[key]:val,...(key==="validated"?{}:{validated:false})},...(key==="validated"?{}:{chapters:Object.fromEntries(Object.entries(f.chapters).map(([id,c])=>[id,{...c,customerValidated:false}]))})}));D(true)}
@@ -38,7 +39,16 @@ export default function AuthoringPage(){
  async function exportPdf(){if(!saved||dirty||busy)return;B(true);tell("Generating the saved draft PDF…");try{
   const out=await generateDraftPdf(saved,workspace.name);dl(out.bytes,"application/pdf",filename()+".pdf");tell("Draft PDF exported: "+out.pageCount+" pages, with generated contents and a page register covering every page.");
  }catch(e){tell("PDF export failed. "+String(e.message||"Use the HTML export for Unicode text."),true)}finally{B(false)}}
- function filename(){return (saved.document_number+"-rev-"+saved.revision+"-"+saved.authority+"-snapshot-"+saved.snapshot_no+"-DRAFT").replace(/[^\w.-]+/g,"_")}
+ async function exportControlledReview(){
+  if(!controlledReviewReady||busy)return;B(true);tell("Checking the current saved snapshot and DMS draft…");
+  try{
+   const [current,index]=await Promise.all([openAuthoringDraft(saved.draft_id),getAuthoringWorkspace()]);
+   if(current.snapshot.snapshot_no!==saved.snapshot_no||!canExportControlledReview(current.snapshot)||!index.documents.some(d=>d.id===current.snapshot.linked_doc&&d.document_number===current.snapshot.document_number&&d.revision===current.snapshot.revision&&d.kind===current.snapshot.kind))throw Error("The linked DMS draft or latest validation has changed. Reopen the current authoring draft before exporting.");
+   const out=await generateControlledReviewPdf(current.snapshot,index.name);dl(out.bytes,"application/pdf",filename("CONTROLLED-REVIEW")+".pdf");
+   tell("Controlled review copy exported: "+out.pageCount+" pages. Upload the exact file to the linked DMS draft. Independent review, signature, applicable authority disposition and controlled release remain required.");
+  }catch(e){tell("Controlled review export failed. "+String(e.message||"Reopen the current draft."),true)}finally{B(false)}
+ }
+ function filename(suffix="DRAFT"){return (saved.document_number+"-rev-"+saved.revision+"-"+saved.authority+"-snapshot-"+saved.snapshot_no+"-"+suffix).replace(/[^\w.-]+/g,"_")}
  function exportHtml(){if(!saved||dirty||busy)return;try{dl(draftHtml(saved,workspace.name),"text/html;charset=utf-8",filename()+".html");tell("Unicode HTML draft exported. The PDF is required for the generated page register.")}catch(e){tell(e.message,true)}}
  const navChapters=template?.chapters.filter(c=>[c.id,c.title,...c.clauses].join(" ").toLowerCase().includes(filter.trim().toLowerCase())&&(statusFilter==="all"||(statusFilter==="awaiting-validation"?!chapterValidated(form.chapters[c.id]):chapterState(form.chapters[c.id])===statusFilter)))||[];
  return <main className={styles.shell}>
@@ -90,8 +100,8 @@ export default function AuthoringPage(){
  <small>Editing a chapter or changing the document identity clears the customer validation for the affected content.</small></div>
  <div className={styles.pager}><button disabled={template.chapters[0].id===active.id} onClick={()=>C(template.chapters[template.chapters.indexOf(active)-1].id)}>← Previous</button><button disabled={template.chapters.at(-1).id===active.id} onClick={()=>C(template.chapters[template.chapters.indexOf(active)+1].id)}>Next →</button></div>
  </article></section>
- <section className={styles.release}><div><h2>Draft snapshot &amp; export</h2><p>Save an immutable working snapshot before export. PDF includes its actual contents and draft page register. Export does not establish an effective issue, release or regulator approval.</p><p><b>Release pathway:</b> customer validation → DMS independent verification and internal approval (one combined reviewer or separate roles) → signed Accountable Manager evidence → submit to the applicable authority (both for dual scope) → record approval or authorised amendment disposition in Expositions &amp; Manuals → DMS controlled release. Submission is performed by the customer.</p>{dirty&&<small>Unsaved changes: save before export.</small>}{historical&&<small>Historical snapshot is read-only. Reopen the latest to edit.</small>}</div>
- <div className={styles.buttons}><button className={styles.primary} disabled={busy||locked||!dirty} onClick={save}>{busy?"Working…":"Save draft snapshot"}</button><button disabled={busy||!saved||dirty} onClick={exportPdf}>Export draft PDF</button><button disabled={busy||!saved||dirty} onClick={exportHtml}>Export Unicode HTML</button></div></section>
+ <section className={styles.release}><div><h2>Draft snapshot &amp; export</h2><p>Save an immutable working snapshot before export. PDF includes its actual contents and draft page register. Export does not establish an effective issue, release or regulator approval.</p><p><b>Controlled review copy:</b> available only for the latest saved linked draft with every chapter and the cover customer-validated. It has a release-status warning on each page, not an approval stamp. Complete the detailed clause evidence review, obtain required signatures and submit the exact controlled revision to the applicable authority. If the file changes, re-establish the applicable file-specific review and release evidence.</p><p><b>Release pathway:</b> customer validation → DMS independent verification and internal approval (one combined reviewer or separate roles) → signed Accountable Manager evidence → submit to the applicable authority (both for dual scope) → record approval or authorised amendment disposition in Expositions &amp; Manuals → DMS controlled release. Submission is performed by the customer.</p>{dirty&&<small>Unsaved changes: save before export.</small>}{historical&&<small>Historical snapshot is read-only. Reopen the latest to edit.</small>}</div>
+ <div className={styles.buttons}><button className={styles.primary} disabled={busy||locked||!dirty} onClick={save}>{busy?"Working…":"Save draft snapshot"}</button><button disabled={busy||!saved||dirty} onClick={exportPdf}>Export draft PDF</button><button disabled={busy||!controlledReviewReady} onClick={exportControlledReview}>Export controlled review PDF</button><button disabled={busy||!saved||dirty} onClick={exportHtml}>Export Unicode HTML</button></div></section>
  {hist.length>0&&<section className={styles.register}><h2>Snapshot history</h2><p>Recorded drafting changes, not regulatory approval history.</p><div className={styles.scroll}><table><thead><tr><th>Snapshot</th><th>Revision</th><th>Saved UTC</th><th>Change summary</th><th></th></tr></thead><tbody>{hist.map(h=><tr key={h.snapshot_no}><td>{h.snapshot_no}</td><td>{h.revision}</td><td>{h.created_at}</td><td>{h.change_summary}</td><td><button disabled={busy} onClick={()=>open(saved.draft_id,h.snapshot_no)}>{saved.snapshot_no===h.snapshot_no?"Viewing":"Open"}</button></td></tr>)}</tbody></table></div></section>}
  </div>}</>}
  </main>

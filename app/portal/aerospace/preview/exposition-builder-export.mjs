@@ -1,4 +1,4 @@
-import {templateFor,chapterState,draftProgress,chapterValidated,validationProgress} from "./exposition-builder-model.mjs";
+import {templateFor,chapterState,draftProgress,chapterValidated,validationProgress,validUuid} from "./exposition-builder-model.mjs";
 
 import {coverValidated,emptyCover} from "./exposition-cover-model.mjs";
 
@@ -27,11 +27,23 @@ function ensure(snapshot){
  if(!data||!t||data.templateId!==t.templateId||!snapshot.snapshot_no||!snapshot.created_at)throw Error("Save a current-template draft snapshot before exporting.");
  return {data,t};
 }
-export function planDraftPages(snapshot,measure){
+// A review copy is an immutable candidate, never an approval or release.
+export function canExportControlledReview(snapshot){
+ const d=snapshot?.payload,t=templateFor(d?.authority,d?.kind);
+ return !!(t&&validUuid(snapshot.draft_id)&&Number.isSafeInteger(snapshot.snapshot_no)&&snapshot.snapshot_no>0&&snapshot.created_at&&
+  snapshot.template_id===t.templateId&&d.templateId===t.templateId&&snapshot.authority===d.authority&&snapshot.kind===d.kind&&
+  snapshot.document_number===d.number&&snapshot.revision===d.revision&&validUuid(snapshot.linked_doc)&&d.linkedDoc===snapshot.linked_doc&&
+  d.validationComplete===true&&coverValidated(d.cover)&&validationProgress(t,d.chapters).outstanding===0);
+}
+export function planDraftPages(snapshot,measure,{controlledReview=false}={}){
+ if(controlledReview&&!canExportControlledReview(snapshot))throw Error("A linked, current-template, fully customer-validated saved snapshot is required for a controlled review copy.");
  const {data,t}=ensure(snapshot),body=[],modern=t.templateId.endsWith("-author-v2"),rowsPerPage=modern?32:ROWS;
  for(const c of t.chapters){
   const v=data.chapters[c.id]||{},state=chapterState(v);
-  const text=[state==="proposed-na"?"PROPOSED NOT APPLICABLE - awaiting independent verification":state==="unwritten"?"NOT YET AUTHORED - complete before regulatory review":"WORKING DRAFT - not independently verified",chapterValidated(v)?"CUSTOMER VALIDATION RECORDED - independent review pending":"CUSTOMER VALIDATION NOT RECORDED", "",v.body||"", ...(v.references?["","Controlled references:",v.references]:[]),...(v.rationale?["","Applicability / assessment rationale:",v.rationale]:[])].join("\n");
+  const text=(controlledReview?[
+   state==="proposed-na"?"CUSTOMER-ASSESSED NOT APPLICABLE - see rationale":"CUSTOMER VALIDATION RECORDED",
+   "",v.body||"",...(v.references?["","Controlled references:",v.references]:[]),...(v.rationale?["","Applicability / assessment rationale:",v.rationale]:[])
+  ]:[state==="proposed-na"?"PROPOSED NOT APPLICABLE - awaiting independent verification":state==="unwritten"?"NOT YET AUTHORED - complete before regulatory review":"WORKING DRAFT - not independently verified",chapterValidated(v)?"CUSTOMER VALIDATION RECORDED - independent review pending":"CUSTOMER VALIDATION NOT RECORDED", "",v.body||"", ...(v.references?["","Controlled references:",v.references]:[]),...(v.rationale?["","Applicability / assessment rationale:",v.rationale]:[])]).join("\n");
   const pages=chunk(wrapLines(text,BODY_WIDTH,measure),modern?39:LINES);
   pages.forEach((lines,i)=>body.push({type:"chapter",label:c.id+" "+c.title,chapter:c.id,continuation:i>0,lines,clauses:c.clauses}));
  }
@@ -39,8 +51,9 @@ export function planDraftPages(snapshot,measure){
  let lepCount=1;
  while(Math.ceil((1+tocCount+lepCount+body.length)/rowsPerPage)!==lepCount){lepCount=Math.ceil((1+tocCount+lepCount+body.length)/rowsPerPage)}
  const firstBody=2+tocCount+lepCount;
- const toc=[{label:"0.1 Contents",page:2},{label:"0.2 Draft page register",page:2+tocCount},...t.chapters.map(c=>({label:c.id+" "+c.title,page:firstBody+body.findIndex(p=>p.chapter===c.id)}))];
- const head=[{type:"cover",label:"Cover"},...chunk(toc,rowsPerPage).map((rows,i)=>({type:"toc",label:"0.1 Contents"+(i?" (continued)":""),rows})),...Array.from({length:lepCount},(_,i)=>({type:"lep",label:"0.2 Draft page register"+(i?" (continued)":""),rows:[]}))];
+ const registerLabel=controlledReview?"0.2 Controlled page register":"0.2 Draft page register";
+ const toc=[{label:"0.1 Contents",page:2},{label:registerLabel,page:2+tocCount},...t.chapters.map(c=>({label:c.id+" "+c.title,page:firstBody+body.findIndex(p=>p.chapter===c.id)}))];
+ const head=[{type:"cover",label:"Cover"},...chunk(toc,rowsPerPage).map((rows,i)=>({type:"toc",label:"0.1 Contents"+(i?" (continued)":""),rows})),...Array.from({length:lepCount},(_,i)=>({type:"lep",label:registerLabel+(i?" (continued)":""),rows:[]}))];
  const pages=[...head,...body].map((p,i)=>({...p,page:i+1}));
  const register=pages.map(p=>({page:p.page,label:p.label,issue:data.issue,revision:data.revision,date:t.templateId.endsWith("-author-v2")?(data.cover?.revisionDate||"Not recorded"):snapshot.created_at.slice(0,10)}));
  const groups=chunk(register,rowsPerPage);pages.filter(p=>p.type==="lep").forEach((p,i)=>p.rows=groups[i]);
@@ -55,6 +68,14 @@ async function localFont(path){
 // The browser uses the pinned, same-origin, licensed fonts. An injected byte
 // pair lets the regression suite exercise the exact same exporter in Node.
 export async function generateDraftPdf(snapshot,orgName,{fontBytes}={}){
+ return generatePdf(snapshot,orgName,{fontBytes,controlledReview:false});
+}
+export async function generateControlledReviewPdf(snapshot,orgName,{fontBytes}={}){
+ if(!canExportControlledReview(snapshot))throw Error("A linked, current-template, fully customer-validated saved snapshot is required for a controlled review copy.");
+ return generatePdf(snapshot,orgName,{fontBytes,controlledReview:true});
+}
+async function generatePdf(snapshot,orgName,{fontBytes,controlledReview}){
+
  const [{PDFDocument,rgb},{default:fontkit}]=await Promise.all([import("pdf-lib"),import("@pdf-lib/fontkit")]);
  const {data,t}=ensure(snapshot);
  const [regularBytes,boldBytes]=fontBytes?[fontBytes.regular,fontBytes.bold]:await Promise.all([localFont(FONT_ASSETS.regular),localFont(FONT_ASSETS.bold)]);
@@ -78,7 +99,7 @@ export async function generateDraftPdf(snapshot,orgName,{fontBytes}={}){
  const navy=rgb(.045,.15,.26),teal=rgb(0,.39,.38),gray=rgb(.26,.35,.43),red=rgb(.62,.15,.12),light=rgb(.9,.94,.95);
  const size=10.5;
  const measure=s=>width(s,font,size);
- const plan=planDraftPages(snapshot,measure);
+ const plan=planDraftPages(snapshot,measure,{controlledReview});
  const draw=(p,s,x,y,fs=10,face=font,color=navy)=>{p.drawText(checkedText(s,face),{x,y,size:fs,font:face,color})};
  const wrapped=(p,s,x,y,fs=10,face=font,color=navy,maxWidth=BODY_WIDTH)=>{const lines=wrapLines(s,maxWidth,t=>width(t,face,fs));lines.forEach((l,i)=>draw(p,l,x,y-i*(fs+4),fs,face,color));return y-lines.length*(fs+4)};
  const fit=(p,s,x,y,fs,max,face=font,color=navy)=>{while(width(s,face,fs)>max&&fs>5.5)fs-=.25;if(width(s,face,fs)>max)throw Error("A header or index entry is too long for PDF export.");draw(p,s,x,y,fs,face,color)};
@@ -87,14 +108,14 @@ export async function generateDraftPdf(snapshot,orgName,{fontBytes}={}){
  const docName=data.kind==="MOE"?"Part-145 Maintenance Organisation Exposition":"Part-21 Subpart G Production Organisation Exposition";
  const refLabel=c.approvalState==="initial_application"?"Initial application reference (approval pending)":"Approval reference";
  const coverRows=[[docName,data.title],["Official organisation name",c.legalName],["Principal place of business",c.principalAddress],["Telephone",c.telephone],["Fax",c.fax],["Organisation contact email",c.email],[refLabel,c.approvalRef],["Controlled copy / distribution ID",c.copyNumber],["Identity evidence reference",c.evidence]];
- doc.setTitle(data.title+" - DRAFT");doc.setAuthor(String(modern?c.legalName||"Organisation not recorded":orgName||"RPG Excellence"));doc.setSubject("Unapproved exposition working draft");
+ doc.setTitle(data.title+(controlledReview?" - CONTROLLED REVIEW COPY":" - DRAFT"));doc.setAuthor(String(modern?c.legalName||"Organisation not recorded":orgName||"RPG Excellence"));doc.setSubject(controlledReview?"Controlled review copy; verify exact-file authority disposition and DMS release before use":"Unapproved exposition working draft");
  try{
  for(const x of plan.pages){
   const page=doc.addPage([PAGE_WIDTH,PAGE_HEIGHT]);
   page.drawRectangle({x:0,y:PAGE_HEIGHT-53,width:PAGE_WIDTH,height:53,color:navy});
   draw(page,"RPG EXCELLENCE  |  EXPOSITION AUTHORING",LEFT,PAGE_HEIGHT-(modern?21:33),10,bold,rgb(1,1,1));
   if(modern)fit(page,docName+" | "+data.title,LEFT,PAGE_HEIGHT-39,9,BODY_WIDTH,font,rgb(1,1,1));
-  draw(page,"WORKING DRAFT - NOT APPROVED",LEFT,763,10,bold,red);
+  draw(page,controlledReview?"CONTROLLED REVIEW COPY - VERIFY RELEASE STATUS":"WORKING DRAFT - NOT APPROVED",LEFT,763,10,bold,red);
   fit(page,data.number+"  |  "+data.authority+" "+data.kind,LEFT,744,10,BODY_WIDTH);
   if(modern){
    fit(page,display(c.legalName),LEFT,728,10,BODY_WIDTH,bold);
@@ -121,7 +142,7 @@ export async function generateDraftPdf(snapshot,orgName,{fontBytes}={}){
    const progress=draftProgress(t,data.chapters),validation=validationProgress(t,data.chapters);
    y=wrapped(page,progress.drafted+" / "+progress.total+" drafted | "+validation.validated+" / "+validation.total+" customer validated.",LEFT,y,10,bold)-4;
    y=wrapped(page,"Snapshot change: "+data.change,LEFT,y,9,font,gray)-4;
-   y=wrapped(page,"Working draft only. Verify scope, evidence and procedures; independently review and submit to the applicable authority. This is not an operational issue or approval.",LEFT,y,10,bold,red);
+   y=wrapped(page,controlledReview?"Verify the exact file, applicable authority disposition and current DMS release before operational use. Customer validation is recorded; this export does not establish independent approval, signature or regulatory acceptance.":"Working draft only. Verify scope, evidence and procedures; independently review and submit to the applicable authority. This is not an operational issue or approval.",LEFT,y,10,bold,red);
    if(y<124)throw Error("Cover cannot fit without clipping. Shorten references or use the Unicode HTML draft.");
   }else if(x.type==="cover"){
    let y=685;y=wrapped(page,data.title,LEFT,y,25,bold,navy)-15;
@@ -134,7 +155,7 @@ export async function generateDraftPdf(snapshot,orgName,{fontBytes}={}){
    y=wrapped(page,"This exported snapshot is an unapproved authoring record. The page register describes this generated PDF only. It is not an effective-date approval, signature, operational instruction or authority acceptance.",LEFT,y,11,bold,red);
    if(y<64)throw Error("The cover content cannot fit safely. Shorten the title or snapshot change summary, or use the Unicode HTML draft export.");
   }else if(x.type==="toc"||x.type==="lep"){
-   draw(page,x.type==="toc"?"0.1 Contents":"0.2 Draft page register",LEFT,701,19,bold);
+   draw(page,x.type==="toc"?"0.1 Contents":controlledReview?"0.2 Controlled page register":"0.2 Draft page register",LEFT,701,19,bold);
    const y0=677;draw(page,x.type==="toc"?"Chapter and title":"Page / section",LEFT,y0,9,bold);draw(page,x.type==="toc"?"Page":(modern?"Issue / Rev / Revision date":"Issue / Rev / Snapshot date"),x.type==="toc"?PAGE_WIDTH-RIGHT-35:PAGE_WIDTH-RIGHT-157,y0,9,bold);
    x.rows.forEach((r,i)=>{const y=y0-20-i*16;if(i%2===0)page.drawRectangle({x:LEFT-3,y:y-4,width:BODY_WIDTH+6,height:15,color:light});
     if(x.type==="toc"){fit(page,r.label,LEFT,y,9,BODY_WIDTH-50);draw(page,String(r.page),PAGE_WIDTH-RIGHT-27,y,9,bold)}
