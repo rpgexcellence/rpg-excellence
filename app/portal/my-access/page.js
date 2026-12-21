@@ -50,6 +50,11 @@ export default async function MyAccessPage({ searchParams }) {
   if (switched && context.isOwner && portal.workspaceGroups.includes("incidents") && !accessible.some(item => item.module_key === "incidents")) accessible.push({id:"company-incidents",module_key:"incidents",access_level:"owner"});
   if (switched && context.isOwner && portal.assetManagement && !accessible.some(item => item.module_key === "asset_management")) accessible.push({id:"company-assets",module_key:"asset_management",access_level:"owner"});
   if (portal.documentAccessLevel !== "none") accessible.push({id:"company-documents",module_key:"documents",access_level:portal.documentAccessLevel});
+  const pending = switched ? context.permissions.filter(item =>
+    item.access_level !== "none" &&
+    groupFor[item.module_key] &&
+    !portal.workspaceGroups.includes(groupFor[item.module_key]),
+  ) : [];
   return <main className="maPage"><style>{styles}</style><div className="maShell">
     <header className="maTop"><div><span>RPG EXCELLENCE · AUTHORISED USER</span><h1>Welcome, {person.first_name}</h1><p>{context.organization.name} · {person.position || "Company user"}</p></div><form action="/auth/signout" method="post"><button>Sign out</button></form></header>
     {query?.welcome && <div className="maWelcome"><b>Your company access is active.</b><span>A personalised welcome email has been sent and the activation is recorded in the access audit trail.</span></div>}
@@ -58,6 +63,11 @@ export default async function MyAccessPage({ searchParams }) {
     {portal.documentAccessLevel !== "none" && <CompanyDocumentTasks context={context}/>}
     <section className="maPanel"><header><div><small>AUTHORISED FUNCTIONS</small><h2>Your professional functions</h2></div><span>{activeFunctions.length} active</span></header><div className="maFunctions">{activeFunctions.length ? activeFunctions.map((item) => <article key={item.id}><ProfessionalFunctionIcon type={item.function_key} label={functionLabel(item.function_key)} size={70}/><b>{functionLabel(item.function_key)}</b><small>{item.expires_at ? `Authorised to ${item.expires_at}` : "Authorised"}</small></article>) : <p>No professional function is currently authorised.</p>}</div></section>
     {!switched && <SoaPersonalTasks/>}<section className="maPanel"><header><div><small>CONTROLLED PLATFORM ACCESS</small><h2>Your RPG workspaces</h2></div><span>{accessible.length} available</span></header><div className="maModules"><Link href="/portal/tasks"><div><b>My Tasks &amp; Approvals</b><p>Your assigned reviews, decisions and acknowledgements</p></div><span>Open →</span></Link>{accessible.map((item) => <Link href={routes[item.module_key] || "/portal/my-access"} key={item.id}><div><b>{moduleLabel(item.module_key)}</b><p>{accessLabel(item.access_level)}</p></div><span>Open →</span></Link>)}</div></section>
+    {pending.length > 0 && <section className="maPanel" aria-labelledby="other-company-grants">
+      <h2 id="other-company-grants">Other configured module grants</h2>
+      <p>These grants are recorded in People, Roles &amp; Access. The modules are currently unavailable in this workspace.</p>
+      <ul>{pending.map(item => <li key={item.id}>{moduleLabel(item.module_key)} · {accessLabel(item.access_level)}</li>)}</ul>
+    </section>}
     <p className="maFoot">Access and professional authorisation are controlled independently by your company administrator. Contact them if your responsibilities change.</p>
   </div></main>;
 }

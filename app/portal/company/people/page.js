@@ -3,13 +3,10 @@ import crypto from "node:crypto";
 import {personSiteLabel} from "../../../../lib/company-person-site.mjs";
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import QRCode from "qrcode";
-import { createAdminClient } from "../../../../lib/supabase/admin";
-import { createClient } from "../../../../lib/supabase/server";
 import { functionLabel } from "../../../../lib/people-access";
 import PeopleAccessForm from "./PeopleAccessForm";
-import { sendPasswordReset, suspendPerson } from "./actions";
+import { requirePeopleAdmin, sendPasswordReset, suspendPerson } from "./actions";
 import "./people-access-readable.css";
 import hub from "./people-register.module.css";
 import { filterFields, matchesStatus, peopleRegister, personName, registerHref, registerPath, statuses } from "./people-register.mjs";
@@ -19,25 +16,9 @@ export const dynamic = "force-dynamic";
 const hash = (value) => crypto.createHash("sha256").update(String(value || "")).digest("hex");
 const date = (value) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(value)) : "—";
 
-async function getAdminContext() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/portal/login?next=/portal/company/people");
-  const admin = createAdminClient();
-  const { data: owned } = await admin.from("organizations").select("id,name,owner_id").eq("owner_id", user.id).order("created_at").limit(1).maybeSingle();
-  if (owned) return { user, admin, organization: owned };
-  const { data: person } = await admin.from("organization_people").select("id,organization_id").eq("user_id", user.id).eq("account_status", "active").limit(1).maybeSingle();
-  if (!person) redirect("/portal");
-  const { data: authorization } = await admin.from("organization_person_authorizations").select("id,expires_at").eq("person_id", person.id).eq("function_key", "company_administrator").eq("status", "authorised").maybeSingle();
-  const { data: access } = await admin.from("organization_person_permissions").select("id").eq("person_id", person.id).eq("module_key", "people_access").eq("access_level", "admin").maybeSingle();
-  if (!authorization || !access || (authorization.expires_at && authorization.expires_at < new Date().toISOString().slice(0, 10))) redirect("/portal");
-  const { data: organization } = await admin.from("organizations").select("id,name,owner_id").eq("id", person.organization_id).single();
-  return { user, admin, organization };
-}
-
 export default async function PeopleAccessPage({ searchParams }) {
   const params = await searchParams;
-  const { user, admin, organization } = await getAdminContext();
+  const { user, admin, organization } = await requirePeopleAdmin();
   const {sites,departments} = await loadCompanyStructure(organization.id);
   const sitesById = new Map(sites.map(site => [site.id, site]));
   const departmentsById=new Map(departments.map(department=>[department.id,department]));
@@ -121,7 +102,7 @@ export default async function PeopleAccessPage({ searchParams }) {
         <h2 id="create-person-title">Create person or system user</h2>
         {people.length > 0 && <Link href={registerHref(baseQuery, "#people-register")}>Close form</Link>}
       </div>
-      <PeopleAccessForm people={people} sites={sites} departments={departments} companyName={organization.name}/>
+      <PeopleAccessForm organizationId={organization.id} people={people} sites={sites} departments={departments} companyName={organization.name}/>
     </section>}
     <section id="people-register" className={hub.register} aria-labelledby="people-register-title">
       <header className={hub.registerHeader}>

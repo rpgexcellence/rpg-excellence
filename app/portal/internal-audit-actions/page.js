@@ -1,7 +1,8 @@
 import {getPortalAccess} from '../../../lib/portal-access';
 import {createAdminClient as findingAdmin} from '../../../lib/supabase/admin';
 import { notFound, redirect } from "next/navigation";
-import { getOrganizationAccess, requireOrganizationAccess } from "../../../lib/organization-access";
+import { getWorkspaceModuleAccess } from "../../../lib/company-workspace";
+import { requireNonconformityWorkspace } from "../../../lib/company-nonconformity-access";
 import { ASSET_UUID, recordAssetAccess, recordPath, requireAssetRecord } from "../../../lib/asset-record";
 import WorkplaceInspectionsPage from "../health-safety/workplace-inspections/page";
 import { createClient } from "../../../lib/supabase/server";
@@ -23,17 +24,19 @@ export default async function NonconformityRegister({ searchParams, pageMode = n
     redirect(target + (params.size ? "?" + params.toString() : ""));
   }
   if (!pageMode && query?.source === "workplace_inspection") {
+    const inspection = await getWorkspaceModuleAccess("workplace_inspections", "view", "/portal/health-safety/workplace-inspections");
+    if (inspection.switchedCompany) redirect("/portal/health-safety/workplace-inspections?view=findings");
     return <WorkplaceInspectionsPage searchParams={query} central/>;
   }
   const client = await createClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user) redirect("/portal/login?next=/portal/internal-audit-actions");
-  const ncAccess=await requireOrganizationAccess("nonconformity", "view", "/portal/internal-audit-actions");
+  const ncAccess=await requireNonconformityWorkspace();
   // The snapshot also applies the subscription gate and company scope.
   // Failed reads never produce a misleading empty register or dashboard.
   const snapshot = await getNonconformityWorkspaceSnapshot(!pageMode);
   if (snapshot.currentUserId !== user.id) throw new Error("Your signed-in account changed. Refresh this page before opening a finding draft.");
-  const inspectionAccess = !pageMode ? await getOrganizationAccess("workplace_inspections", "view") : null;
+  const inspectionAccess = !pageMode ? await getWorkspaceModuleAccess("workplace_inspections", "view", "/portal/health-safety/workplace-inspections") : null;
   const showInspectionSource = inspectionAccess?.allowed && inspectionAccess.organization?.id === snapshot.organization.id &&
     inspectionAccess.user?.id === snapshot.currentUserId;
   const scope = { userId: snapshot.currentUserId, organizationId: snapshot.organization.id };

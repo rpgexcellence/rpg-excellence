@@ -17,7 +17,7 @@ import { createPersonInvitation } from "./actions";
 
 const initialState = { error: "" };
 
-export default function PeopleAccessForm({ people, sites = [], departments = [], companyName }) {
+export default function PeopleAccessForm({ organizationId, people, sites = [], departments = [], companyName }) {
   const [state, action, pending] = useActionState(
     createPersonInvitation,
     initialState
@@ -56,6 +56,7 @@ export default function PeopleAccessForm({ people, sites = [], departments = [],
 
   return (
     <form action={action} className="paForm">
+      <input type="hidden" name="organization_id" value={organizationId} />
       <p>Company: <strong>{companyName}</strong>. This profile will belong to the company you are administering.</p>
       <input
         type="hidden"

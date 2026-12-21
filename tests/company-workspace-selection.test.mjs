@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { canAdministerCompanyPeople } from '../lib/people-workspace-access.mjs';
 import {
   requestedWorkspace, workspaceCookie, workspaceDestination, workspaceEntry, workspaceOptions,
   workspaceRequestAllowed,
@@ -40,7 +41,7 @@ test('workspace preference is scoped to the current verified login session', () 
 
 test('secondary portal navigation keeps documents, tasks and security available', () => {
   assert.equal(workspaceDestination('/portal', true), '/portal');
-  assert.equal(workspaceDestination('/portal/company/people', true), '/portal');
+  assert.equal(workspaceDestination('/portal/company/people', true), '/portal/company/people');
   assert.equal(workspaceDestination('/portal/documents/item?tab=approval', true), '/portal/documents/item?tab=approval');
   assert.equal(workspaceDestination('/portal/company/people', false), '/portal/company/people');
   assert.equal(workspaceRequestAllowed('/portal/documents/item/download'), true);
@@ -50,7 +51,9 @@ test('secondary portal navigation keeps documents, tasks and security available'
   assert.equal(workspaceRequestAllowed('/portal/incidents/new'), true);
   assert.equal(workspaceRequestAllowed('/portal'), true);
   assert.equal(workspaceRequestAllowed('/portal/documents-other'), false);
-  assert.equal(workspaceRequestAllowed('/portal/company/people'), false);
+  assert.equal(workspaceRequestAllowed('/portal/internal-audit-actions/new'), true);
+  assert.equal(workspaceRequestAllowed('/portal/internal-audits'), false);
+  assert.equal(workspaceRequestAllowed('/portal/company/people'), true);
 });
 
 test('selected-company authority uses grants from that exact company and membership', async () => {
@@ -82,4 +85,33 @@ test('selected-company authority uses grants from that exact company and members
   assert.equal(accessModule.organizationModuleAccess(context, 'incidents', 'contribute').allowed, false);
   assert.equal(accessModule.organizationModuleAccess(context, 'people_access', 'admin').allowed, false);
   await assert.rejects(accessModule.loadOrganizationAuthority(store, user, {...invited, owner_id: 'different-owner'}, {...membership, account_status: 'suspended'}), /could not be verified/);
+});
+
+test('People administration requires the matching company role and organisation-wide grant', () => {
+  const person = { id: 'member' };
+  const grant = { person_id: person.id, organization_id: invited.id, module_key: 'people_access', access_level: 'admin', scope_type: 'organisation' };
+  const access = { person, user: { id: 'actor' }, organization: invited, isCompanyAdministrator: true };
+  assert.equal(canAdministerCompanyPeople({...access, permissions:[grant]}), true);
+  assert.equal(canAdministerCompanyPeople({...access, permissions:[{...grant, organization_id:primary.id}]}), false);
+  assert.equal(canAdministerCompanyPeople({...access, permissions:[{...grant, scope_type:'site'}]}), false);
+  assert.equal(canAdministerCompanyPeople({...access, isCompanyAdministrator:false, permissions:[grant]}), false);
+  assert.equal(canAdministerCompanyPeople({...access, permissions:[{...grant, person_id:'different-member'}]}), false);
+});
+
+test('Nonconformity uses the selected company plan and keeps narrow grants from opening the company register', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const code = await readFile(new URL('../lib/company-nonconformity-access.js', import.meta.url), 'utf8');
+  const load = new Function('getUserSubscription', code.replace(/^import .*;$/gm, '').replace(/^export /gm, '') +
+    '\nreturn nonconformityWorkspaceSubscription;');
+  const context = {
+    user: { id: 'actor' }, organization: { id: invited.id, owner_id: 'inviting-owner' },
+    switchedCompany: true, permissions: [{ module_key: 'nonconformity', scope_type: 'organisation', access_level: 'admin' }],
+  };
+  const valid = { plan: 'professional', access_source: 'direct_subscription' };
+  const currentPlan = load(async id => { assert.equal(id, 'inviting-owner'); return valid; });
+  const foreignPlan = load(async () => ({ ...valid, access_source: 'organization_subscription', subscriber_owner_id: 'other-owner' }));
+  assert.equal(await currentPlan(context), valid);
+  assert.equal(await foreignPlan(context), null);
+  assert.equal(await currentPlan({...context, permissions:[{...context.permissions[0], scope_type:'site'}]}), null);
+  assert.equal(await currentPlan({...context, permissions:[{...context.permissions[0], access_level:'none'}]}), null);
 });
