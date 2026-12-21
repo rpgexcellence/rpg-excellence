@@ -94,22 +94,23 @@ export default async function DocumentsPage({ searchParams }) {
   // This opt-in exposes only the pre-existing protected recovery workspace to
   // the two already-authorised RPG accounts. No new memberships or roles.
   let recoveryAvailable = false;
-  if (defaultOrganizationId !== RECOVERY_COMPANY_ID && RECOVERY_EMAILS.includes(String(user?.email || '').toLowerCase())) {
+  if (!context.secondaryWorkspace && defaultOrganizationId !== RECOVERY_COMPANY_ID && RECOVERY_EMAILS.includes(String(user?.email || '').toLowerCase())) {
     const [member, level] = await Promise.all([
       client.rpc('company_document_member', { p_org: RECOVERY_COMPANY_ID }),
       client.rpc('company_document_access_level', { p_org: RECOVERY_COMPANY_ID }),
     ]);
     recoveryAvailable = !member.error && !level.error && canChooseRecoveredDocumentWorkspace(user.email, member.data, level.data);
   }
-  const documentLinks = (table, key) => companyDocumentRows(client, table, 'document_id,' + key, query => query, ['document_id', key]);
+  const inCompany = query => query.eq('company_documents.organization_id', organization.id);
+  const documentLinks = (table, key) => companyDocumentRows(client, table, 'document_id,' + key + ',company_documents!inner(organization_id)', inCompany, ['document_id', key]);
   const [options, tagLinks, siteLinks, departmentLinks, all, reviewRows, { access: rpg }] = await Promise.all([
     loadDocumentFormOptions(context),
     documentLinks('company_document_classifications', 'classification_key'),
     documentLinks('company_document_sites', 'site_id'),
     documentLinks('company_document_departments', 'department_id'),
     companyDocumentRows(client, 'company_documents', 'id,series_id,document_number,title,document_type,standard,legacy_standard_text,revision,status,review_date,owner_person_id,applicability', query => query.eq('organization_id', organization.id), ['document_number', 'created_at', 'id']),
-    companyDocumentRows(client, 'company_document_reviews', 'document_id,role,decision,accepted_at', query => query, ['document_id', 'person_id', 'role']),
-    resolvePortalAdminAccess({ admin: createAdminClient(), user, allowedRoles: ['admin', 'document_controller'] }),
+    companyDocumentRows(client, 'company_document_reviews', 'document_id,role,decision,accepted_at,company_documents!inner(organization_id)', inCompany, ['document_id', 'person_id', 'role']),
+    context.secondaryWorkspace ? {} : resolvePortalAdminAccess({ admin: createAdminClient(), user, allowedRoles: ['admin', 'document_controller'] }),
   ]);
   const canCreate = context.canAuthor && options.me?.account_type === 'system';
   const assignments = indexLinks(reviewRows);
@@ -269,7 +270,7 @@ export default async function DocumentsPage({ searchParams }) {
     </section>}
     {section === 'create' && <section className={s.panel} id="create-document"><h2>Create a controlled document</h2>
       <p className={s.muted}>Start a draft. Assign one or more independent approvers, plus optional additional approvals including the author. The author or owner releases the revision after all required decisions.</p>
-      {canCreate ? <CompanyDocumentDraftForm options={options} requestId={randomUUID()} draftId={randomUUID()}/>
+      {canCreate ? <CompanyDocumentDraftForm organizationId={organization.id} options={options} requestId={randomUUID()} draftId={randomUUID()}/>
         : <p className={s.muted}>Creating documents requires Create / edit access and an active linked company profile.</p>}
     </section>}
   </div></main>;

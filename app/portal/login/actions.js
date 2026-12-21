@@ -1,4 +1,5 @@
 "use server";
+import {workspaceEntry} from '../../../lib/company-workspace-selection.mjs';
 import {safeDestination as safeNext,pilotDestination} from '../../../lib/mfa-pilot';
 
 
@@ -24,7 +25,7 @@ export async function signIn(formData) {
     loginError(error.message,next);
   }
 
-  redirect(pilotDestination(data.user,next));
+  redirect(pilotDestination(data.user,workspaceEntry(next)));
 }
 
 export async function signUp(formData) {

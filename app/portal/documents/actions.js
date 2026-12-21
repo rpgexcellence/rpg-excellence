@@ -7,8 +7,15 @@ import { companyDocumentContext, COMPANY_DOCUMENT_BUCKET } from '../../../lib/co
 const text=(f,k)=>String(f.get(k)||'').trim();
 const safeName=name=>String(name).replace(/[^a-zA-Z0-9._-]/g,'_').slice(-160)||'document';
 const allowedExtensions=new Set(['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv','png','jpg','jpeg']);
-export async function documentCommand(form) {
+function requireFormCompany(expected, organization) {
+  if (expected !== organization.id) {
+    throw new Error('Your document workspace changed. Reopen the form in the current workspace.');
+  }
+}
+
+export async function documentCommand(expectedCompany, form) {
   const {client,organization,canAuthor}=await companyDocumentContext();
+  requireFormCompany(expectedCompany, organization);
   const command=text(form,'command'),id=text(form,'document_id')||null;
   if(!canAuthor && ['create','revise','save','submit','recall','release','withdraw'].includes(command)) throw new Error('Create / edit access is required.');
   let payload={},uploadedPath=null;
@@ -52,6 +59,7 @@ export async function saveDocumentDraft(_state,form) {
  let uploadedPath=null,createdUpload=false;
  try {
   const {client,organization,user,canAuthor}=await companyDocumentContext();
+  requireFormCompany(text(form,'organization_id'), organization);
   if(!canAuthor) return {error:'Create / edit access is required.'};
   const {documentDraftValues}=await import('../../../lib/document-form.mjs');
   const payload=documentDraftValues(form);
@@ -87,6 +95,7 @@ export async function saveDocumentDraft(_state,form) {
 
 export async function recordPeriodicReview(form){
  const {client,organization,canAuthor}=await companyDocumentContext();
+ requireFormCompany(text(form,'organization_id'), organization);
  const id=text(form,'id'),event=randomUUID();
  if(!canAuthor||!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Document edit access required');
  const url='/portal/documents/'+id;

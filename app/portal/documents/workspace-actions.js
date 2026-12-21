@@ -1,11 +1,13 @@
 'use server';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { requireSelectedCompanyWorkspace } from '../../../lib/company-workspace';
 import { createClient } from '../../../lib/supabase/server';
 import { RECOVERY_COMPANY_ID, RECOVERY_WORKSPACE_COOKIE, RECOVERY_LEGACY_WORKSPACE_COOKIE, RECOVERY_WORKSPACE_COOKIE_PATH, canChooseRecoveredDocumentWorkspace } from '../../../lib/rpg-document-recovery.mjs';
 
 export async function selectDocumentWorkspace(form) {
   const destination = form.get('workspace');
+  if ((await requireSelectedCompanyWorkspace('/portal/documents'))?.secondary) redirect('/portal/documents');
   const client = await createClient();
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) redirect('/portal/login?next=%2Fportal%2Fdocuments');

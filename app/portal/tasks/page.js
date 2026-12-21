@@ -1,3 +1,5 @@
+import CompanyDocumentTaskList from './CompanyDocumentTaskList';
+import { requireSelectedCompanyWorkspace } from '../../../lib/company-workspace';
 import TaskAlerts from './TaskAlerts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -290,6 +292,13 @@ function securityIncidentTasks(sources) {
 
 export default async function TasksPage({ searchParams }) {
   const params = await searchParams;
+  const selection = await requireSelectedCompanyWorkspace('/portal/tasks');
+  if (selection?.secondary) {
+    const client = await createClient();
+    const { data: level, error } = await client.rpc('company_document_access_level', { p_org: selection.access.organization.id });
+    if (error) throw new Error('Document Control access could not be checked.');
+    return <CompanyDocumentTaskList access={selection.access} canReadDocuments={Boolean(level && level !== 'none')}/>;
+  }
   const access = await requireOrganizationAccess(null, "view", "/portal/tasks");
   const enabledSources = allowedTaskSources(await getPortalAccess(access.user));
   const admin = createAdminClient();

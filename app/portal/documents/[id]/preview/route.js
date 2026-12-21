@@ -1,6 +1,6 @@
 import { createClient } from '../../../../../lib/supabase/server';
 import { createAdminClient } from '../../../../../lib/supabase/admin';
-import { COMPANY_DOCUMENT_BUCKET } from '../../../../../lib/company-documents';
+import { companyDocumentContext, COMPANY_DOCUMENT_BUCKET } from '../../../../../lib/company-documents';
 import { companyDocumentPreview } from '../../../../../lib/company-document-preview.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +14,11 @@ const headers = {
 
 export async function GET(_request, { params }) {
   const { id } = await params;
-  const client = await createClient();
-  const { data: { user } } = await client.auth.getUser();
+  const auth = await createClient();
+  const { data: { user } } = await auth.auth.getUser();
   if (!user) return new Response('Authentication required', { status: 401, headers });
-  const { data, error } = await client.from('company_documents').select('id,organization_id,file_path,file_name').eq('id', id).maybeSingle();
+  const { client, organization } = await companyDocumentContext();
+  const { data, error } = await client.from('company_documents').select('id,organization_id,file_path,file_name').eq('id', id).eq('organization_id', organization.id).maybeSingle();
   // The request-scoped client enforces revision membership and distribution before opening private storage.
   if (error || !data || !data.file_path?.startsWith(`${data.organization_id}/${data.id}/`) || data.file_path.includes('..')) {
     return new Response('Document unavailable', { status: 404, headers });
