@@ -53,7 +53,7 @@ export default function AuthoringPage(){
  const navChapters=template?.chapters.filter(c=>[c.id,c.title,...c.clauses].join(" ").toLowerCase().includes(filter.trim().toLowerCase())&&(statusFilter==="all"||(statusFilter==="awaiting-validation"?!chapterValidated(form.chapters[c.id]):chapterState(form.chapters[c.id])===statusFilter)))||[];
  return <main className={styles.shell}>
  <div className={styles.top}><Link href="/portal/aerospace/preview?workspace=3">← Expositions &amp; Manuals</Link><Link href="/portal/documents?section=register">Document Control ↗</Link></div>
- <header className={styles.hero}><div><p>AEROSPACE · ADMINISTRATOR PILOT</p><h1>MOE &amp; POE Authoring Studio</h1><p>Create and revise authority-specific working drafts, then export a controlled-page preview for independent review.</p></div><button className={styles.primary} disabled={!workspace||busy} onClick={newDraft}>+ New manual draft</button></header>
+ <header className={styles.hero}><div><p>AEROSPACE · CONTROLLED DRAFT AUTHORING</p><h1>MOE &amp; POE Authoring Studio</h1><p>Create and revise authority-specific working drafts, then export a controlled-page preview for independent review.</p></div><button className={styles.primary} disabled={!workspace||busy} onClick={newDraft}>+ New manual draft</button></header>
  {message&&<div className={error?styles.error:styles.notice} role="status">{message}</div>}
  {!workspace?<p>{error?"The authoring register could not be opened.":"Loading authorised drafts…"}</p>:<>
  <section className={styles.register}><h2>Draft register <span>{workspace.drafts.length}</span></h2>

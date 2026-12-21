@@ -8,11 +8,12 @@ import {runRegulatoryScan} from "../../../../lib/aviation-regulatory-scan-job.mj
 import {MANUAL_EVENTS,coverageFor} from "../../../../lib/aviation-global-frameworks.mjs";
 const LIMIT=300;
 export async function scanRegulatorySources(){
- const {user}=await pilotContext("audits");
+ const {user,access}=await pilotContext("audits");
+ if(!access.platformAdministrator)throw Error("Platform administrator required to run the shared scan");
  return runRegulatoryScan(createAdminClient(),{origin:"administrator",actor:user.id});
 }
 export async function getRegulatoryMonitor(){
- const {org}=await pilotContext("audits");
+ const {org,access}=await pilotContext("audits");
  const db=createAdminClient();
  const [health,observations,baseline,manual,sites]=await Promise.all([
   db.from("aviation_regulatory_scan_state").select("source_id,last_attempt_at,last_success_at,status,error,last_count"),
@@ -35,7 +36,7 @@ export async function getRegulatoryMonitor(){
  const {rules,...delivery}=notifications;
  const name=id=>sites.data?.find(s=>s.id===id)?.site_name||"Site reference "+id;
  const siteScopes=rules.map(r=>({site:name(r.site_id),frameworks:(r.settings?.authorities||[]).map(key=>({key,levels:coverageFor(key,r.settings)}))}));
- return {siteScopes,manualAvailable:!manual.error,manualChecks:(manual.data||[]).map(r=>({...r,site:name(r.site_id)})),notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count!=null&&baseline.count!=null?observations.count+baseline.count:null};
+ return {canScan:access.platformAdministrator===true,siteScopes,manualAvailable:!manual.error,manualChecks:(manual.data||[]).map(r=>({...r,site:name(r.site_id)})),notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count!=null&&baseline.count!=null?observations.count+baseline.count:null};
 }
 export async function recordRegulatoryReview(observationId,input){
  const {org,user}=await pilotContext("audits");
