@@ -1,3 +1,9 @@
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { portalStandalone } from '../../lib/portalNavigation';
+import { getOrganizationAccess } from '../../lib/organization-access';
+import { listCompanyWorkspaces, selectedCompanyWorkspace } from '../../lib/company-workspace';
+import { DOCUMENT_TASKS, workspaceLink, workspaceRequestAllowed } from '../../lib/company-workspace-selection.mjs';
 import {createAdminClient} from '../../lib/supabase/admin';
 import PortalWorkspace from "../../components/PortalWorkspace";
 import "./portal-workspace.css";
@@ -6,21 +12,47 @@ import { createClient } from "../../lib/supabase/server";
 import { getPortalAccess } from "../../lib/portal-access";
 
 export default async function PortalLayout({ children }) {
+  const path = (await headers()).get('x-rpg-pathname') || '/portal';
+  if (portalStandalone(path)) return children;
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const access = await getPortalAccess(user);
-  let deadline;
-  if(user){
-    const {data:state}=await supabase.rpc('rpg_mfa_state');
-    if(state==='grace'){
-      const {data:p}=await createAdminClient().rpc('rpg_manage_mfa_policy',{operation:'status',administrator:null,expected:null,justification:null});
-      if(p?.activated_at)deadline=new Date(Date.parse(p.activated_at)+p.grace_days*86400000).toUTCString();
+  let deadline, selection, choices = [];
+  if (user) {
+    const { data: state, error } = await supabase.rpc('rpg_mfa_state');
+    if (!error && ['optional', 'grace', 'verified'].includes(state)) {
+      selection = await selectedCompanyWorkspace();
+      if (selection?.expired && path !== '/portal/security' && !path.startsWith('/portal/security/')) {
+        redirect(workspaceLink(path) + '&unavailable=1');
+      }
+      if (selection?.secondary && !workspaceRequestAllowed(path)) redirect(DOCUMENT_TASKS);
+      if (selection?.choices) choices = selection.choices;
+      else {
+        const baseline = await getOrganizationAccess();
+        choices = await listCompanyWorkspaces(user.id, baseline.organization?.id);
+      }
     }
+    if (state === 'grace') {
+      const { data: policy } = await createAdminClient().rpc('rpg_manage_mfa_policy',{operation:'status',administrator:null,expected:null,justification:null});
+      if (policy?.activated_at) deadline = new Date(Date.parse(policy.activated_at) + policy.grace_days * 86400000).toUTCString();
+    }
+  }
+
+  let access, activeCompany;
+  if (selection?.secondary) {
+    activeCompany = selection.access.organization.name;
+    const { data: documentAccessLevel, error } = await supabase.rpc('company_document_access_level', { p_org: selection.access.organization.id });
+    if (error) throw new Error('Document Control access could not be checked.');
+    const documents = Boolean(documentAccessLevel && documentAccessLevel !== 'none');
+    access = { groups: documents ? ['evidence'] : [], documentAccessLevel, organization: true };
+  } else {
+    access = await getPortalAccess(user);
+    activeCompany = selection?.access.organization.name || choices[0]?.name;
   }
   return (
     <>
-      <PortalWorkspace access={{...access,mfaPilot:!!user,platformAdministrator:!!user?.email_confirmed_at&&access.platformAdministrator}} currentUserId={user?.id || null}>{deadline&&<aside style={{background:'#fff4d9',padding:'14px 24px',color:'#573906'}}><strong>Set up multi-factor authentication by {deadline}.</strong> After this deadline you’ll need to enrol before continuing. <a href="/portal/security">Set up now →</a></aside>}{children}</PortalWorkspace>
-      <PortalQuickNav />
+      <PortalWorkspace access={{...access,mfaPilot:!!user,platformAdministrator:!!user?.email_confirmed_at&&access.platformAdministrator,secondaryWorkspace:!!selection?.secondary,activeCompany,workspaceSwitcher:choices.length>1}} currentUserId={user?.id || null}>{deadline&&<aside style={{background:'#fff4d9',padding:'14px 24px',color:'#573906'}}><strong>Set up multi-factor authentication by {deadline}.</strong> After this deadline you’ll need to enrol before continuing. <a href="/portal/security">Set up now →</a></aside>}{children}</PortalWorkspace>
+      {!selection?.secondary && <PortalQuickNav />}
       <style>{`
         .rpgQuickNav{
           position:fixed;right:22px;bottom:22px;z-index:9998;

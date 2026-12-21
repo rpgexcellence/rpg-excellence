@@ -92,8 +92,8 @@ function Lifecycle({ document, reviews }) {
   </section>;
 }
 
-function Operation({ id, command, label, children, danger = false }) {
-  return <form action={documentCommand} className={s.form}>
+function Operation({ id, company, command, label, children, danger = false }) {
+  return <form action={documentCommand.bind(null, company)} className={s.form}>
     <input type="hidden" name="document_id" value={id}/><input type="hidden" name="command" value={command}/>
     {children}<button className={`${s.recordButton} ${danger ? s.danger : ''}`} style={{ justifySelf: 'start' }}>{label}</button>
   </form>;
@@ -174,7 +174,7 @@ export default async function DocumentPage({ params, searchParams }) {
         <span className={s.recordStatus} data-status={d.status}>{d.status === 'current' && <RecordIcon name="check"/>}{status}</span>
         {editable && <><button className={s.recordButton} form="editable-document" name="intent" value="draft">Save Draft</button>
           <button className={s.recordPrimary} form="editable-document" name="intent" value="submit">Submit for Review</button></>}
-        {canEdit && d.status==='current' && <ReviewDocument id={id} stamp={d.updated_at} reference={d.document_number+' · Rev '+d.revision} reviewer={name(me)} owner={name(people.get(d.owner_person_id))} today={new Date().toISOString().slice(0,10)}/>}
+        {canEdit && d.status==='current' && <ReviewDocument organizationId={organization.id} id={id} stamp={d.updated_at} reference={d.document_number+' · Rev '+d.revision} reviewer={name(me)} owner={name(people.get(d.owner_person_id))} today={new Date().toISOString().slice(0,10)}/>}
         {file && <a className={s.recordButton} href={download}><RecordIcon name="download"/>{/\.pdf$/i.test(file) ? 'Download PDF' : 'Download controlled copy'}</a>}
         {canPreview && <a className={s.recordButton} href={preview} target="_blank" rel="noopener noreferrer"><RecordIcon name="open"/>Open</a>}
         <details className={s.recordMenu}><summary className={s.recordButton} aria-label="More document actions"><RecordIcon name="more"/></summary>
@@ -206,7 +206,7 @@ export default async function DocumentPage({ params, searchParams }) {
         </div>
         <section className={s.recordPanel}><h2>Purpose and scope</h2><p className={s.recordProse}>{d.description || 'No description recorded.'}</p></section>
       </DocumentRecordPanel>
-      {editable ? <CompanyDocumentDraftForm document={d} options={options} reviews={reviews} recipients={recipients} selected={selection}
+      {editable ? <CompanyDocumentDraftForm organizationId={organization.id} document={d} options={options} reviews={reviews} recipients={recipients} selected={selection}
         requestId={randomUUID()} draftId={id} recordLayout/> : <>
         <DocumentRecordPanel name="details">
           <section className={s.recordPanel}><h2>Document details</h2>
@@ -238,30 +238,30 @@ export default async function DocumentPage({ params, searchParams }) {
             <h2>{review.role==='combined'?'Your independent review and approval':review.role==='additional_approver'?'Your additional approval':`Your ${review.role} assignment`}</h2>
             {review.role==='combined'?<>
               <p>Review the exact file, applicable requirements and objective evidence. Internal approval is not regulatory approval.</p>
-              <Operation id={id} command="confirm" label="Verify and approve internally"><input type="hidden" name="role" value="combined"/><label>Review findings and competence / evidence reference *<textarea name="comments" required/></label><label><input type="checkbox" name="review_attestation" value="yes" required/> I am competent, authorised and independent of the author and owner, have verified this exact revision, and approve it internally subject to any applicable release controls.</label></Operation>
-              <details><summary>Return for changes</summary><Operation id={id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="combined"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
+              <Operation id={id} company={organization.id} command="confirm" label="Verify and approve internally"><input type="hidden" name="role" value="combined"/><label>Review findings and competence / evidence reference *<textarea name="comments" required/></label><label><input type="checkbox" name="review_attestation" value="yes" required/> I am competent, authorised and independent of the author and owner, have verified this exact revision, and approve it internally subject to any applicable release controls.</label></Operation>
+              <details><summary>Return for changes</summary><Operation id={id} company={organization.id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="combined"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
             </>:review.role==='additional_approver'?<>
-              {independentComplete?<Operation id={id} command="confirm" label="Approve this revision"><input type="hidden" name="role" value="additional_approver"/><label>Approval comments *<textarea name="comments" required/></label></Operation>:<p className={s.notice}>Wait for all independent verification and approval decisions. This additional approval is not independent verification.</p>}
-              <details><summary>Return draft for changes</summary><Operation id={id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="additional_approver"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
-            </>:!review.accepted_at ? <Operation id={id} command="accept" label="Accept this assignment"><input type="hidden" name="role" value={review.role}/></Operation> : <>
+              {independentComplete?<Operation id={id} company={organization.id} command="confirm" label="Approve this revision"><input type="hidden" name="role" value="additional_approver"/><label>Approval comments *<textarea name="comments" required/></label></Operation>:<p className={s.notice}>Wait for all independent verification and approval decisions. This additional approval is not independent verification.</p>}
+              <details><summary>Return draft for changes</summary><Operation id={id} company={organization.id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="additional_approver"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
+            </>:!review.accepted_at ? <Operation id={id} company={organization.id} command="accept" label="Accept this assignment"><input type="hidden" name="role" value={review.role}/></Operation> : <>
               {review.role === 'verifier' || verificationComplete
-                ? <Operation id={id} command="confirm" label={review.role === 'verifier' ? 'Confirm verification' : 'Approve this revision'}>
+                ? <Operation id={id} company={organization.id} command="confirm" label={review.role === 'verifier' ? 'Confirm verification' : 'Approve this revision'}>
                     <input type="hidden" name="role" value={review.role}/><label>Decision comments *<textarea name="comments" required/></label>
                   </Operation>
                 : <p className={s.notice}>All required verifiers must confirm before approval.</p>}
-              <details><summary>Return draft for changes</summary><Operation id={id} command="changes_required" label="Return draft for changes" danger>
+              <details><summary>Return draft for changes</summary><Operation id={id} company={organization.id} command="changes_required" label="Return draft for changes" danger>
                 <input type="hidden" name="role" value={review.role}/><label>Required changes *<textarea name="comments" required/></label>
               </Operation></details>
             </>}
           </section>)}
           {canEdit && ['in_review', 'approved'].includes(d.status) && <details className={s.recordPanel}><summary>Recall this submission for changes</summary>
             <p className={s.muted}>Recalling returns the revision to Draft and clears its review decisions.</p>
-            <Operation id={id} command="recall" label="Recall to Draft" danger><label>Recall reason *<textarea name="comments" required/></label></Operation>
+            <Operation id={id} company={organization.id} command="recall" label="Recall to Draft" danger><label>Recall reason *<textarea name="comments" required/></label></Operation>
           </details>}
           {d.status === 'approved' && isAuthorOwner && canEdit
             ? <section className={s.recordPanel}><h2>Release and communicate</h2><p>Release publishes this revision to the selected audience and creates acknowledgement tasks.</p>
                 {expositionDocument&&<p className={s.notice}>Internal approval is not authority acceptance. <Link href="/portal/aerospace/preview?workspace=3">Record the required exposition authority evidence</Link> before attempting release.</p>}
-                <Operation id={id} command="release" label="Release approved document"/></section>
+                <Operation id={id} company={organization.id} command="release" label="Release approved document"/></section>
             : ['draft', 'in_review'].includes(d.status) && <p className={s.notice}>Release is locked until all required independent and additional decisions are recorded.</p>}
         </DocumentRecordPanel>
         <DocumentRecordPanel name="distribution">
@@ -269,7 +269,7 @@ export default async function DocumentPage({ params, searchParams }) {
             <p>{d.distribution === 'company' ? 'Whole company' : 'Selected company users'}</p>
             {d.status === 'current' && (acknowledged ? <p className={s.success}>You acknowledged this revision on {dateTime(acknowledged)}.</p>
               : d.distribution === 'company' || recipients.some(recipient => recipient.person_id === me?.id)
-                ? <Operation id={id} command="acknowledge" label="I have read and understood this revision"><p>Read the released document before confirming your acknowledgement.</p></Operation>
+                ? <Operation id={id} company={organization.id} command="acknowledge" label="I have read and understood this revision"><p>Read the released document before confirming your acknowledgement.</p></Operation>
                 : <p className={s.muted}>You are not on the acknowledgement distribution list.</p>)}
             {canEdit && recipients.length > 0 && <><h3>Distribution record</h3><ul className={s.recordDecisions}>{recipients.map(recipient => <li key={recipient.person_id}>
               <strong>{name(people.get(recipient.person_id))}</strong><span>{recipient.acknowledged_at ? 'Acknowledged ' + dateTime(recipient.acknowledged_at) : d.status === 'current' ? 'Awaiting acknowledgement' : 'Selected for release'}</span>
@@ -286,13 +286,13 @@ export default async function DocumentPage({ params, searchParams }) {
         </section>
         {d.status === 'current' && canEdit && <section className={s.recordPanel}><h2>Create a new controlled revision</h2>
           <p>The current document remains published until its replacement completes verification, approval and release.</p>
-          <Operation id={id} command="revise" label="Create new revision draft">
+          <Operation id={id} company={organization.id} command="revise" label="Create new revision draft">
             <label>New revision *<input name="revision" required/></label><label>Reason for change *<textarea name="change_reason" required/></label>
             <label>Impact / implementation considerations *<textarea name="change_impact" required/></label>
           </Operation>
         </section>}
         {canEdit && ['draft', 'approved', 'current'].includes(d.status) && <details className={s.recordPanel}><summary>Withdraw document</summary>
-          <Operation id={id} command="withdraw" label="Withdraw this revision" danger><label>Withdrawal reason *<textarea name="comments" required/></label></Operation>
+          <Operation id={id} company={organization.id} command="withdraw" label="Withdraw this revision" danger><label>Withdrawal reason *<textarea name="comments" required/></label></Operation>
         </details>}
       </DocumentRecordPanel>
     </DocumentRecordTabs>

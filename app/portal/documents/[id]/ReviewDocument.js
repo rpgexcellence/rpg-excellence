@@ -3,7 +3,7 @@ import {useState,useRef} from 'react';
 import {recordPeriodicReview} from '../actions';
 import s from '../documents.module.css';
 
-export default function ReviewDocument({id,stamp,reference,reviewer,owner,today}) {
+export default function ReviewDocument({organizationId,id,stamp,reference,reviewer,owner,today}) {
  const dialog=useRef(null);
  const [choice,setChoice]=useState(''),[months,setMonths]=useState('12'),[busy,setBusy]=useState(false);
  const date=new Date(today+'T00:00:00Z');
@@ -15,6 +15,7 @@ export default function ReviewDocument({id,stamp,reference,reviewer,owner,today}
  <button type="button" className={s.recordPrimary} onClick={()=>dialog.current.showModal()}>Review / Edit</button>
  <dialog ref={dialog} aria-labelledby="review-title" className={s.periodic}>
  <form action={recordPeriodicReview} onSubmit={()=>setBusy(true)}>
+ <input type="hidden" name="organization_id" value={organizationId}/>
  <input type="hidden" name="id" value={id}/><input type="hidden" name="stamp" value={stamp}/>
  <header><strong>{reference}</strong><h2 id="review-title">Review controlled document</h2>
  <p>{reviewer} · {today} UTC</p></header>

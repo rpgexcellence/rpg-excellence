@@ -139,6 +139,21 @@ await assert.rejects(cmd(author,generic,'release'),/approved revision/);
 await assert.rejects(cmd(author,generic,'confirm',{role:'combined',comments:'Unauthorised self review',review_attestation:'yes'}),/assigned person|independent assigned user|assigned independent/);
 await assert.rejects(cmd(foreignUser,generic,'confirm',{role:'combined',comments:'Other company',review_attestation:'yes'}),/access denied|unavailable/i);
 await assert.rejects(cmd(outsider,generic,'confirm',{role:'combined',comments:'Unassigned',review_attestation:'yes'}),/unavailable|assigned|access denied/i);
+// The reviewer owns another workspace. Ownership there does not carry over.
+const reviewerOwnedCompany = U(2010);
+await db.exec('reset role');
+await db.query('insert into organizations values($1,$2)',[reviewerOwnedCompany,verifier]);
+await db.query("insert into organization_people values($1,$2,$3,'system','active')",[U(2011),reviewerOwnedCompany,verifier]);
+await actor(verifier);
+assert.equal((await db.query('select id from company_documents where organization_id=$1 and id=$2',[reviewerOwnedCompany,generic])).rows.length,0);
+await assert.rejects(cmd(verifier,generic,'confirm',{
+ role:'combined',comments:'Wrong workspace',review_attestation:'yes',
+},reviewerOwnedCompany),/Document unavailable/i);
+await db.exec('reset role');
+await db.query("update organization_people set account_status='suspended' where id=$1",[pVerifier]);
+await assert.rejects(cmd(verifier,generic,'confirm',{role:'combined',comments:'Membership suspended',review_attestation:'yes'}),/access denied/i);
+await db.exec('reset role');
+await db.query("update organization_people set account_status='active' where id=$1",[pVerifier]);
 await assert.rejects(cmd(verifier,generic,'confirm',{role:'combined',comments:'No attestation'}),/independent competence/);
 await assert.rejects(cmd(verifier,generic,'confirm',{role:'combined',comments:'',review_attestation:'yes'}),/reason for your decision/);
 await cmd(verifier,generic,'changes_required',{role:'combined',comments:'Synthetic review: update policy'});

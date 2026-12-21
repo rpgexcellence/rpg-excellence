@@ -24,11 +24,24 @@ test('only enabled source tables and their scoped children are loaded',async()=>
  assert.deepEqual(calls,['internal_audits']);assert.equal(result.sourceErrors.length,0);
 });
 const source=fs.readFileSync(new URL('../app/portal/documents/[id]/download/route.js',import.meta.url),'utf8');
-const compile=(client,admin)=>new Function('createClient','createAdminClient','COMPANY_DOCUMENT_BUCKET',source.replace(/^import .*;\n/gm,'').replace(/^export const dynamic=.*;\n/gm,'').replace('export async function GET','async function GET')+'\nreturn GET;')(()=>client,admin,'company-controlled-documents');
-const clientFor=(user,record,error=null)=>({auth:{getUser:async()=>({data:{user}})},from(){return{select(){return this},eq(){return this},maybeSingle:async()=>({data:record,error})}}});
+const compile=(client,admin)=>new Function('createClient','createAdminClient','COMPANY_DOCUMENT_BUCKET','companyDocumentContext',source.replace(/^import .*;\n/gm,'').replace(/^export const dynamic=.*;\n/gm,'').replace('export async function GET','async function GET')+'\nreturn GET;')(()=>client,admin,'company-controlled-documents',async()=>({client,organization:{id:'company'}}));
+const clientFor=(user,record,error=null)=>({
+ auth:{getUser:async()=>({data:{user}})},
+ from(){
+  const filters = {};
+  return {
+   select(){return this},
+   eq(key,value){filters[key]=value;return this},
+   async maybeSingle(){
+    assert.equal(filters.organization_id,'company');
+    return { data: record?.organization_id === filters.organization_id ? record : null, error };
+   }
+  };
+ },
+});
 test('download denies anonymous, inaccessible and foreign-path records before privileged storage',async()=>{
  const admin=()=>{throw new Error('Privileged storage must not be called');};
- for(const [user,record,status]of [[null,null,401],[{id:'a'},null,404],[{id:'a'},{id:'document',organization_id:'company',file_path:'other/document/file.pdf'},404]]){
+ for(const [user,record,status]of [[null,null,401],[{id:'a'},null,404],[{id:'a'},{id:'document',organization_id:'company',file_path:'other/document/file.pdf'},404],[{id:'a'},{id:'document',organization_id:'other',file_path:'other/document/file.pdf'},404]]){
   const res=await compile(clientFor(user,record),admin)(null,{params:Promise.resolve({id:'document'})});
   assert.equal(res.status,status);assert.match(res.headers.get('Cache-Control'),/no-store/);
  }
