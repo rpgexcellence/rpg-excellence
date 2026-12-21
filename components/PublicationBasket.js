@@ -37,6 +37,7 @@ export function PublicationBasketProvider({ locale, products, children }) {
   const [guestConsent, setGuestConsent] = useState(false);
   const current = useRef(state);
   const busyRef = useRef(false);
+  const guestAttempt = useRef(null);
   const requestedOpen = useRef(false);
   const dialog = useRef(null);
   const validSlugs = products.map(product => product.slug);
@@ -116,7 +117,7 @@ export function PublicationBasketProvider({ locale, products, children }) {
   }
   function remove(slug) { commit(removeBasketItems(current.current, [slug])); setNotice(""); }
   function clearPurchased(slugs) { commit(removeBasketItems(current.current, slugs)); }
-  function resetGuest() { setGuestName(""); setGuestEmail(""); setGuestConsent(false); }
+  function resetGuest() { guestAttempt.current = null; setGuestName(""); setGuestEmail(""); setGuestConsent(false); }
   function close() { requestedOpen.current = false; dialog.current?.close(); setMode(null); resetGuest(); }
   function showGuest() { setNotice(""); setMode("guest"); }
   async function checkout(guestDetails) {
@@ -125,7 +126,8 @@ export function PublicationBasketProvider({ locale, products, children }) {
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch("/api/publications/basket/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: current.current.slugs, locale, ...(guestDetails ? { checkoutMode: "guest", ...guestDetails } : {}) }) });
+      if (guestDetails && !guestAttempt.current) guestAttempt.current = window.crypto.randomUUID();
+      const response = await fetch("/api/publications/basket/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: current.current.slugs, locale, ...(guestDetails ? { checkoutMode: "guest", checkoutAttempt: guestAttempt.current, ...guestDetails } : {}) }) });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 && !guestDetails) {
         busyRef.current = false;

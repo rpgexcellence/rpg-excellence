@@ -12,10 +12,10 @@ import { sendGuestPublicationReceipt } from "../lib/publication-guest-email.mjs"
 const contact = { name: " Guest Buyer ", email: "guest@example.com", immediateSupply: true, consentVersion: GUEST_CONSENT_VERSION };
 const items = [{ code:"ISO9001-2026-CLAUSE-4", amount:499 }, { code:"8D-THAT-WORKS", amount:999 }];
 function fixture(id = "cs_test_order1234", browserToken = newGuestBrowserToken()) {
-  return { browserToken, session: { id, mode:"payment", payment_status:"paid", currency:"gbp", amount_total:1498,
+  return { browserToken, session: { id, mode:"payment", status:"complete", payment_status:"paid", currency:"gbp", amount_total:1498,
     customer_details:{email:"guest@example.com"},
     metadata:guestOrderMetadata(items, { name:"Guest Buyer", locale:"en", browserToken, termsVersion:"2026-11-14", now:new Date("2026-12-21T09:00:00Z") }),
-    payment_intent:{latest_charge:{amount:1498,amount_refunded:0,refunded:false,disputed:false}} } };
+    payment_intent:{status:"succeeded",currency:"gbp",amount:1498,amount_received:1498,latest_charge:{status:"succeeded",currency:"gbp",paid:true,captured:true,amount:1498,amount_captured:1498,amount_refunded:0,refunded:false,disputed:false}} } };
 }
 
 test("guest form needs name, email and explicit immediate supply consent but not a password", () => {
@@ -37,8 +37,8 @@ test("guest permission requires a paid, exact, separate order and a browser-spec
     {...session,payment_status:"unpaid"}, {...session,amount_total:499},{...session,currency:"usd"},
     {...session,metadata:{...session.metadata,guest_consent:""}},
     {...session,metadata:{...session.metadata,owner_id:"unrelated-user"}},
-    {...session,payment_intent:{latest_charge:{refunded:true}}},
-    {...session,payment_intent:{latest_charge:{disputed:true}}},
+    {...session,payment_intent:{...session.payment_intent,latest_charge:{...session.payment_intent.latest_charge,refunded:true}}},
+    {...session,payment_intent:{...session.payment_intent,latest_charge:{...session.payment_intent.latest_charge,disputed:true}}},
   ]) {
     assert.deepEqual(verifiedGuestBasketItems(invalid),[]);
     assert.equal(verifyGuestCookie(invalid,"b."+browserToken,"receipt-secret"),false);
