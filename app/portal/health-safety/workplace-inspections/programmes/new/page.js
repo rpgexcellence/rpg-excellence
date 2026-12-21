@@ -1,8 +1,7 @@
 import Link from "next/link";
 
 import WorkplaceInspectionProgrammeForm from "../../../../../../components/WorkplaceInspectionProgrammeForm";
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../../lib/inspection-workspace";
 import {
   AREA_PROFILE_FIELDS,
   loadWorkplaceInspectionOptions,
@@ -16,12 +15,11 @@ export const dynamic = "force-dynamic";
 const ROOT = "/portal/health-safety/workplace-inspections";
 
 export default async function NewWorkplaceInspectionProgrammePage() {
-  const access = await requireOrganizationAccess(
+  const access = await requireWorkspaceInspectionAccess(
     "workplace_inspections",
     "contribute",
     ROOT + "/programmes/new",
   );
-  await requirePlanAccess(access.user, "professional", "Health and Safety");
 
   const options = await loadWorkplaceInspectionOptions(access.organization.id);
   const blockers = [];
@@ -43,7 +41,7 @@ export default async function NewWorkplaceInspectionProgrammePage() {
     {blockers.length ? <section className="wpiBlocker" role="alert"><strong>Complete the following before creating a programme:</strong><ol>{blockers.map((item) => <li key={item}>{item}</li>)}</ol><div className="wpiButtons"><Link className="wpiButton" href="/portal/company/sites">Open Site Profile</Link><Link className="wpiButton" href="/portal/company/people">Open Company Users</Link></div></section> : null}
 
     {!blockers.length ? <WorkplaceInspectionProgrammeForm
-      action={createInspectionProgramme}
+      action={createInspectionProgramme.bind(null, access.organization.id)}
       sites={options.sites}
       zones={options.zones}
       people={options.people}

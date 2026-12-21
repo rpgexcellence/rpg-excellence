@@ -1,3 +1,4 @@
+import { getWorkspaceModuleAccess } from "../../../lib/company-workspace";
 import { createClient } from "../../../lib/supabase/server";
 import { assetCategories, categoryLabel } from "../../../lib/asset-catalog";
 import { filterCompanyAssets, assetFilters, assetFilterValues } from "../../../lib/asset-dashboard";
@@ -34,7 +35,7 @@ export default async function AssetWorkspace({
     organization,
     canWrite
   } = assetAccess;
-  const [documentAccess, riskAccess] = await Promise.all([getOrganizationAccess("documents"), getOrganizationAccess("risk_management")]);
+  const [documentAccess, riskAccess] = await Promise.all([getWorkspaceModuleAccess("documents", "view", "/portal/asset-management"), getOrganizationAccess("risk_management")]);
   const sameCompany = context => context.allowed && context.user?.id === assetAccess.user.id && context.organization?.id === organization.id && context.organization?.owner_id === organization.owner_id;
   const canDocuments = sameCompany(documentAccess),
     canMoc = sameCompany(riskAccess);
@@ -187,7 +188,7 @@ export default async function AssetWorkspace({
         gridTemplateColumns: "minmax(0,1fr)"
       }}>
           {canWrite && (mode === "new" || mode === "maintenance" || editAsset) && <div className="arForms">
-            {(mode === "new" || editAsset) && <CompanyAssetRegister key={editAsset?.id || "new"} locations={locations} people={people} suppliers={suppliers} documents={documents} draftEnabled={draftEnabled && mode === "new" && !editAsset} asset={editAsset} linkedDocumentIds={editAsset ? documentLinks.filter(link => link.asset_id === editAsset.id).map(link => link.controlled_document_id) : []} />}
+            {(mode === "new" || editAsset) && <CompanyAssetRegister organizationId={organization.id} key={editAsset?.id || "new"} locations={locations} people={people} suppliers={suppliers} documents={documents} draftEnabled={!assetAccess.switchedCompany && draftEnabled && mode === "new" && !editAsset} asset={editAsset} linkedDocumentIds={editAsset ? documentLinks.filter(link => link.asset_id === editAsset.id).map(link => link.controlled_document_id) : []} />}
             {mode === "maintenance" && <AssetMaintenanceForm assets={assets} people={people} suppliers={suppliers} selectedAssetId={allAssets.some(asset => asset.id === query?.asset) ? query.asset : undefined} />}</div>}
 
           {mode !== "new" && <section className="arPanel">

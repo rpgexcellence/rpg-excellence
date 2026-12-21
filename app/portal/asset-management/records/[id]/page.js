@@ -1,3 +1,4 @@
+import { getWorkspaceModuleAccess } from "../../../../../lib/company-workspace";
 import { createClient } from "../../../../../lib/supabase/server";
 import QRCode from "qrcode";
 import { assetRecordUrl } from "../../../../../lib/asset-label";
@@ -88,7 +89,7 @@ export default async function AssetRecord({
       access,
       admin
     } = context;
-  const [people, allMaintenance, documentAccess, ncrAccess, mocAccess] = await Promise.all([loadAssetRows(admin, "organization_people", access.organization.id, "id,first_name,last_name,email,position,account_status"), loadAssetRows(admin, "organization_asset_maintenance", access.organization.id), getOrganizationAccess("documents", "view"),
+  const [people, allMaintenance, documentAccess, ncrAccess, mocAccess] = await Promise.all([loadAssetRows(admin, "organization_people", access.organization.id, "id,first_name,last_name,email,position,account_status"), loadAssetRows(admin, "organization_asset_maintenance", access.organization.id), getWorkspaceModuleAccess("documents", "view", "/portal/asset-management"),
     getOrganizationAccess("internal_audit", "contribute"),
     getOrganizationAccess("risk_management", "contribute"),
   ]);
@@ -422,7 +423,7 @@ export default async function AssetRecord({
         {auditPanel}
       </DocumentRecordPanel>;
   return <main className={[shared.page, shared.registerPage, shared.recordPage, ui.assetRecord].join(" ")}><div className={shared.shell}>
-    {editing ? <CompanyAssetRegister key={asset.id} asset={asset} locations={editorChoices[0]}
+    {editing ? <CompanyAssetRegister organizationId={access.organization.id} key={asset.id} asset={asset} locations={editorChoices[0]}
       people={people.filter(row => row.account_status === "active").sort((a, b) => (a.last_name || "").localeCompare(b.last_name || ""))}
       suppliers={editorChoices[1].data || []} documents={editorChoices[2]} linkedDocumentIds={linkedDocumentIds}
       saveAction={saveInlineAssetRecord.bind(null, asset.id)}

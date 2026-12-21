@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import WorkplaceInspectionProgrammeForm from "../../../../../../../components/WorkplaceInspectionProgrammeForm";
-import { requireOrganizationAccess } from "../../../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../../../lib/supabase/admin";
 import {
   AREA_PROFILE_FIELDS,
@@ -20,12 +19,11 @@ const ROOT = "/portal/health-safety/workplace-inspections";
 export default async function EditWorkplaceInspectionProgrammePage({ params }) {
   const route = await params;
   const programmeId = route.id;
-  const access = await requireOrganizationAccess(
+  const access = await requireWorkspaceInspectionAccess(
     "workplace_inspections",
     "contribute",
     ROOT + "/programmes/" + programmeId + "/edit",
   );
-  await requirePlanAccess(access.user, "professional", "Health and Safety");
 
   const admin = createAdminClient();
   const [programmeResult, options] = await Promise.all([

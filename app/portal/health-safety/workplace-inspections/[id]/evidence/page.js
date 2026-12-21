@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import WorkplaceInspectionEvidenceManager from "../../../../../../components/WorkplaceInspectionEvidenceManager";
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
 import { addInspectionEvidence, createInspectionEvidenceDownload } from "./actions";
 import "../../workplace-inspections.css";
@@ -16,8 +15,7 @@ const ROOT = "/portal/health-safety/workplace-inspections";
 export default async function WorkplaceInspectionEvidencePage({ params }) {
   const route = await params;
   const inspectionId = route.id;
-  const access = await requireOrganizationAccess("workplace_inspections", "view", ROOT + "/" + inspectionId + "/evidence");
-  await requirePlanAccess(access.user, "professional", "Health and Safety");
+  const access = await requireWorkspaceInspectionAccess("workplace_inspections", "view", ROOT + "/" + inspectionId + "/evidence");
   const admin = createAdminClient();
   const organizationId = access.organization.id;
 

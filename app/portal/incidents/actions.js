@@ -136,9 +136,10 @@ export async function incidentCommand(_state, fd) {
     return { error: e.message || "Unable to save. Please try again." };
   }
 }
-export async function submitInternalIncident(_state, fd) {
+export async function submitInternalIncident(expectedCompany, _state, fd) {
   try {
     const context = await incidentContext();
+    if (context.organization.id !== expectedCompany) return { error: "Your workspace changed. Open a new incident form in the selected company." };
     const { values, contact } = validateIncidentIntake({
       ...Object.fromEntries(fd),
       domains: fd.getAll("domains"),

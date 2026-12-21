@@ -1,4 +1,3 @@
-import CompanyDocumentTaskList from './CompanyDocumentTaskList';
 import { requireSelectedCompanyWorkspace } from '../../../lib/company-workspace';
 import TaskAlerts from './TaskAlerts';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +12,7 @@ import { createAdminClient } from "../../../lib/supabase/admin";
 import { requireOrganizationAccess } from "../../../lib/organization-access";
 import { loadAssuranceTaskSources } from "../../../lib/assurance-task-sources";
 
-import { getPortalAccess } from "../../../lib/portal-access";
+import { getPortalAccess, getSwitchedPortalAccess } from "../../../lib/portal-access";
 import { allowedTaskSources } from "../../../lib/task-module-access.mjs";
 import { riskAcknowledgementTasks } from "../../../lib/risk-distribution";
 import { createClient } from "../../../lib/supabase/server";
@@ -293,18 +292,17 @@ function securityIncidentTasks(sources) {
 export default async function TasksPage({ searchParams }) {
   const params = await searchParams;
   const selection = await requireSelectedCompanyWorkspace('/portal/tasks');
-  if (selection?.secondary) {
-    const client = await createClient();
-    const { data: level, error } = await client.rpc('company_document_access_level', { p_org: selection.access.organization.id });
-    if (error) throw new Error('Document Control access could not be checked.');
-    return <CompanyDocumentTaskList access={selection.access} canReadDocuments={Boolean(level && level !== 'none')}/>;
-  }
-  const access = await requireOrganizationAccess(null, "view", "/portal/tasks");
-  const enabledSources = allowedTaskSources(await getPortalAccess(access.user));
-  const admin = createAdminClient();
+  const switchedCompany = Boolean(selection?.secondary);
+  const access = selection?.access || await requireOrganizationAccess(null, "view", "/portal/tasks");
   const organizationId = access.organization.id;
+  const portalAccess = switchedCompany ? await getSwitchedPortalAccess(access) : await getPortalAccess(access.user);
+  const enabledSources = allowedTaskSources(portalAccess);
+
+  const admin = !switchedCompany || enabledSources.has("incident") || enabledSources.has("maintenance") || enabledSources.has("inspection") ? createAdminClient() : null;
   const [peopleResult, sources, permits] = await Promise.all([
-    admin.from("organization_people").select("*").eq("organization_id", organizationId).neq("account_status", "closed"),
+    switchedCompany
+      ? { data: access.person ? [access.person] : [] }
+      : admin.from("organization_people").select("*").eq("organization_id", organizationId).neq("account_status", "closed"),
     loadAssuranceTaskSources(admin, organizationId, enabledSources),
     enabledSources.has("permit") ? createClient().then(client => loadPermitTasks(client, organizationId)) : {tasks:[],error:false},
   ]);
@@ -315,13 +313,13 @@ export default async function TasksPage({ searchParams }) {
   const myPersonId = me?.id || "__no_linked_company_user__";
   const today = new Date().toISOString().slice(0,10);
   const activeFunctions = new Set((access.functions || []).filter((item) => item.status === "authorised" && (!item.expires_at || item.expires_at >= today)).map((item) => item.function_key));
-  const organisationOversight = Boolean(access.isOwner || access.isCompanyAdministrator || activeFunctions.has("ims_manager"));
-  const siteOversight = activeFunctions.has("site_director");
-  const reports = new Set(me ? people.filter(person => person.manager_person_id === me.id || person.functional_manager_person_id === me.id).map(person => person.id) : []);
+  const organisationOversight = !switchedCompany && Boolean(access.isOwner || access.isCompanyAdministrator || activeFunctions.has("ims_manager"));
+  const siteOversight = !switchedCompany && activeFunctions.has("site_director");
+  const reports = new Set(!switchedCompany && me ? people.filter(person => person.manager_person_id === me.id || person.functional_manager_person_id === me.id).map(person => person.id) : []);
   const incidentTasks = enabledSources.has("incident") ? await loadIncidentTasks(admin,access) : [];
   const documentSource = enabledSources.has("documents") ? await companyDocumentTasks({...access,person:me}) : {tasks:[],error:false};
   if (documentSource.error) sources.sourceErrors.push({module:"documents",label:"Document Management"});
-  const acknowledgements = await riskAcknowledgementTasks(admin, organizationId, access.user.id,
+  const acknowledgements = switchedCompany ? [] : await riskAcknowledgementTasks(admin, organizationId, access.user.id,
     enabledSources.has("risk") && organisationOversight).catch(() => {
     sources.sourceErrors.push({ module: "risk", label: "Risk assessment acknowledgements" });
     return [];
@@ -339,7 +337,7 @@ export default async function TasksPage({ searchParams }) {
   const visible = all.filter((item) => organisationOversight || isMine(item) || reports.has(item.assignee) || (siteOversight && me?.site && (item.site === me.site || item.assigneePerson?.site === me.site)));
   const canOversee = organisationOversight || siteOversight;
   const requested = ['mine', 'team', 'oversight'].includes(params?.view) ? params.view : 'mine';
-  const view = requested === 'oversight' && !canOversee ? 'mine' : requested;
+  const view = switchedCompany || (requested === 'oversight' && !canOversee) ? 'mine' : requested;
   const layout = params?.layout === 'card' ? 'card' : 'table';
   const query = typeof params?.q === 'string' ? params.q.trim().slice(0, 200) : '';
   const dueSoonDate = dayOffset(today, 14);
@@ -419,14 +417,17 @@ export default async function TasksPage({ searchParams }) {
 
   return <main className={styles.page}>
     <header className={styles.hero} style={heroStyle}>
-      <div className={styles.breadcrumb}><Link href="/portal/executive-workspace">Executive Workspace</Link><Icon name="right"/>Personal Accountability Centre</div>
+      <div className={styles.breadcrumb}>
+        {switchedCompany ? access.organization.name : <Link href="/portal/executive-workspace">Executive Workspace</Link>}
+        <Icon name="right"/>Personal Accountability Centre
+      </div>
       <h1>My Tasks &amp; Approvals</h1>
       <p>See what’s assigned to you, when it’s due and which decisions need your attention.</p>
     </header>
 
     <div className={styles.content}>
       <nav className={styles.views} aria-label="Accountability views">
-        {[['mine', 'My Work', myScope, 'clipboard'], ['team', 'My Team', teamScope, 'team'], ...(canOversee ? [['oversight', 'Management Oversight', null, 'bars']] : [])]
+        {[['mine', 'My Work', myScope, 'clipboard'], ...(switchedCompany ? [] : [['team', 'My Team', teamScope, 'team']]), ...(canOversee ? [['oversight', 'Management Oversight', null, 'bars']] : [])]
           .map(([key, label, items, icon]) => <Link href={href({ view: key, filters: {}, query: '' })} key={key} aria-current={view === key ? 'page' : undefined}>
             <Icon name={icon}/>{label}{items && <span className={styles.count}>{items.filter(item => !CLOSED.has(item.status)).length}{countSuffix}</span>}
           </Link>)}
@@ -527,7 +528,7 @@ export default async function TasksPage({ searchParams }) {
 
         <aside className={styles.sidebar}>
           {view==='mine'&&enabledSources.has('supplier')&&<SupplierReviews db={admin} org={organizationId} user={access.user.id}/>}
-          {view==='mine'&&<TaskAlerts run={typeof params.run==='string'?params.run:null}/>}
+          {!switchedCompany&&view==='mine'&&<TaskAlerts run={typeof params.run==='string'?params.run:null}/>}
           <section className={styles.panel} aria-labelledby="tasks-decisions">
             <div className={styles.panelHeader}>
               <h2 id="tasks-decisions"><Icon name="check"/>{view === 'mine' ? 'Approvals & Decisions' : 'Decisions in scope'}<span className={styles.count}>{decisions.length}{countSuffix}</span></h2>

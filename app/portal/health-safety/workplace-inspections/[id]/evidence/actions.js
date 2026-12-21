@@ -3,8 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
 
 const ROOT = "/portal/health-safety/workplace-inspections";
@@ -41,8 +40,7 @@ function secureExternalUrl(value) {
 }
 
 async function context() {
-  const access = await requireOrganizationAccess("workplace_inspections", "contribute", ROOT);
-  await requirePlanAccess(access.user, "professional", "Health and Safety");
+  const access = await requireWorkspaceInspectionAccess("workplace_inspections", "contribute", ROOT);
   return access;
 }
 

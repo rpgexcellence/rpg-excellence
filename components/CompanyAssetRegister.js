@@ -77,6 +77,7 @@ function AssetCategoryPicker({
           }} /></label><div className="carRegisterOptions carCategoryOptions" role="group" aria-label="Asset categories">{matches.map(([id, label]) => <label key={id} className={"carRegisterOption".concat(selected.has(id) ? " selected" : "", "")}><input type="checkbox" checked={selected.has(id)} onChange={e => onChange(current => e.target.checked ? [...new Set([...current, id])] : current.filter(x => x !== id))} /><span><strong>{label}</strong></span></label>)}</div>{!matches.length && <p>No matching categories.</p>}</div></details><small>{value.map(id => CATEGORY_BY_ID.get(id)?.label).filter(Boolean).join(" · ") || "Select at least one category."} The first selected category sets the primary reporting group. Categories do not determine statutory requirements.</small></div>;
 }
 export default function CompanyAssetRegister({
+  organizationId,
   locations = [],
   people = [],
   suppliers = [],
@@ -108,9 +109,11 @@ export default function CompanyAssetRegister({
       setCalHistory(false);
     }
   }, [state, editing]);
-  const hiddenFields = <>      <input type="hidden" name="asset_request_id" value={requestId} /> 
-      {editing && <input type="hidden" name="id" value={asset.id} />}
-</>;
+  const hiddenFields = <>
+    <input type="hidden" name="organization_id" value={organizationId} />
+    <input type="hidden" name="asset_request_id" value={requestId} />
+    {editing && <input type="hidden" name="id" value={asset.id} />}
+  </>;
   const lifecycleFields = <div className="carField"><label>Criticality *</label><select name="criticality" defaultValue={asset?.criticality || "medium"}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select><small>Rate the consequence of the asset being unavailable or unsafe.</small></div>;
   const statusField = <div className="carField"><label>Operational status *</label><select name="operational_status" defaultValue={asset?.operational_status || "active"}><option value="active">Active</option><option value="out_of_service">Out of service</option><option value="retired">Retired</option></select></div>;
   const identityFields = <div className="carGrid">
