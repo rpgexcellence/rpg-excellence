@@ -1,3 +1,4 @@
+import { isGuestDownload, guestDownloadAuthorized } from "../../../../../lib/publication-guest-access";
 import Stripe from "stripe";
 import { open } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -18,10 +19,12 @@ export async function GET(request) {
     const url = new URL(request.url);
     const format = url.searchParams.get("format") || "pdf";
     if (!Object.hasOwn(FILES, format)) return new Response("Unknown download format.", { status: 400 });
-    const supabase = await createClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) return new Response("Sign in to access your purchase.", { status: 401 });
-    if (!isPlatformOwner(user)) {
+    const guest = isGuestDownload(request);
+    if (guest && !(await guestDownloadAuthorized(request, CODE))) return new Response("Guest purchase could not be verified.", { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    const supabase = guest ? null : await createClient();
+    const { data: { user }, error } = guest ? { data: { user: null }, error: null } : await supabase.auth.getUser();
+    if (!guest && (error || !user)) return new Response("Sign in to access your purchase.", { status: 401 });
+    if (!guest && !isPlatformOwner(user)) {
       const sessionId = url.searchParams.get("session_id");
       if (!sessionId || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) {
         return new Response("Invalid checkout reference.", { status: 400 });

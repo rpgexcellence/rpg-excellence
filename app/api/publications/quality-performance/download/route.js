@@ -1,3 +1,4 @@
+import { isGuestDownload, guestDownloadAuthorized } from "../../../../../lib/publication-guest-access";
 import Stripe from "stripe";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { createClient } from "../../../../../lib/supabase/server";
@@ -20,6 +21,10 @@ async function deliverPdf() {
 }
 export async function GET(request) {
   try {
+    if (isGuestDownload(request)) {
+      if (!(await guestDownloadAuthorized(request, publication.code))) return error("Guest purchase could not be verified.", 403);
+      return await deliverPdf();
+    }
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return error("Sign in with the account used for your purchase.", 401);

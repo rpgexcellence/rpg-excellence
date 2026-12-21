@@ -1,3 +1,4 @@
+import { isGuestDownload, guestDownloadAuthorized } from "../../../../../lib/publication-guest-access";
 import Stripe from "stripe";
 import { ISO19011_CODE, hasIso19011ComplimentaryAccess } from "../../../../../lib/iso19011-publication.mjs";
 import { iso19011FileName, readIso19011Pdf } from "../../../../../lib/iso19011-publication-storage";
@@ -22,11 +23,13 @@ function failure(error, status) {
 
 export async function GET(request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user?.id) return failure("Sign in to access this download.", 401);
+    const guest = isGuestDownload(request);
+    if (guest && !(await guestDownloadAuthorized(request, ISO19011_CODE))) return failure("Guest purchase could not be verified.", 403);
+    const supabase = guest ? null : await createClient();
+    const { data: { user }, error } = guest ? { data: { user: null }, error: null } : await supabase.auth.getUser();
+    if (!guest && (error || !user?.id)) return failure("Sign in to access this download.", 401);
 
-    if (!hasIso19011ComplimentaryAccess(user)) {
+    if (!guest && !hasIso19011ComplimentaryAccess(user)) {
       const id = new URL(request.url).searchParams.get("session_id") ?? "";
       if (!/^cs_(test|live)_[a-zA-Z0-9]+$/.test(id)) {
         return failure("Open the download link from your checkout confirmation.", 400);

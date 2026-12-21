@@ -1,3 +1,4 @@
+import { isGuestDownload, guestDownloadAuthorized } from "../../../../../lib/publication-guest-access";
 import Stripe from "stripe";
 import { ISO45001_CODE } from "../../../../../lib/iso45001-publication.mjs";
 import { isPlatformOwner } from "../../../../../lib/portal-admin-access";
@@ -23,15 +24,17 @@ function failure(error, status) {
 
 export async function GET(request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user?.id) return failure("Sign in to access this download.", 401);
+    const guest = isGuestDownload(request);
+    if (guest && !(await guestDownloadAuthorized(request, ISO45001_CODE))) return failure("Guest purchase could not be verified.", 403);
+    const supabase = guest ? null : await createClient();
+    const { data: { user }, error } = guest ? { data: { user: null }, error: null } : await supabase.auth.getUser();
+    if (!guest && (error || !user?.id)) return failure("Sign in to access this download.", 401);
 
     const query = new URL(request.url).searchParams;
     const kind = query.get("file") ?? "guide";
     if (!Object.hasOwn(ISO45001_FILES, kind)) return failure("Download not found.", 404);
 
-    if (!isPlatformOwner(user)) {
+    if (!guest && !isPlatformOwner(user)) {
       const id = query.get("session_id") ?? "";
       if (!/^cs_(test|live)_[a-zA-Z0-9]+$/.test(id)) {
         return failure("Open the download link from your checkout confirmation.", 400);

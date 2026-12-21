@@ -1,4 +1,6 @@
 import Stripe from "stripe";
+import { GUEST_PURCHASE_TYPE } from "../../../../lib/publication-guest-order.mjs";
+import { sendGuestPublicationReceipt } from "../../../../lib/publication-guest-email.mjs";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 
 function getStripe() { return new Stripe(process.env.STRIPE_SECRET_KEY); }
@@ -284,7 +286,9 @@ async function saveTrainingPurchase(supabase, session) {
 async function processCheckoutSession(stripe, supabase, session) {
   const purchaseType = session.metadata?.purchase_type;
 
-  if (purchaseType === "training_course") {
+  if (purchaseType === GUEST_PURCHASE_TYPE) {
+    if (session.payment_status === "paid") await sendGuestPublicationReceipt(stripe, session.id);
+  } else if (purchaseType === "training_course") {
     await saveTrainingPurchase(supabase, session);
   } else if (["single_assessment", "standalone_soa"].includes(purchaseType)) {
     await saveAssessmentPass(supabase, session);

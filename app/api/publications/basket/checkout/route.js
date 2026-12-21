@@ -1,4 +1,8 @@
 import Stripe from "stripe";
+import { NextResponse } from "next/server";
+import { guestContact } from "../../../../../lib/publication-guest-consent.mjs";
+import { guestOrderMetadata, guestCookieName, guestCookieOptions, newGuestBrowserToken } from "../../../../../lib/publication-guest-order.mjs";
+import terms from "../../../../../lib/termsContent.json";
 import { createClient } from "../../../../../lib/supabase/server";
 import { basketProductsBySlug, basketProductsByCode } from "../../../../../lib/publication-basket-catalogue.mjs";
 import { basketOrderMetadata, MAX_BASKET_ITEMS, verifiedBasketItems } from "../../../../../lib/publication-basket-order.mjs";
@@ -35,10 +39,15 @@ export async function POST(request) {
         body.slugs.some(slug => typeof slug !== "string" || !basketProductsBySlug.has(slug)) ||
         new Set(body.slugs).size !== body.slugs.length) return failure("Your basket contains invalid publications. Please review your selections.", 400);
     const locale = locales.includes(body.locale) ? body.locale : "en";
+    const guest = body.checkoutMode === "guest";
+    const contact = guest ? guestContact(body) : null;
+    if (guest && !contact) return failure("Enter your name, a valid email address and confirm immediate digital delivery.", 400);
+    if (guest && (!process.env.RESEND_API_KEY || !process.env.STRIPE_SECRET_KEY)) return failure("Guest checkout is temporarily unavailable. Please try again later or sign in.", 503);
     const items = body.slugs.map(slug => basketProductsBySlug.get(slug));
     const supabase = await createClient();
     const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user?.id) return failure("Sign in to securely access your purchased publications.", 401);
+    if (!guest && (error || !user?.id)) return failure("Choose guest checkout or sign in to continue.", 401);
+    if (guest && error && !["AuthSessionMissingError", "AuthInvalidJwtError"].includes(error.name) && ![401,403].includes(error.status)) return failure("Unable to verify checkout availability. Please try again.", 503);
     // Complimentary access remains available from individual product pages; never charge owners for it.
     if (isPlatformOwner(user) || (hasIso19011ComplimentaryAccess(user) && items.some(item => item.code === ISO19011_CODE))) {
       return failure("Your account has complimentary publication access. Open the relevant publication page to access it, or remove it from your basket.", 409);
@@ -50,15 +59,16 @@ export async function POST(request) {
     const unavailable = results.filter(Boolean);
     if (unavailable.length) return failure(`Temporarily unavailable: ${unavailable.join(", ")}. Please remove unavailable titles or try again later.`, 503);
     const iso17025Enhanced = items.some(item => item.code === "ISO17025-2017-GUIDE") && await iso17025BundleIsReady();
-    const metadata = basketOrderMetadata(items, user.id);
+    const browserToken = guest ? newGuestBrowserToken() : null;
+    const metadata = guest ? guestOrderMetadata(items, { name: contact.name, locale, browserToken, termsVersion: terms.version }) : basketOrderMetadata(items, user.id);
     const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.rpgexcellence.com").replace(/\/$/, "");
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
-      customer_email: user.email || undefined,
-      client_reference_id: user.id,
+      customer_email: guest ? contact.email : user.email || undefined,
+      ...(guest ? {} : { client_reference_id: user.id }),
       billing_address_collection: "auto",
-      success_url: origin + "/" + locale + "/publications/basket-success?session_id={CHECKOUT_SESSION_ID}",
+      success_url: origin + "/" + locale + "/publications/" + (guest ? "guest-order" : "basket-success") + "?session_id={CHECKOUT_SESSION_ID}",
       cancel_url: origin + "/" + locale + "/publications?basket=open&checkout=cancelled",
       metadata,
       line_items: items.map(item => ({
@@ -70,9 +80,11 @@ export async function POST(request) {
       })),
     });
     if (!session.url) return failure("Checkout is temporarily unavailable. Please try again.", 503);
-    return Response.json({ url: session.url });
+    const response = NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "private, no-store" } });
+    if (guest) response.cookies.set(guestCookieName(session.id), "b." + browserToken, guestCookieOptions());
+    return response;
   } catch (error) {
-    console.error("Publication basket checkout:", error);
+    console.error("Publication basket checkout failed:", error?.type || error?.name || "unknown", error?.code || "");
     return failure("Checkout is temporarily unavailable. Please try again.", 503);
   }
 }

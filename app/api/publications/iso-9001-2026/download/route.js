@@ -1,3 +1,4 @@
+import { isGuestDownload, guestDownloadAuthorized } from "../../../../../lib/publication-guest-access";
 import { isVerifiedPublicationPurchase } from "../../../../../lib/publications.mjs";
 import Stripe from "stripe";
 import { isPlatformOwner } from "../../../../../lib/portal-admin-access";
@@ -8,6 +9,10 @@ import path from "node:path";
 export const runtime = "nodejs";
 export async function GET(request) {
   try {
+    if (isGuestDownload(request)) {
+      if (!(await guestDownloadAuthorized(request, "ISO9001-2026-GUIDE"))) return new Response("Guest purchase could not be verified.", { status: 403, headers: { "Cache-Control": "private, no-store" } });
+      return await deliverPdf();
+    }
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return new Response("Sign in to access your purchase.", { status: 401 });

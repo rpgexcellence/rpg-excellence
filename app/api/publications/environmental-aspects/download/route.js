@@ -1,3 +1,4 @@
+import { isGuestDownload, guestDownloadAuthorized } from "../../../../../lib/publication-guest-access";
 import Stripe from "stripe";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -23,16 +24,18 @@ function failure(message, status) {
 
 export async function GET(request) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user?.id) return failure("Sign in with the account used for your purchase.", 401);
+    const guest = isGuestDownload(request);
+    if (guest && !(await guestDownloadAuthorized(request, "ENVIRONMENTAL-ASPECTS-GUIDE"))) return failure("Guest purchase could not be verified.", 403);
+    const supabase = guest ? null : await createClient();
+    const { data: { user }, error } = guest ? { data: { user: null }, error: null } : await supabase.auth.getUser();
+    if (!guest && (error || !user?.id)) return failure("Sign in with the account used for your purchase.", 401);
 
     const query = new URL(request.url).searchParams;
     const asset = query.get("asset") || "guide";
     if (!["guide", "posters"].includes(asset)) return failure("Publication file not found.", 404);
 
     // Reuse the existing owner policy. No account, role or subscription changes.
-    if (!isPlatformOwner(user)) {
+    if (!guest && !isPlatformOwner(user)) {
       const sessionId = query.get("session_id");
       if (!sessionId || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) {
         return failure("Use the download link from your checkout confirmation page.", 400);
