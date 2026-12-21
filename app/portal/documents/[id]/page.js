@@ -1,6 +1,5 @@
 import ReviewDocument from './ReviewDocument';
 import { randomUUID } from 'node:crypto';
-import { createAdminClient } from '../../../../lib/supabase/admin';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import CompanyDocumentDraftForm from '../../../../components/CompanyDocumentDraftForm';
@@ -9,6 +8,7 @@ import { loadDocumentFormOptions } from '../../../../lib/company-structure';
 import { companyDocumentContext, companyDocumentRows } from '../../../../lib/company-documents';
 import { companyDocumentPreviewType } from '../../../../lib/company-document-preview.mjs';
 import { documentCommand } from '../actions';
+import { documentKind } from '../../aerospace/preview/exposition-builder-model.mjs';
 import { awaitingDocumentApproval } from '../DocumentHubOverview';
 import s from '../documents.module.css';
 
@@ -128,10 +128,7 @@ export default async function DocumentPage({ params, searchParams }) {
   ]);
   if (controllerError) throw new Error('Document workflow could not be loaded.');
 
-  const linkedCandidates = d.status==='draft' ? await companyDocumentRows(createAdminClient(),'aviation_exposition_draft_snapshots','draft_id,snapshot_no,kind,linked_doc,document_number,revision',query=>query.eq('org',organization.id),['draft_id','snapshot_no']) : [];
-  const latestDrafts = new Map();
-  linkedCandidates.forEach(row=>latestDrafts.set(row.draft_id,row));
-  const combinedEligible = [...latestDrafts.values()].some(row=>row.linked_doc===d.id&&row.document_number===d.document_number&&row.revision===d.revision&&['MOE','POE'].includes(row.kind));
+  const expositionDocument = Boolean(documentKind(d));
   const people = new Map(options.people.map(person => [person.id, person]));
   const byAccount = new Map(options.people.map(person => [person.user_id, person]));
   const me = options.people.find(person => person.user_id === user.id && person.account_status === 'active' && person.account_type === 'system');
@@ -209,7 +206,7 @@ export default async function DocumentPage({ params, searchParams }) {
         <section className={s.recordPanel}><h2>Purpose and scope</h2><p className={s.recordProse}>{d.description || 'No description recorded.'}</p></section>
       </DocumentRecordPanel>
       {editable ? <CompanyDocumentDraftForm document={d} options={options} reviews={reviews} recipients={recipients} selected={selection}
-        requestId={randomUUID()} draftId={id} combinedEligible={combinedEligible} recordLayout/> : <>
+        requestId={randomUUID()} draftId={id} recordLayout/> : <>
         <DocumentRecordPanel name="details">
           <section className={s.recordPanel}><h2>Document details</h2>
             <Facts entries={[...details, ['Author', name(byAccount.get(d.author_user_id))], ['Review / acknowledgement due', day(d.due_date)], ['File', file || '—']]}/>
@@ -240,7 +237,7 @@ export default async function DocumentPage({ params, searchParams }) {
             <h2>{review.role==='combined'?'Your independent review and approval':`Your ${review.role} assignment`}</h2>
             {review.role==='combined'?<>
               <p>Review the exact file, applicable requirements and objective evidence. Internal approval is not regulatory approval.</p>
-              <Operation id={id} command="confirm" label="Verify and approve internally"><input type="hidden" name="role" value="combined"/><label>Review findings and competence / evidence reference *<textarea name="comments" required/></label><label><input type="checkbox" name="review_attestation" value="yes" required/> I am competent, authorised and independent of the author and owner, and have verified the revision and approve it for the next regulatory step.</label></Operation>
+              <Operation id={id} command="confirm" label="Verify and approve internally"><input type="hidden" name="role" value="combined"/><label>Review findings and competence / evidence reference *<textarea name="comments" required/></label><label><input type="checkbox" name="review_attestation" value="yes" required/> I am competent, authorised and independent of the author and owner, have verified this exact revision, and approve it internally subject to any applicable release controls.</label></Operation>
               <details><summary>Return for changes</summary><Operation id={id} command="changes_required" label="Return draft for changes" danger><input type="hidden" name="role" value="combined"/><label>Required changes *<textarea name="comments" required/></label></Operation></details>
             </>:!review.accepted_at ? <Operation id={id} command="accept" label="Accept this assignment"><input type="hidden" name="role" value={review.role}/></Operation> : <>
               {review.role === 'verifier' || verificationComplete
@@ -259,7 +256,7 @@ export default async function DocumentPage({ params, searchParams }) {
           </details>}
           {d.status === 'approved' && isAuthorOwner && canEdit
             ? <section className={s.recordPanel}><h2>Release and communicate</h2><p>Release publishes this revision to the selected audience and creates acknowledgement tasks.</p>
-                {reviews.some(r=>r.role==='combined')&&<p className={s.notice}>Internal approval is not authority acceptance. <Link href="/portal/aerospace/preview?workspace=3">Record the required exposition authority evidence</Link> before attempting release.</p>}
+                {expositionDocument&&<p className={s.notice}>Internal approval is not authority acceptance. <Link href="/portal/aerospace/preview?workspace=3">Record the required exposition authority evidence</Link> before attempting release.</p>}
                 <Operation id={id} command="release" label="Release approved document"/></section>
             : ['draft', 'in_review'].includes(d.status) && <p className={s.notice}>Release is locked until the required independent decisions are recorded.</p>}
         </DocumentRecordPanel>

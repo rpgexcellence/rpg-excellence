@@ -36,7 +36,7 @@ async function cmd(u,id,op,data={},company=org){await actor(u);return(await db.q
 import {readDraft,templateFor} from "../app/portal/aerospace/preview/exposition-builder-model.mjs";
 import {baselineFor} from "../app/portal/aerospace/preview/exposition-matrix.mjs";
 import {releaseEvidence} from "../app/portal/aerospace/preview/exposition-release-model.mjs";
-for(const file of ["20261219095500_aviation_registered_exposition_evidence.sql","20261219211627_aviation_exposition_authoring_snapshots.sql","20261219220246_aviation_authored_exposition_release_gate.sql","20261220190000_aviation_combined_independent_review.sql"]){
+for(const file of ["20261219095500_aviation_registered_exposition_evidence.sql","20261219211627_aviation_exposition_authoring_snapshots.sql","20261219220246_aviation_authored_exposition_release_gate.sql","20261220190000_aviation_combined_independent_review.sql","20261221073000_dms_combined_independent_review.sql"]){
  await db.exec(fs.readFileSync(new URL("../supabase/migrations/"+file,import.meta.url),"utf8"));
 }
 await db.exec("alter role service_role bypassrls");
@@ -48,7 +48,8 @@ const digest="a".repeat(64);
 const save={...create,owner_person_id:pAuthor,distribution:"company",review_date:reviewDue,file_path:org+"/"+id+"/test/fixture.pdf",file_name:"fixture.pdf",file_sha256:digest,reviews:[{person_id:pVerifier,role:"verifier"},{person_id:pApprover,role:"approver"}],recipients:[]};
 await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"verifier"},{person_id:pVerifier,role:"approver"}]}),/different people/);
 await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pForeign,role:"verifier"}]}),/independent company users/);
-await assert.rejects(cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"}]}),/current Studio-linked/);
+// General DMS may assign the combined reviewer before linking the Studio draft.
+await cmd(author,id,"save",{...save,reviews:[{person_id:pVerifier,role:"combined"}]});
 await cmd(author,id,"save",save);
 await actor(foreignUser);assert.equal((await db.query("select * from company_documents where id=$1",[id])).rows.length,0);
 await actor(outsider);assert.equal((await db.query("select * from company_documents where id=$1",[id])).rows.length,0);

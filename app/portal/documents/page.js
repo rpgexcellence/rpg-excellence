@@ -268,7 +268,7 @@ export default async function DocumentsPage({ searchParams }) {
         : <p className={s.muted}>{hasFilters ? 'No accessible documents match these filters.' : !all.length ? 'No controlled documents are available in your company register yet.' : 'No documents available in this view.'}</p>}
     </section>}
     {section === 'create' && <section className={s.panel} id="create-document"><h2>Create a controlled document</h2>
-      <p className={s.muted}>Start a draft. A verifier and an approver must independently confirm before the author or owner can release it.</p>
+      <p className={s.muted}>Start a draft. One competent independent person may verify and approve, or choose separate roles where required. The author or owner releases the approved revision.</p>
       {canCreate ? <CompanyDocumentDraftForm options={options} requestId={randomUUID()} draftId={randomUUID()}/>
         : <p className={s.muted}>Creating documents requires Create / edit access and an active linked company profile.</p>}
     </section>}
