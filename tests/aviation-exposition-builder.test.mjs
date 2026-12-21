@@ -124,3 +124,39 @@ test("current PDF uses the revision date and preserves exact structured cover fi
  assert.ok(result.register.every(r=>r.date==="2026-12-19"));
  assert.equal(result.pageCount,result.register.length);
 });
+
+import {canExportControlledReview,generateControlledReviewPdf} from "../app/portal/aerospace/preview/exposition-builder-export.mjs";
+function validatedReviewSnapshot(authority,kind){
+ const t=templateFor(authority,kind);
+ const linked="11111111-1111-4111-8111-111111111111";
+ const draft=readDraft({...make(authority,kind,Object.fromEntries(t.chapters.map(c=>[c.id,{body:"Synthetic UAT procedure; not an operational exposition.",references:"UAT fixture only",customerValidated:true}]))),cover:verifiedCover,linkedDoc:linked});
+ return {draft_id:"22222222-2222-4222-8222-222222222222",snapshot_no:1,created_at:"2026-12-19T20:30:00Z",payload:draft,template_id:t.templateId,authority,kind,document_number:draft.number,revision:draft.revision,linked_doc:linked};
+}
+test("controlled review copy refuses unvalidated identity, chapters, mismatched links and outdated templates",async()=>{
+ const s=validatedReviewSnapshot("UK CAA","MOE");
+ assert.equal(canExportControlledReview(s),true);
+ const invalid=[
+  {...s,linked_doc:null}, {...s,revision:"999"}, {...s,template_id:"legacy"},
+  {...s,payload:{...s.payload,validationComplete:false}},
+  {...s,payload:{...s.payload,cover:{...s.payload.cover,validated:false}}},
+  {...s,payload:{...s.payload,chapters:{...s.payload.chapters,"1.1":{...s.payload.chapters["1.1"],customerValidated:false}}}},
+  {...s,payload:{...s.payload,linkedDoc:"33333333-3333-4333-8333-333333333333"}}
+ ];
+ for(const x of invalid){assert.equal(canExportControlledReview(x),false);await assert.rejects(()=>generateControlledReviewPdf(x,"UAT"),/fully customer-validated/)}
+});
+test("all four controlled review profiles generate complete page-controlled PDFs; draft outputs remain marked draft",async()=>{
+ const {PDFDocument}=await import("pdf-lib"), bytes=await fontBytes();
+ for(const t of Object.values(TEMPLATES)){
+  const s=validatedReviewSnapshot(t.authority,t.kind);
+  const plan=planDraftPages(s,v=>v.length*5,{controlledReview:true});
+  assert.equal(plan.pages[plan.toc[1].page-1].label,"0.2 Controlled page register");
+  assert.ok(plan.pages.filter(p=>p.type==="chapter").every(p=>!p.lines.join(" ").includes("WORKING DRAFT")));
+  const out=await generateControlledReviewPdf(s,"UAT",{fontBytes:bytes});
+  const pdf=await PDFDocument.load(out.bytes);
+  assert.match(pdf.getTitle(),/CONTROLLED REVIEW COPY/);
+  assert.match(pdf.getSubject(),/verify exact-file authority disposition/);
+  assert.equal(pdf.getPageCount(),out.pageCount);assert.equal(out.register.length,out.pageCount);
+  assert.ok(out.register.every(r=>r.date===verifiedCover.revisionDate));
+  assert.ok(planDraftPages(s,v=>v.length*5).pages.some(p=>p.lines?.some(l=>l.includes("WORKING DRAFT"))));
+ }
+});
