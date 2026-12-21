@@ -1,15 +1,17 @@
 'use client';
 import {useState} from "react";
-import {frameworkFor,coverageFor,levelLabel,MANUAL_OUTCOMES} from "../../../../lib/aviation-global-frameworks.mjs";
+import {frameworkFor,coverageFor,levelLabel,MANUAL_OUTCOMES,manualFollowups} from "../../../../lib/aviation-global-frameworks.mjs";
 import c from "./setup.module.css";
-export default function ManualRegulatoryChecks({site,activeSettings,manualChecks=[],saveManualCheck,manualMessage}){
+export default function ManualRegulatoryChecks({site,activeSettings,manualChecks=[],saveManualCheck,manualMessage,schedule}){
  const authorities=activeSettings?.authorities||[];
  const [key,setKey]=useState(authorities[0]||""),f=frameworkFor(key),levels=coverageFor(key,activeSettings);
  const [outcome,setOutcome]=useState(MANUAL_OUTCOMES[0]);
+ const followups=manualFollowups(activeSettings,manualChecks,schedule?.health,schedule?.enabled);
  return <section className={c.delivery} id="regulatory-manual">
   <small>Authorised source review</small><h2>Manual monitoring &amp; evidence</h2>
   <p>For unindexed, inaccessible or licensed sources, check the authorised publication and record only the reference, evidence location and outcome. Potential changes require management handoff; this manual entry does not send an automatic email.</p>
-  {manualMessage&&<aside role="status">{manualMessage}</aside>}
+  {!!followups.length&&<div className={c.people}><b>Manual follow-up required · {followups.length} selected coverage levels</b>{followups.map(x=><div key={x.authority+":"+x.level}><strong>{frameworkFor(x.authority)?.label} · {levelLabel(x.level)}</strong><p>{x.status} · {x.check?`Recent recorded check: ${x.check.created_at.slice(0,16)} UTC — ${x.check.settings.outcome}`:"No recent check recorded"}</p></div>)}<p>Use authorised sources, record the outcome and notify management manually. A recorded check does not establish ongoing compliance.</p></div>}
+ {manualMessage&&<aside role="status">{manualMessage}</aside>}
   {!authorities.length?<p>Activate a monitoring scope first.</p>:<form action={saveManualCheck} className={c.regulatoryForm}>
    <input type="hidden" name="site" value={site.id}/>
    <label>Framework<select name="authority" value={key} onChange={e=>setKey(e.target.value)}>{authorities.map(k=><option key={k} value={k}>{frameworkFor(k)?.label||k}</option>)}</select></label>
