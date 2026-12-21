@@ -9,8 +9,7 @@ import WorkplaceInspectionFieldwork from "../../../../../components/WorkplaceIns
 import WorkplaceInspectionFindingsPanel from "../../../../../components/WorkplaceInspectionFindingsPanel";
 import WorkplaceInspectionActionEditor from "../../../../../components/WorkplaceInspectionActionEditor";
 import WorkplaceInspectionControlWorkflow from "../../../../../components/WorkplaceInspectionControlWorkflow";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { startInspection, updateInspectionDetails, updateInspectionAction, completeInspectionAction, reviewInspection, verifyInspectionAction, createInspectionAction, createInspectionFinding, saveInspectionFieldwork, submitInspectionForReview } from "./actions";
 import "../workplace-inspections.css";
@@ -41,8 +40,7 @@ export default async function WorkplaceInspectionRecordPage({
 }) {
   const route = await params;
   const inspectionId = route.id;
-  const baseAccess = await requireOrganizationAccess("workplace_inspections", "view", ROOT + "/" + inspectionId);
-  await requirePlanAccess(baseAccess.user, "professional", "Health and Safety");
+  const baseAccess = await requireWorkspaceInspectionAccess("workplace_inspections", "view", ROOT + "/" + inspectionId);
   const admin = createAdminClient();
   const access = await resolveInspectionAccess(admin,baseAccess);
   const organizationId = access.organization.id;

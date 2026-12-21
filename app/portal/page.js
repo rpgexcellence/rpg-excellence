@@ -2,6 +2,7 @@ import SoaPersonalTasks from "../../components/SoaPersonalTasks";
 import CompanyDocumentTasks from "../../components/CompanyDocumentTasks";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { requireSelectedCompanyWorkspace } from "../../lib/company-workspace";
 import { createClient } from "../../lib/supabase/server";
 import { createAdminClient } from "../../lib/supabase/admin";
 import {
@@ -87,6 +88,7 @@ export default async function PortalPage({ searchParams }) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/portal/login");
+  if ((await requireSelectedCompanyWorkspace("/portal"))?.secondary) redirect("/portal/my-access");
 
   // Route company members before the customer-owner onboarding flow. A user
   // invited into an existing organisation must never be asked to create a

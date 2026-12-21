@@ -5,8 +5,7 @@ import { assertInspectionFieldwork, canStartInspection, EDITABLE_APPOINTMENTS, i
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { calculateActionDueDate, validateCompanyPeople } from "../../../../../lib/workplace-inspections";
 
@@ -91,8 +90,7 @@ function reference(prefix) {
 }
 
 async function context(minimumLevel = "contribute") {
-  const access = await requireOrganizationAccess("workplace_inspections", minimumLevel, ROOT);
-  await requirePlanAccess(access.user, "professional", "Health and Safety");
+  const access = await requireWorkspaceInspectionAccess("workplace_inspections", minimumLevel, ROOT);
   return resolveInspectionAccess(createAdminClient(), access);
 }
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { RecordIcon } from "../../../../components/DocumentRecordTabs";
-import { getOrganizationAccess, requireOrganizationAccess } from "../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../lib/plan-access";
+import { getOrganizationAccess } from "../../../../lib/organization-access";
+import { requireWorkspaceInspectionAccess } from "../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 import { resolveInspectionAccess } from "../../../../lib/workplace-inspection-access";
 import { canStartInspection } from "../../../../lib/workplace-inspection-policy.mjs";
@@ -77,8 +77,7 @@ function href(view,filters={}){
 
 export default async function WorkplaceInspectionsPage({searchParams, central = false}){
   const params=await searchParams;
-  const base=await requireOrganizationAccess("workplace_inspections","view",central ? CENTRAL + "?source=workplace_inspection" : ROOT);
-  await requirePlanAccess(base.user,"professional","Health and Safety");
+  const base=await requireWorkspaceInspectionAccess("workplace_inspections","view",central ? CENTRAL + "?source=workplace_inspection" : ROOT);
   const admin=createAdminClient();
   const org=base.organization.id;
   const now=Date.now(),today=siteToday("Europe/London",new Date(now));

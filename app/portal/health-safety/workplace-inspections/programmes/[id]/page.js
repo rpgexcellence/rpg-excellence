@@ -4,8 +4,7 @@ import Link from "next/link";
 import ProgrammeActionForm from "./ProgrammeActionForm";
 import { notFound } from "next/navigation";
 
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
 import { generateScheduledInspection, refreshInspectionProgramme } from "../../actions";
 import "../../workplace-inspections.css";
@@ -33,8 +32,7 @@ export default async function WorkplaceInspectionProgrammePage({ params, searchP
   const route = await params;
   const query = await searchParams;
   const programmeId = route.id;
-  const access = await requireOrganizationAccess("workplace_inspections", "view", ROOT + "/programmes/" + programmeId);
-  await requirePlanAccess(access.user, "professional", "Health and Safety");
+  const access = await requireWorkspaceInspectionAccess("workplace_inspections", "view", ROOT + "/programmes/" + programmeId);
 
   const admin = createAdminClient();
   const organizationId = access.organization.id;

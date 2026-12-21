@@ -6,8 +6,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireOrganizationAccess } from "../../../../lib/organization-access";
-import { requirePlanAccess } from "../../../../lib/plan-access";
+import { requireWorkspaceInspectionAccess } from "../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 import { synchroniseWorkplaceInspectionSignals } from "../../../../lib/workplace-inspection-signal-sync";
 import {
@@ -64,8 +63,7 @@ function inspectionReference() {
 }
 
 async function authorisedContext(minimumLevel = "contribute") {
-  const context = await requireOrganizationAccess("workplace_inspections", minimumLevel, ROOT);
-  await requirePlanAccess(context.user, "professional", "Health and Safety");
+  const context = await requireWorkspaceInspectionAccess("workplace_inspections", minimumLevel, ROOT);
   return context;
 }
 
@@ -194,10 +192,11 @@ async function programmeInput(formData, context, existingProgrammeId = null) {
   };
 }
 
-export async function createInspectionProgramme(previousState, formData) {
+export async function createInspectionProgramme(expectedCompany, previousState, formData) {
   let savedId;
   try {
     const context = await authorisedContext("contribute");
+    if (context.organization.id !== expectedCompany) throw new Error("Your workspace changed. Reopen the programme form in the selected company.");
     const { admin, values, plan } = await programmeInput(formData, context);
     const { data, error } = await admin
       .from("hs_inspection_programmes")

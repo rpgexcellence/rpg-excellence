@@ -32,7 +32,7 @@ export default async function WorkspacesPage({ searchParams }) {
       <input type="hidden" name="next" value={destination}/>
       {choices.map(choice => <button key={choice.id} type="submit" name="organization" value={choice.id} className="createButton" style={{display:'grid',textAlign:'left',gap:3,padding:'12px 16px'}}>
         <strong>{choice.name}</strong>
-        <small>{choice.owner ? 'Company owner' : 'Company member'}{choice.id !== defaultId ? ' · Document Control and My Tasks' : ''}</small>
+        <small>{choice.owner ? 'Company owner' : 'Company member'}</small>
       </button>)}
     </form>
     {selection?.access && <Link href={workspaceDestination('/portal', selection.secondary)}>Return to current workspace</Link>}

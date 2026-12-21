@@ -31,8 +31,7 @@ Module._load=function(request,parent,...rest){
  if([actionFile,scheduleFile].includes(parent?.filename)){
   if(request==='next/cache')return {revalidatePath:p=>paths.push(p)};
   if(request==='next/navigation')return {redirect:p=>{throw Object.assign(Error(p),{digest:'NEXT_REDIRECT'})}};
-  if(request.endsWith('/organization-access'))return {requireOrganizationAccess:async()=>access};
-  if(request.endsWith('/plan-access'))return {requirePlanAccess:async()=>{}};
+  if(request.endsWith('/inspection-workspace'))return {requireWorkspaceInspectionAccess:async()=>access};
   if(request.endsWith('/supabase/admin'))return {createAdminClient:()=>admin};
   if(request.endsWith('/workplace-inspection-access'))return {resolveInspectionAccess:async()=>access};
   if(request.endsWith('/workplace-inspection-checklist.mjs'))return {requireInspectionChecklist:c=>{if(!c?.ready)throw Error('Checklist unavailable');return c;}};
@@ -82,4 +81,11 @@ test('an incomplete selected pack blocks scheduling before any record is inserte
  reset();checklistFailure=true;const before=JSON.stringify(data.hs_workplace_inspection_responses);
  const result=await schedule.generateScheduledInspection(null,form({programme_id:'programme',title:'Scheduled',planned_date:'2027-01-19'}));
  assert.match(result.error,/BIOLOGICAL/);assert.equal(queries.some(q=>q.insert),false);assert.equal(JSON.stringify(data.hs_workplace_inspection_responses),before);
+});
+
+test('a programme form from a different company is rejected before lookup or write',async()=>{
+ reset();
+ const result=await schedule.createInspectionProgramme('other-company',null,form({title:'Stale programme'}));
+ assert.match(result.error,/workspace changed/i);
+ assert.equal(queries.length,0);
 });

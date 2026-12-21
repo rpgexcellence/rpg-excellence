@@ -3,13 +3,13 @@ import { redirect } from 'next/navigation';
 import { portalStandalone } from '../../lib/portalNavigation';
 import { getOrganizationAccess } from '../../lib/organization-access';
 import { listCompanyWorkspaces, selectedCompanyWorkspace } from '../../lib/company-workspace';
-import { DOCUMENT_TASKS, workspaceLink, workspaceRequestAllowed } from '../../lib/company-workspace-selection.mjs';
+import { workspaceLink, workspaceRequestAllowed } from '../../lib/company-workspace-selection.mjs';
 import {createAdminClient} from '../../lib/supabase/admin';
 import PortalWorkspace from "../../components/PortalWorkspace";
 import "./portal-workspace.css";
 import PortalQuickNav from "./PortalQuickNav";
 import { createClient } from "../../lib/supabase/server";
-import { getPortalAccess } from "../../lib/portal-access";
+import { getPortalAccess, getSwitchedPortalAccess } from "../../lib/portal-access";
 
 export default async function PortalLayout({ children }) {
   const path = (await headers()).get('x-rpg-pathname') || '/portal';
@@ -25,7 +25,7 @@ export default async function PortalLayout({ children }) {
       if (selection?.expired && path !== '/portal/security' && !path.startsWith('/portal/security/')) {
         redirect(workspaceLink(path) + '&unavailable=1');
       }
-      if (selection?.secondary && !workspaceRequestAllowed(path)) redirect(DOCUMENT_TASKS);
+      if (selection?.secondary && !workspaceRequestAllowed(path)) redirect("/portal");
       if (selection?.choices) choices = selection.choices;
       else {
         const baseline = await getOrganizationAccess();
@@ -41,10 +41,7 @@ export default async function PortalLayout({ children }) {
   let access, activeCompany;
   if (selection?.secondary) {
     activeCompany = selection.access.organization.name;
-    const { data: documentAccessLevel, error } = await supabase.rpc('company_document_access_level', { p_org: selection.access.organization.id });
-    if (error) throw new Error('Document Control access could not be checked.');
-    const documents = Boolean(documentAccessLevel && documentAccessLevel !== 'none');
-    access = { groups: documents ? ['evidence'] : [], documentAccessLevel, organization: true };
+    access = await getSwitchedPortalAccess(selection.access);
   } else {
     access = await getPortalAccess(user);
     activeCompany = selection?.access.organization.name || choices[0]?.name;

@@ -42,7 +42,7 @@ export default async function NewIncident() {
       <section className="incidentCard">
         {sites.length ? (
           <IncidentIntakeForm
-            action={submitInternalIncident}
+            action={submitInternalIncident.bind(null, c.organization.id)}
             aviationPlan={await pilotAllowed(c)?await previewNotice(c):null}
             sites={sites}
             zones={zones}
