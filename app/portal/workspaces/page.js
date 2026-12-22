@@ -6,6 +6,7 @@ import { getOrganizationAccess } from '../../../lib/organization-access';
 import { listCompanyWorkspaces, selectedCompanyWorkspace, workspaceSession } from '../../../lib/company-workspace';
 import { safeDestination } from '../../../lib/mfa-pilot';
 import { workspaceDestination, workspaceLink } from '../../../lib/company-workspace-selection.mjs';
+import { withRecoveryDocumentChoice } from '../../../lib/rpg-document-recovery.mjs';
 import { selectCompanyWorkspace } from './actions';
 
 export default async function WorkspacesPage({ searchParams }) {
@@ -14,10 +15,11 @@ export default async function WorkspacesPage({ searchParams }) {
   const client = await createClient();
   const { user } = await workspaceSession(client, workspaceLink(destination));
   const defaultId = (await getOrganizationAccess()).organization?.id;
-  const [choices, selection] = await Promise.all([
+  const [companyChoices, selection] = await Promise.all([
     listCompanyWorkspaces(user.id, defaultId),
     selectedCompanyWorkspace(),
   ]);
+  const choices = await withRecoveryDocumentChoice(client, user.email, companyChoices, defaultId);
   if (!choices.length && !selection?.expired) redirect(workspaceDestination(destination, false));
   if (!choices.length) return <RpgSignInFrame title="No company workspace available" introduction="Contact your company administrator if you need to restore access.">
     <form action="/auth/signout" method="post" className="loginForm"><button className="createButton">Sign out</button></form>
@@ -32,7 +34,7 @@ export default async function WorkspacesPage({ searchParams }) {
       <input type="hidden" name="next" value={destination}/>
       {choices.map(choice => <button key={choice.id} type="submit" name="organization" value={choice.id} className="createButton" style={{display:'grid',textAlign:'left',gap:3,padding:'12px 16px'}}>
         <strong>{choice.name}</strong>
-        <small>{choice.owner ? 'Company owner' : 'Company member'}</small>
+        <small>{choice.documentOnly ? 'Document Control only · ' + (choice.level === 'view' ? 'View access' : 'Existing document access') : choice.owner ? 'Company owner' : 'Company member'}</small>
       </button>)}
     </form>
     {selection?.access && <Link href={workspaceDestination('/portal', selection.secondary)}>Return to current workspace</Link>}
