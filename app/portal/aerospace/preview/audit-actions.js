@@ -1,13 +1,15 @@
 "use server";
 import {pilotContext} from "./access";
+import {createAdminClient} from "../../../../lib/supabase/admin";
 import {classification,selectAviationFindings} from "./findings-model.mjs";
 export async function getAviationAuditSnapshot(includeFindingDetails=false){
- const {db,user,org,access}=await pilotContext("audits");
+ const {db:sessionDb,user,org,access,ownerId,profile}=await pilotContext("audits");
+ const delegated=profile.level!=="owner",db=delegated?createAdminClient():sessionDb;
  async function read(table,columns){
   let cursor=null;const rows=[];
   while(true){
-   let q=db.from(table).select(columns).eq("owner_id",user.id).order("id").limit(500);
-   if(table==="internal_audits")q=q.eq("organization_id",org.id);
+   let q=db.from(table).select(columns).eq("owner_id",ownerId).order("id").limit(500);
+   if(table==="internal_audits"||delegated)q=q.eq("organization_id",org.id);
    if(cursor)q=q.gt("id",cursor);
    const {data,error}=await q;
    if(error)throw new Error("Audit data unavailable");
@@ -21,7 +23,7 @@ export async function getAviationAuditSnapshot(includeFindingDetails=false){
   for(let i=0;i<ids.length;i+=100){
    let cursor=null;
    while(true){
-    let q=db.from(table).select(columns).eq("owner_id",user.id).in(key,ids.slice(i,i+100)).order("id").limit(500);
+    let q=db.from(table).select(columns).eq("owner_id",ownerId).in(key,ids.slice(i,i+100)).order("id").limit(500);
     if(filter)q=filter(q);if(cursor)q=q.gt("id",cursor);
     const result=await q;if(result.error||!Array.isArray(result.data))return null;
     if(!result.data.length)break;

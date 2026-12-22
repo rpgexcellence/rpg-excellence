@@ -17,7 +17,7 @@ export function Checks({label,options,values,change}){
 }
 export default function Personnel({data,refresh}){
  const [tab,T]=useState(0),[query,Q]=useState(""),[categories,C]=useState([]),[filters,F]=useState([]),[selected,S]=useState([]),[edit,E]=useState(null),[message,M]=useState(""),[busy,B]=useState(false),[metric,K]=useState("");
- const {people,authorizations,requirements,asOf,sites=[],documents=[]}=data;
+ const {people,authorizations,requirements,asOf,sites=[],documents=[],canAdmin=true}=data;
  const persons=new Map(people.map(p=>[p.id,p]));
  const name=id=>{const p=persons.get(id);return p?[p.first_name,p.last_name].join(" "):"Unassigned"};
  const preferred=typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("person");
@@ -61,7 +61,7 @@ export default function Personnel({data,refresh}){
  const predicate=cards.find(x=>x[0]===metric)?.[2]||(()=>true);
  const visible=positions.filter(r=>(!categories.length||categories.includes(groups[r.group]))&&(!filters.length||filters.includes(r.status))&&matches([r.name,r.duty,...r.list.map(a=>name(a.person_id))])&&(tab!==0||predicate(r)));
  const rows=entries.filter(a=>matches([a.label,name(a.person_id),...a.standards_scope||[]])&&(!categories.length||categories.includes(groups[lookup(a.function_key)?.group]||"Shared roles"))&&(!filters.length||filters.includes(a.state))&&(tab===0||predicate(a)));
- const launch=(key,a)=>{M("");E({key,a,person:a?.person_id||preferred||""})};
+ const launch=(key,a)=>{if(!canAdmin)return;M("");E({key,a,person:a?.person_id||preferred||""})};
  const change=async (e,markApplicable=false)=>{
   e.preventDefault();if(busy)return;
   B(true);M("");
@@ -95,7 +95,7 @@ export default function Personnel({data,refresh}){
   }catch{M("Connection interrupted. Check the register before resubmitting.")}
   finally{B(false)}
  };
- const assign=(r,a)=>lookup(r)?<button onClick={()=>launch(r,a)}>{a?"Review assignment":"Assign person"}</button>:<Link href={"/portal/company/people/"+a.person_id+"/edit"}>Edit shared function →</Link>;
+ const assign=(r,a)=>!canAdmin?null:lookup(r)?<button onClick={()=>launch(r,a)}>{a?"Review assignment":"Assign person"}</button>:<Link href={"/portal/company/people/"+a.person_id+"/edit"}>Edit shared function →</Link>;
  const pill=x=><span className={c.badge} data-state={x}>{x}</span>;
  const assignment=a=><div key={a.id} className={c.line}><b>{name(a.person_id)}</b>{pill(a.state)}{assign(a.function_key,a)}</div>;
  const goRole=(key)=>{open(0);Q(lookup(key).name)};
@@ -149,10 +149,10 @@ export default function Personnel({data,refresh}){
  {tab===0&&<>
  <p>Review which positions apply before assigning staff. Only current assignments count as filled. Shared functions appear in the authorisation register.</p>
  <div className={c.line}><label><input type="checkbox" checked={!!visible.length&&visible.every(r=>selected.includes(r.key))} onChange={e=>S(e.target.checked?visible.map(r=>r.key):[])}/> Select visible ({visible.length})</label>
- <button disabled={!selected.length} onClick={()=>{M("");E({keys:selected})}}>Review applicability ({selected.length})</button><button onClick={()=>S([])}>Clear selection</button></div>
+ <button disabled={!canAdmin||!selected.length} onClick={()=>{M("");E({keys:selected})}}>Review applicability ({selected.length})</button><button onClick={()=>S([])}>Clear selection</button></div>
  <div className={c.scroll}><table><thead><tr>{["Position","Coverage","People & authorisations","Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
  {visible.map(r=><tr key={r.key}><td><label><input type="checkbox" checked={selected.includes(r.key)} onChange={()=>S(toggle(selected,r.key))}/><b>{r.name}</b></label><small>{groups[r.group]}</small><details><summary>Responsibilities</summary>{r.duty}<p>Competence required · {r.requirement||"To be defined"}</p></details></td>
- <td>{pill(r.status)}</td><td>{r.list.length?r.list.map(assignment):"Unassigned"}</td><td><button onClick={()=>{M("");E({keys:[r.key]})}}>Applicability & criteria</button> {r.applicability==="Applicable"&&assign(r.key)}</td></tr>)}
+ <td>{pill(r.status)}</td><td>{r.list.length?r.list.map(assignment):"Unassigned"}</td><td>{canAdmin&&<button onClick={()=>{M("");E({keys:[r.key]})}}>Applicability & criteria</button>} {r.applicability==="Applicable"&&assign(r.key)}</td></tr>)}
  </tbody></table></div>{!visible.length&&<p>No positions match these filters.</p>}</>}
  {tab===1&&<div className={c.grid}>{rows.map(a=><article key={a.id}><small>{a.label}</small><h3>{name(a.person_id)}</h3>{pill(a.state)}<p>Line manager · {name(a.person.manager_person_id)}</p><p>Functional manager · {name(a.person.functional_manager_person_id)}</p><p>Role deputy · {name(a.d.deputy)}</p><p>Profile escalation contact · {name(a.person.deputy_person_id)}</p><p>Independence · {a.d.independence||"Review required"}</p>{assign(a.function_key,a)} <Link href={"/portal/company/people/"+a.person_id+"/edit"}>Reporting lines →</Link></article>)}</div>}
  {[2,3,4].includes(tab)&&<div className={c.scroll}><table><thead><tr>{["Person & function","Status",...(tab===2?["Scope & limitations","Effective / expires"]:tab===3?["Requirement","Evidence & review"]:["Acceptance","Reference"]),"Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>

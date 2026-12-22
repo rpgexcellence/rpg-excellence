@@ -38,7 +38,8 @@ export async function getOperations(workspace){
   if(!Number.isInteger(workspace))throw new Error("Invalid workspace");
   const indices=[-1,11].includes(workspace)?sources.map((_,i)=>i):scope[workspace];
   if(!indices)throw new Error("Invalid workspace");
-  const {db,user,org,access}=await pilotContext();
+  const {db,user,org,access,ownerId,profile}=await pilotContext();
+  const delegated=profile.level!=="owner";
   const results=await Promise.all(indices.map(async i=>{
     const [group,table,ref,title,status,date]=sources[i];
     try {
@@ -53,8 +54,9 @@ export async function getOperations(workspace){
       }else{
         const columns=[...new Set(["id",ref,title,status,date,ownerField,i===5?"risk_level":null,...(i===2?["standard","document_type"]:i===4?["asset_type","asset_categories"]:[])].filter(Boolean))];
         for(;;){
-          let query=db.from(table).select(columns.join(",")).eq("organization_id",org.id).order("id").limit(500);
-          if(i!==2)query=query.eq("owner_id",user.id);
+          const client=delegated&&[0,1,5].includes(i)?createAdminClient():db;
+          let query=client.from(table).select(columns.join(",")).eq("organization_id",org.id).order("id").limit(500);
+          if(i!==2)query=query.eq("owner_id",ownerId);
           if(i===0)query=query.is("archived_at",null);
           if(rows.length)query=query.gt("id",rows.at(-1).id);
           const {data,error}=await query;
@@ -68,8 +70,8 @@ export async function getOperations(workspace){
       if(i===0){
         for(let start=0;start<rows.length;start+=100){
           const batch=rows.slice(start,start+100);
-          const {data,error}=await db.from("assessment_answers")
-            .select("assessment_id,evidence").eq("owner_id",user.id)
+          const {data,error}=await (delegated?createAdminClient():db).from("assessment_answers")
+            .select("assessment_id,evidence").eq("owner_id",ownerId)
             .in("assessment_id",batch.map(row=>row.id))
             .ilike("evidence","[Aviation]%");
           if(error)throw new Error("Assessment scope unavailable");
@@ -90,7 +92,7 @@ export async function getOperations(workspace){
         async function collect(table,fields,fn){
           for(let start=0;start<ids.length;start+=100){
             for(let offset=0;;offset+=500){
-              let q=db.from(table).select("assessment_id,"+fields).eq("owner_id",user.id).in("assessment_id",ids.slice(start,start+100));
+              let q=(delegated?createAdminClient():db).from(table).select("assessment_id,"+fields).eq("owner_id",ownerId).in("assessment_id",ids.slice(start,start+100));
               if(i===1)q=q.eq("organization_id",org.id);
               const {data,error}=await q.order("id").range(offset,offset+499);
               if(error||!data)return false;
@@ -148,7 +150,7 @@ export async function getTestManager(){
 }
 
 export async function getAviationChanges(){
-  const {org}=await pilotContext("health");
+  const {org,profile}=await pilotContext("health");
   const { organization, level } = await requireOrganizationAccess("risk_management", "view", "/portal/health-safety/moc");
   if(organization.id!==org.id) throw new Error("Organisation mismatch");
   const admin = createAdminClient();
@@ -169,6 +171,6 @@ export async function getAviationChanges(){
     asset: assetsById.get(organization_asset_id) || null,
     assetUnavailable: Boolean(organization_asset_id && !assetsById.has(organization_asset_id)),
   }));
-  const canCreate = ["contribute", "review", "approve", "admin", "owner"].includes(level);
+  const canCreate = profile.level!=="view"&&["contribute", "review", "approve", "admin", "owner"].includes(level);
   return {rows,today:siteToday("Europe/London"),canCreate};
 }

@@ -23,23 +23,13 @@ test("reported notifications and closed changes leave the active deadline queue"
  assert.equal(selectEvidence([{title:"Aircraft",regulatory_reported_at:"2026-10-01",regulatory_due_at:"2026-10-02"}],3,5)[0].due,null);
  assert.equal(selectEvidence([{title:"AS9100",status:"closed",target_date:"2026-10-02"}],5,8)[0].due,null);
 });
-test("Aerospace action access fails closed before owner query and rejects secondary company",async()=>{
+test("Aerospace server action verifies identity, workspace and exact organisation before returning",async()=>{
  const module=await import("../lib/aviation-commercial-access.mjs");
- const fn=new Function("createClient","getPortalAccess","workspaceSession","selectedCompanyWorkspace","aviationWorkspaceAllowed",file("access.js").split("export async")[1].replace(" function pilotContext","return async function pilotContext"));
- const verified={id:"user",email_confirmed_at:"2026-01-01"};
- for(const [user,entitled,groups,selection,org] of [
-  [null,true,["people"],null,null],
-  [{id:"user"},true,["people"],null,null],
-  [verified,false,["people"],null,null],
-  [verified,true,[],null,null],
-  [verified,true,["people"],{secondary:true},null],
-  [verified,true,["people"],{expired:true},null],
-  [verified,true,["people"],null,{id:"other",owner_id:"stranger"}],
-  [verified,true,["people"],{access:{organization:{id:"other"}}},{id:"org",owner_id:"user"}]
- ]){
-  const check=fn(async()=>({auth:{getUser:async()=>({data:{user}})},from:()=>({select:()=>({eq:()=>({order:()=>({limit:()=>({maybeSingle:async()=>({data:org})})})})})})}),async()=>({aerospaceHub:entitled,workspaceGroups:groups}),async()=>({user}),async()=>selection,module.aviationWorkspaceAllowed);
-  await assert.rejects(check("people"),/Authentication required|Access denied|Organisation unavailable/);
- }
- const check=fn(async()=>({auth:{getUser:async()=>({data:{user:verified}})},from:()=>({select:()=>({eq:()=>({order:()=>({limit:()=>({maybeSingle:async()=>({data:{id:"org",name:"Customer",owner_id:"user"}})})})})})})}),async()=>({aerospaceHub:true,workspaceGroups:["people"]}),async()=>({user:verified}),async()=>null,module.aviationWorkspaceAllowed);
- assert.deepEqual((await check("people")).org,{id:"org",name:"Customer"});
+ const body=file("access.js").split("export async function pilotContext")[1].split("export async function appointmentAllowed")[0];
+ const fn=new Function("createClient","getPortalAccess","workspaceSession","selectedCompanyWorkspace","getOrganizationAccess","aviationWorkspaceAllowed","return async function pilotContext"+body);
+ const user={id:"user",email_confirmed_at:"2026-01-01"},org={id:"org",name:"Customer",owner_id:"user"};
+ const profile={level:"owner",actorId:user.id,organizationId:"org",ownerId:"user",groups:["people"],groupLevels:{}};
+ const check=(u=user,access={aerospaceHub:true,aviationProfile:profile},selection=null,ctx={user,organization:org},session=user)=>fn(async()=>({auth:{getUser:async()=>({data:{user:u}})}}),async()=>access,async()=>({user:session}),async()=>selection,async()=>ctx,module.aviationWorkspaceAllowed);
+ assert.deepEqual((await check()("people")).org,{id:"org",name:"Customer"});
+ for(const call of [check(null),check({id:"user"}),check(user,{aerospaceHub:false}),check(user,undefined,{secondary:true}),check(user,undefined,{expired:true}),check(user,undefined,{access:{organization:{id:"other"}}}),check(user,undefined,null,{user,organization:{...org,id:"other"}}),check(user,undefined,null,{user:{id:"other"},organization:org}),check(user,undefined,null,undefined,{id:"other"})])await assert.rejects(call("people"),/Authentication required|Access denied/);
 });

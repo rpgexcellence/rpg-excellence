@@ -1,4 +1,6 @@
 import AerospacePermission from "../../AerospacePermission";
+import {aviationOwnerEntitlement} from "../../../../../../lib/aviation-commercial-access.mjs";
+import {getUserSubscription} from "../../../../../../lib/subscription";
 import {getPortalAccess} from "../../../../../../lib/portal-access";
 import {loadCompanyStructure} from "../../../../../../lib/company-structure";
 import Link from "next/link";
@@ -43,6 +45,7 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
   const authorizationByKey = new Map(authorizations.map((item) => [item.function_key, item]));
   const permissionByKey = new Map(permissions.map((item) => [item.module_key, item]));
   const pilot=(await getPortalAccess(user)).aerospaceHub;
+  const aviationEligible=aviationOwnerEntitlement(await getUserSubscription(organization.owner_id),organization.owner_id);
   const editingSelf = person.user_id === user.id;
   const errorMessages = {
     identity: "Enter a valid name and email address.",
@@ -121,7 +124,7 @@ export default async function EditPersonAccessPage({ params, searchParams }) {
                 if (key === "asset_management" && person.account_type !== "system") return <label key={key}><span>{label}</span><input type="hidden" name="module_asset_management" value="none" /><select disabled defaultValue="none"><option value="none">System User account required</option></select></label>;
                 return <label key={key}><span>{label}{protectedPermission ? " · protected" : ""}</span>{PLATFORM_ACCESS_DETAILS[key] && <small>{PLATFORM_ACCESS_DETAILS[key]}</small>}{protectedPermission && <input type="hidden" name={`module_${key}`} value="admin" />}<select name={protectedPermission ? undefined : `module_${key}`} defaultValue={protectedPermission ? "admin" : permissionByKey.get(key)?.access_level || (key === "documents" && person.account_type === "system" ? "view" : "none")} disabled={protectedPermission}>{platformAccessLevels(key).map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select></label>;
               })}
-              <AerospacePermission owner={Boolean(person.user_id && person.user_id === organization.owner_id)} confirmed={editingSelf && pilot} />
+              <AerospacePermission owner={Boolean(person.user_id && person.user_id === organization.owner_id)} confirmed={aviationEligible} eligible={aviationEligible} system={person.account_type==="system"&&person.account_status==="active"&&!!person.user_id} level={permissionByKey.get("aerospace_hub")?.access_level||"none"} />
               <label>
                 <span>Executive Workspace · protected</span>
                 <select disabled value={executiveMode}>

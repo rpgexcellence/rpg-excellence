@@ -4,7 +4,8 @@ import {pilotContext} from "./access";
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {lookup,frameworks,scoped} from "../../../../lib/aviation-roles.mjs";
 export async function getAviationPeopleSnapshot(){
- const {db,org}=await pilotContext("people");
+ const {db,org,profile,ctx}=await pilotContext("people");
+ const canAdmin=profile.level==="owner"||profile.level==="admin"&&ctx.isCompanyAdministrator===true;
  async function read(table,columns){
   const rows=[];
   while(true){
@@ -26,10 +27,11 @@ export async function getAviationPeopleSnapshot(){
  ]);
  if(settings.error)throw new Error("Requirements unavailable");
  const ids=new Set(people.map(p=>p.id));
- return {organization:org,people,sites,documents,requirements:settings.data,authorizations:authorizations.filter(a=>ids.has(a.person_id)&&scoped(a)),asOf:new Date().toISOString().slice(0,10)};
+ return {canAdmin,organization:org,people,sites,documents,requirements:settings.data,authorizations:authorizations.filter(a=>ids.has(a.person_id)&&scoped(a)),asOf:new Date().toISOString().slice(0,10)};
 }
 export async function saveCoverage(form){
- const {org,user,db}=await pilotContext("people");
+ const {org,user,db,profile,ctx}=await pilotContext("people","admin");
+ if(profile.level!=="owner"&&!ctx.isCompanyAdministrator)throw Error("Company Super Administrator required");
  const val=k=>String(form.get(k)||"").trim();
  const keys=[...new Set(form.getAll("role"))].sort();
  if(!keys.length||keys.some(k=>!lookup(k)))return "Select at least one position.";
