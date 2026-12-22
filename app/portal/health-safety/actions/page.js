@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../lib/risk-assessment-workspace";
 
 export const metadata = { title: "Risk Actions & Verification | RPG Excellence" };
 export const dynamic = "force-dynamic";
@@ -28,9 +28,7 @@ export default async function RiskActionsRegisterPage({ searchParams }) {
   const view = validViews.includes(query?.view) ? query.view : "all";
   const search = String(query?.q || "").trim();
   const searchLower = search.toLowerCase();
-  const access = await requireOrganizationAccess(
-    "risk_management",
-    "view",
+  const access = await requireRiskAssessmentAccess("view",
     ACTIONS_PATH,
   );
   const supabase = createAdminClient();

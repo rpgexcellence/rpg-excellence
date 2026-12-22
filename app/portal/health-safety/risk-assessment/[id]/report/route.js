@@ -2,7 +2,8 @@ import {signDefinition} from '../../../../../../lib/safety-signs.mjs';
 import {ppeScopeText} from '../../../../../../lib/ppe-engine.mjs';
 import {createAdminClient} from '../../../../../../lib/supabase/admin';
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { createClient } from "../../../../../../lib/supabase/server";
+import { requireRiskAssessmentAccess, riskAssessmentRoot } from "../../../../../../lib/risk-assessment-workspace";
+import { UUID } from "../../../../../../lib/zone-policy.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,13 +18,13 @@ const riskColour = (score) => score >= 15 ? C.red : score >= 10 ? C.orange : sco
 
 export async function GET(_request, { params }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return new Response("Unauthorised", { status:401 });
+  if (!UUID.test(id)) return new Response("Risk assessment not found", { status:404 });
+  const { organization } = await requireRiskAssessmentAccess("view", riskAssessmentRoot + "/" + id + "/report");
+  const admin = createAdminClient();
   const [assessmentResult, hazardsResult, actionsResult] = await Promise.all([
-    supabase.from("hs_risk_assessments").select("*").eq("id",id).eq("owner_id",user.id).maybeSingle(),
-    supabase.from("hs_risk_hazards").select("*").eq("assessment_id",id).eq("owner_id",user.id).order("display_order"),
-    supabase.from("hs_risk_actions").select("*").eq("assessment_id",id).eq("owner_id",user.id).order("target_date"),
+    admin.from("hs_risk_assessments").select("*").eq("id",id).eq("organization_id",organization.id).maybeSingle(),
+    admin.from("hs_risk_hazards").select("*").eq("assessment_id",id).eq("organization_id",organization.id).order("display_order"),
+    admin.from("hs_risk_actions").select("*").eq("assessment_id",id).eq("organization_id",organization.id).order("target_date"),
   ]);
   for (const result of [assessmentResult,hazardsResult,actionsResult]) if (result.error) return new Response(result.error.message,{status:500});
   const assessment = assessmentResult.data;
@@ -31,7 +32,7 @@ export async function GET(_request, { params }) {
   if (!["approved","communicated"].includes(assessment.status)) return new Response("A controlled PDF is available only after approval.",{status:409});
   const hazards = hazardsResult.data || [], actions = actionsResult.data || [];
   const zoneIds=[...new Set(hazards.flatMap(hazard=>(hazard.ppe_requirements||[]).flatMap(item=>item.zone_ids||[])))];
-  const zoneResult=zoneIds.length?await createAdminClient().from('organization_zones').select('id,reference,name').eq('organization_id',assessment.organization_id).in('id',zoneIds):{data:[]};
+  const zoneResult=zoneIds.length?await admin.from('organization_zones').select('id,reference,name').eq('organization_id',assessment.organization_id).in('id',zoneIds):{data:[]};
   if(zoneResult.error)return new Response(zoneResult.error.message,{status:500});
   const zoneNames=new Map((zoneResult.data||[]).map(zone=>[zone.id,`${zone.reference} - ${zone.name}`]));
 

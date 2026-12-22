@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../../lib/risk-assessment-workspace";
 
 export const metadata = { title: "Risk Action Verification | RPG Excellence" };
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ async function loadAction(supabase, organizationId, id) {
 
 async function acceptAction(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/actions");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/actions");
   const supabase = createAdminClient();
   const id = String(formData.get("action_id") || "");
   const { error } = await supabase.from("hs_risk_actions").update({ status: "in_progress" }).eq("id", id).eq("organization_id", access.organization.id).in("status", ["open", "accepted"]);
@@ -35,7 +35,7 @@ async function acceptAction(formData) {
 
 async function submitEvidence(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/actions");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/actions");
   const { user, organization } = access;
   const supabase = createAdminClient();
   const id = String(formData.get("action_id") || "");
@@ -58,7 +58,7 @@ async function submitEvidence(formData) {
 
 async function verifyEffectiveness(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "review", "/portal/health-safety/actions");
+  const access = await requireRiskAssessmentAccess("review", "/portal/health-safety/actions");
   const { user, organization } = access;
   const supabase = createAdminClient();
   const id = String(formData.get("action_id") || "");
@@ -83,7 +83,7 @@ async function verifyEffectiveness(formData) {
 
 export default async function RiskActionVerificationPage({ params }) {
   const { id } = await params;
-  const access = await requireOrganizationAccess("risk_management", "view", "/portal/health-safety/actions/" + id);
+  const access = await requireRiskAssessmentAccess("view", "/portal/health-safety/actions/" + id);
   const supabase = createAdminClient();
   const record = await loadAction(supabase, access.organization.id, id);
   if (!record) notFound();

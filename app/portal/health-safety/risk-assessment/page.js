@@ -1,5 +1,5 @@
 import { createAdminClient } from "../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../lib/risk-assessment-workspace";
 import RiskAssuranceCentre from "./RiskAssuranceCentre";
 import { buildRegister, registerPath, validViews } from "./register-data.mjs";
 
@@ -21,7 +21,7 @@ async function registerRows(admin, organisationId, table, columns, revisionEvent
 
 export default async function RiskAssurancePage({ searchParams }) {
   const [query, access] = await Promise.all([
-    searchParams, requireOrganizationAccess("risk_management", "view", registerPath),
+    searchParams, requireRiskAssessmentAccess("view", registerPath),
   ]);
   const admin = createAdminClient();
   const orgId = access.organization.id;
