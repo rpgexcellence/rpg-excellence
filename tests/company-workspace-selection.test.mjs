@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mocDecisionAccess, mocDecisionAvailable } from '../lib/moc-workflow-access.mjs';
 import { allowedTaskSources } from '../lib/task-module-access.mjs';
 import { powraSiteAccess } from '../lib/powra-site-access.mjs';
 import { canAdministerCompanyPeople } from '../lib/people-workspace-access.mjs';
@@ -217,7 +218,7 @@ test('risk assessments require the selected company grant and plan before openin
   const subscriptions = [];
   const load = new Function('getWorkspaceModuleAccess', 'getUserSubscription', 'hasPlanAccess', 'redirect',
     source.replace(/^import .*;$/gm, '').replace(/^export /gm, '') +
-    '\nreturn { canUseSwitchedRiskAssessments, requireRiskAssessmentAccess };');
+    '\nreturn { canUseSwitchedRiskAssessments, canUseSwitchedRiskModule, requireRiskAssessmentAccess };');
   const access = load(
     async (module, level) => {
       assert.equal(module, 'risk_management');
@@ -238,6 +239,60 @@ test('risk assessments require the selected company grant and plan before openin
   assert.equal(workspaceRequestAllowed('/portal/health-safety/risk-assessment/' + invited.id + '/report'), true);
   assert.equal(workspaceRequestAllowed('/portal/health-safety/actions/' + invited.id), true);
   assert.deepEqual([...allowedTaskSources({ workspaceGroups: ['riskAssessment'] })], ['risk']);
-  assert.equal(workspaceRequestAllowed('/portal/health-safety/permits'), false);
-  assert.equal(workspaceRequestAllowed('/portal/health-safety/moc'), false);
+  assert.equal(await access.canUseSwitchedRiskModule(context, 'professional'), false);
+  assert.equal(workspaceRequestAllowed('/portal/health-safety/permits'), true);
+  assert.deepEqual([...allowedTaskSources({ workspaceGroups: ['permit'] })], ['permit']);
+  assert.equal(workspaceRequestAllowed('/portal/health-safety/moc'), true);
+  assert.deepEqual([...allowedTaskSources({ workspaceGroups: ['moc'] })], ['moc']);
+});
+
+test('permit records follow the selected company and exact Risk Management grant', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../lib/permitAccess.js', import.meta.url), 'utf8');
+  const membership = { id: 'member' };
+  const profile = { user: { id: 'reviewer' }, organization: invited, person: membership,
+    isOwner: false, isCompanyAdministrator: false, functions: [],
+    permissions: [
+      { organization_id: invited.id, person_id: membership.id, module_key: 'risk_management', scope_type: 'organisation', access_level: 'view' },
+      { organization_id: invited.id, person_id: membership.id, module_key: 'people_access', scope_type: 'organisation', access_level: 'admin' },
+    ] };
+  const rows = {
+    hs_permits: [
+      { id: 'permit-a', organization_id: primary.id, owner_id: 'reviewer' },
+      { id: 'permit-b', organization_id: invited.id, owner_id: 'reviewer' },
+    ],
+    organizations: [invited],
+  };
+  const database = { from(table) {
+    let result = rows[table];
+    return { select() { return this; }, eq(column, value) { result = result.filter(row => row[column] === value); return this; },
+      async maybeSingle() { return { data: result[0] ?? null }; } };
+  } };
+  const evaluate = new Function('requireSelectedCompanyWorkspace', 'canUseSwitchedRiskModule', 'createAdminClient',
+    source.replace(/^import .*;$/gm, '').replace(/^export /gm, '') + '\nreturn { getPermitAccess, mayIssuePermit };');
+  const load = licensed => evaluate(async () => ({ secondary: true, access: profile }),
+    async (context, plan) => {
+      assert.equal(context.organization.id, invited.id);
+      assert.equal(plan, 'professional');
+      return licensed;
+    }, () => database);
+  const access = load(true);
+  assert.equal((await access.getPermitAccess('reviewer', 'permit-a')).allowed, false);
+  const permit = await access.getPermitAccess('reviewer', 'permit-b');
+  assert.equal(permit.allowed, true);
+  assert.equal(permit.level, 'view');
+  assert.equal(access.mayIssuePermit(permit), false);
+  assert.equal((await load(false).getPermitAccess('reviewer', 'permit-b')).allowed, false);
+});
+
+test('management of change distinguishes contribution, gate review and approval', () => {
+  assert.equal(mocDecisionAccess('begin_implementation'), 'contribute');
+  assert.equal(mocDecisionAccess('verify_gate'), 'review');
+  assert.equal(mocDecisionAccess('return_gate'), 'review');
+  assert.equal(mocDecisionAccess('approve_quality'), 'approve');
+  assert.equal(mocDecisionAccess('close'), 'approve');
+  assert.equal(mocDecisionAvailable({ status: 'risk_review' }, 'approve_quality'), true);
+  assert.equal(mocDecisionAvailable({ status: 'draft' }, 'approve_quality'), false);
+  assert.equal(mocDecisionAvailable({ status: 'approval', approvals: { quality: { status: 'approved' } } }, 'approve_quality'), false);
+  assert.equal(mocDecisionAvailable({ status: 'approved' }, 'close'), false);
 });

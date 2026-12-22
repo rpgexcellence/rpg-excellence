@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import MocInitiationForm from "../../../../../components/MocInitiationForm";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireMocWorkspaceAccess } from "../../../../../lib/risk-assessment-workspace";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import {
   loadMocCompanyLinks,
@@ -46,9 +46,7 @@ async function linkedReview(review,org) {
 async function createMoc(reviewId,formData) {
   "use server";
 
-  const { user, organization } = await requireOrganizationAccess(
-    "risk_management",
-    "contribute",
+  const { user, organization } = await requireMocWorkspaceAccess("contribute",
     "/portal/health-safety/moc/new",
   );
   const admin = createAdminClient();
@@ -203,9 +201,7 @@ async function createMoc(reviewId,formData) {
 }
 
 export default async function NewMoc({ searchParams }) {
-  const { organization } = await requireOrganizationAccess(
-    "risk_management",
-    "contribute",
+  const { organization } = await requireMocWorkspaceAccess("contribute",
     "/portal/health-safety/moc/new",
   );
   const params = await searchParams;

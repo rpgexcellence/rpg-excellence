@@ -2,7 +2,7 @@
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 import {requirePlanAccess} from "../../../../../lib/plan-access";
-import {requireOrganizationAccess} from "../../../../../lib/organization-access";
+import { requireRiskModuleAccess } from "../../../../../lib/risk-assessment-workspace";
 import {createAdminClient} from "../../../../../lib/supabase/admin";
 import {loadPermitParticipants,resolvePermitParticipants} from "../../../../../lib/permitParticipants";
 import {loadPermitCompanyOptions,resolvePermitCompanyLinks} from "../../../../../lib/permitCompanyOptions";
@@ -22,8 +22,8 @@ const cleanControlValues=(rule,values,people)=>Object.fromEntries(rule.fields.ma
 
 export async function createPermit(previousState,formData){
   try {
-  const access=await requireOrganizationAccess("risk_management","contribute","/portal/health-safety/permits/new"),{user,organization:organisation}=access;
-  await requirePlanAccess(user.id,"professional","Permit to Work");
+  const access=await requireRiskModuleAccess("contribute", "/portal/health-safety/permits/new", "professional"),{user,organization:organisation}=access;
+  if (!access.switchedCompany) await requirePlanAccess(user.id,"professional","Permit to Work");
   const admin=createAdminClient();
   const [options,companyOptions]=await Promise.all([loadPermitParticipants(organisation),loadPermitCompanyOptions(organisation)]);
   const participants = resolvePermitParticipants(options, organisation, formData, {draft:true});

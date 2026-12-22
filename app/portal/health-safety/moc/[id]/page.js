@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireMocWorkspaceAccess } from "../../../../../lib/risk-assessment-workspace";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
+import { mocDecisionAccess, mocDecisionAvailable } from "../../../../../lib/moc-workflow-access.mjs";
 import { mocPersonName } from "../../../../../lib/mocCompanyLinks";
 export const dynamic = "force-dynamic";
 const title = (v) =>
@@ -18,9 +19,7 @@ const title = (v) =>
       : "—";
 
 async function controlledMoc(id, minimumLevel = "contribute") {
-  const context = await requireOrganizationAccess(
-    "risk_management",
-    minimumLevel,
+  const context = await requireMocWorkspaceAccess(minimumLevel,
     `/portal/health-safety/moc/${id}`,
   );
   const admin = createAdminClient();
@@ -55,7 +54,14 @@ async function progress(fd) {
     personId = String(fd.get("person_id") || "").trim(),
     comments = String(fd.get("comments") || "").trim(),
     now = new Date().toISOString();
-  const { admin, item, organization } = await controlledMoc(id);
+  const minimum = mocDecisionAccess(intent);
+  const { admin, item, organization, person: member, switchedCompany, isOwner } = await controlledMoc(id, minimum);
+  if (switchedCompany && !mocDecisionAvailable(item, intent)) {
+    throw new Error("This action is unavailable at the current change status.");
+  }
+  if (switchedCompany && !isOwner && minimum !== "contribute" && personId !== member?.id) {
+    throw new Error("Record the decision using your own authorised company profile.");
+  }
   const person = ["verify_gate", "return_gate", "close"].includes(intent) || intent.startsWith("approve_")
     ? await controlledPerson(admin, organization.id, personId, intent === "close" ? "Closure approver" : intent.startsWith("approve_") ? "Approver" : "HSE reviewer")
     : null;
@@ -84,14 +90,14 @@ async function progress(fd) {
     };
   } else if (intent.startsWith("approve_")) {
     const role = intent.replace("approve_", "");
+    const required = item.pathway === "full"
+      ? ["hse", "engineering", "operations", "quality"]
+      : ["manager"];
+    if (!required.includes(role)) throw new Error("The approval is outside the selected change pathway.");
     const approvals = {
       ...(item.approvals || {}),
       [role]: { status: "approved", person_id: person.id, name: person.name, comments, at: now },
     };
-    const required =
-      item.pathway === "full"
-        ? ["hse", "engineering", "operations", "quality"]
-        : ["manager"];
     const done = required.every((x) => approvals[x]?.status === "approved");
     values = { ...values, approvals, status: done ? "approved" : "approval" };
   } else if (intent === "begin_implementation") {
@@ -122,12 +128,12 @@ async function progress(fd) {
       closed_at: now,
     };
   } else throw new Error("Unsupported MOC action.");
-  const { error } = await admin
-    .from("hs_moc_changes")
-    .update(values)
-    .eq("id", id)
-    .eq("organization_id", organization.id);
+  const update = admin.from("hs_moc_changes").update(values)
+    .eq("id", id).eq("organization_id", organization.id);
+  if (switchedCompany) update.eq("updated_at", item.updated_at);
+  const { data: changed, error } = await update.select("id").maybeSingle();
   if (error) throw new Error(error.message);
+  if (!changed) throw new Error("The change record was updated. Reload it before continuing.");
   revalidatePath(`/portal/health-safety/moc/${id}`);
   revalidatePath("/portal/health-safety/moc");
 }
@@ -218,7 +224,10 @@ async function verifyAction(fd) {
     throw new Error(
       "Record the verifier, decision and objective-evidence conclusion.",
     );
-  const { admin, item, organization } = await controlledMoc(moc);
+  const { admin, item, organization, person: member, switchedCompany, isOwner } = await controlledMoc(moc, "review");
+  if (switchedCompany && !isOwner && verifierPersonId !== member?.id) {
+    throw new Error("Record verification using your own authorised company profile.");
+  }
   const verifier = await controlledPerson(admin, organization.id, verifierPersonId, "Independent verifier");
   const { error } = await admin
     .from("hs_moc_actions")
@@ -241,7 +250,7 @@ export default async function MocRecord({ params }) {
   const {
     admin,
     item: controlledItem,
-    organization,
+    organization, level, switchedCompany, isOwner, person: member,
   } = await controlledMoc(id, "view");
   const [{ data: actions }, { data: assessment }, { data: asset }, { data: people = [] }, { data: permitLinks = [] }, { data: assessmentLinks = [] }] =
     await Promise.all([
@@ -277,11 +286,11 @@ export default async function MocRecord({ params }) {
       admin
         .from("hs_moc_permits")
         .select("relationship_type,hs_permits(id,permit_reference,permit_type,task_description,status)")
-        .eq("moc_id", id),
+        .eq("moc_id", id).eq("hs_permits.organization_id", organization.id),
       admin
         .from("hs_moc_risk_assessments")
         .select("relationship_type,hs_risk_assessments(id,assessment_reference,title,status)")
-        .eq("moc_id", id),
+        .eq("moc_id", id).eq("hs_risk_assessments.organization_id", organization.id),
     ]);
   const { data: assetOwner } = asset?.asset_owner_person_id
     ? await admin
@@ -296,7 +305,14 @@ export default async function MocRecord({ params }) {
     hs_risk_assessments: assessment,
   };
   const companyPeople = people.map((person) => ({ ...person, name: mocPersonName(person) }));
+  const canContribute = ["contribute", "review", "approve", "admin", "owner"].includes(level);
+  const canReview = ["review", "approve", "admin", "owner"].includes(level);
+  const canApprove = ["approve", "admin", "owner"].includes(level);
   const personOptions = (label = "Select active company user") => <><option value="">{companyPeople.length ? label : "No active company users available"}</option>{companyPeople.map((person) => <option value={person.id} key={person.id}>{person.name}{person.position ? ` — ${person.position}` : ""}</option>)}</>;
+  const decisionOptions = switchedCompany && !isOwner
+    ? companyPeople.filter(person => person.id === member?.id).map(person => <option value={person.id} key={person.id}>{person.name}</option>)
+    : personOptions();
+  const decisionPerson = switchedCompany && !isOwner ? member?.id || "" : "";
   const requestor = companyPeople.find((person) => person.id === item.requestor_person_id);
   const changeOwner = companyPeople.find((person) => person.id === item.change_owner_person_id);
   const linkedPermits = permitLinks.map((link) => link.hs_permits).filter(Boolean);
@@ -532,14 +548,14 @@ export default async function MocRecord({ params }) {
               <div>{item.hse_gate_comments || "No additional comments."}</div>
             </div>
           )}
-          {item.status === "hse_gate" && (
+          {canReview && item.status === "hse_gate" && (
             <div className="approvalGrid">
               <form className="form" action={progress}>
                 <input type="hidden" name="id" value={id} />
                 <input type="hidden" name="intent" value="verify_gate" />
                 <label>
                   HSE reviewer
-                  <select name="person_id" required defaultValue="">{personOptions()}</select>
+                  <select name="person_id" required defaultValue={decisionPerson}>{decisionOptions}</select>
                 </label>
                 <label>
                   Comments
@@ -552,7 +568,7 @@ export default async function MocRecord({ params }) {
                 <input type="hidden" name="intent" value="return_gate" />
                 <label>
                   HSE reviewer
-                  <select name="person_id" required defaultValue="">{personOptions()}</select>
+                  <select name="person_id" required defaultValue={decisionPerson}>{decisionOptions}</select>
                 </label>
                 <label>
                   Correction required
@@ -588,7 +604,7 @@ export default async function MocRecord({ params }) {
               <strong>{openActions}</strong>
             </div>
           </div>
-          {item.pssr_required && !item.pssr_complete && (
+          {canContribute && item.pssr_required && !item.pssr_complete && (
             <form className="form" action={progress}>
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="intent" value="complete_pssr" />
@@ -640,7 +656,7 @@ export default async function MocRecord({ params }) {
                   </div>
                 </header>
                 <div className="actionWorkflow">
-                  {["open", "rejected"].includes(x.status) ? (
+                  {canContribute && ["open", "rejected"].includes(x.status) ? (
                     <form className="form" action={completeAction}>
                       <input type="hidden" name="id" value={x.id} />
                       <input type="hidden" name="moc" value={id} />
@@ -667,7 +683,7 @@ export default async function MocRecord({ params }) {
                         Submit for verification
                       </button>
                     </form>
-                  ) : x.status === "awaiting_verification" ? (
+                  ) : canReview && x.status === "awaiting_verification" ? (
                     <form className="form" action={verifyAction}>
                       <input type="hidden" name="id" value={x.id} />
                       <input type="hidden" name="moc" value={id} />
@@ -684,7 +700,7 @@ export default async function MocRecord({ params }) {
                       </label>
                       <label>
                         Independent verifier
-                        <select name="verifier_person_id" required defaultValue="">{personOptions()}</select>
+                        <select name="verifier_person_id" required defaultValue={decisionPerson}>{decisionOptions}</select>
                       </label>
                       <label>
                         Evidence reviewed and conclusion
@@ -720,7 +736,7 @@ export default async function MocRecord({ params }) {
           ) : (
             <div className="empty">No actions recorded.</div>
           )}
-          {!["closed", "rejected", "cancelled"].includes(item.status) && (
+          {canContribute && !["closed", "rejected", "cancelled"].includes(item.status) && (
             <form className="form" action={addAction}>
               <input type="hidden" name="id" value={id} />
               <label>
@@ -758,7 +774,7 @@ export default async function MocRecord({ params }) {
                     ? `Approved by ${approvals[role].name}`
                     : "Awaiting approval"}
                 </span>
-                {["approval", "risk_review"].includes(item.status) &&
+                {canApprove && ["approval", "risk_review"].includes(item.status) &&
                   approvals[role]?.status !== "approved" && (
                     <form className="form" action={progress}>
                       <input type="hidden" name="id" value={id} />
@@ -769,7 +785,7 @@ export default async function MocRecord({ params }) {
                       />
                       <label>
                         Approver
-                        <select name="person_id" required defaultValue="">{personOptions()}</select>
+                        <select name="person_id" required defaultValue={decisionPerson}>{decisionOptions}</select>
                       </label>
                       <label>
                         Conditions
@@ -782,7 +798,7 @@ export default async function MocRecord({ params }) {
             ))}
           </div>
         </section>
-        {item.status === "approved" && (
+        {canContribute && item.status === "approved" && (
           <section className="panel">
             <h2>Authorise implementation</h2>
             {item.pssr_required && !item.pssr_complete ? (
@@ -826,7 +842,7 @@ export default async function MocRecord({ params }) {
             )}
           </section>
         )}
-        {item.status === "implementation" && (
+        {canContribute && item.status === "implementation" && (
           <section className="panel">
             <h2>Complete implementation</h2>
             <p>
@@ -848,7 +864,7 @@ export default async function MocRecord({ params }) {
             </form>
           </section>
         )}
-        {item.status === "verification" && (
+        {canApprove && item.status === "verification" && (
           <section className="panel">
             <h2>Post-implementation verification and closure</h2>
             <p>
@@ -860,7 +876,7 @@ export default async function MocRecord({ params }) {
               <input type="hidden" name="intent" value="close" />
               <label>
                 Closure approver
-                <select name="person_id" required defaultValue="">{personOptions()}</select>
+                <select name="person_id" required defaultValue={decisionPerson}>{decisionOptions}</select>
               </label>
               <label>
                 Verification and lessons learned
