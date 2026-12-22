@@ -4,6 +4,8 @@ import { resolveCompanyPersonSite } from "../../../../lib/company-person-site.mj
 import { resolveCompanyPersonDepartment } from "../../../../lib/company-person-department.mjs";
 
 import crypto from "node:crypto";
+import {aviationOwnerEntitlement} from "../../../../lib/aviation-commercial-access.mjs";
+import {getUserSubscription} from "../../../../lib/subscription";
 import { redirect } from "next/navigation";
 import { getWorkspaceModuleAccess } from "../../../../lib/company-workspace";
 import { canAdministerCompanyPeople } from "../../../../lib/people-workspace-access.mjs";
@@ -580,6 +582,13 @@ export async function updatePersonAccess(formData) {
   const allowedAccountStatuses = new Set(["directory", "invited", "active", "suspended"]);
   const submittedAccountStatus = clean(formData.get("account_status"), 30);
   const accountStatus = allowedAccountStatuses.has(submittedAccountStatus) ? submittedAccountStatus : person.account_status;
+  const {data:priorPermissions,error:priorError}=await admin.from("organization_person_permissions").select("module_key,scope_type,scope_values").eq("organization_id",organization.id).eq("person_id",person.id);
+  if(priorError)redirect(`/portal/company/people/${person.id}/edit?error=permissions`);
+  const priorGrants=new Map((priorPermissions||[]).map(row=>[row.module_key,row]));
+  if(formData.has("module_aerospace_hub")&&person.user_id!==organization.owner_id){
+    const level=clean(formData.get("module_aerospace_hub"),20);
+    if(!allowedLevels.has(level)||level!=="none"&&(person.account_type!=="system"||accountStatus!=="active"||!person.user_id||!aviationOwnerEntitlement(await getUserSubscription(organization.owner_id),organization.owner_id)))redirect(`/portal/company/people/${person.id}/edit?error=permissions`);
+  }
   const { error: personError } = await admin.from("organization_people").update({
     first_name: firstName,
     last_name: lastName,
@@ -637,11 +646,15 @@ export async function updatePersonAccess(formData) {
       person_id: person.id,
       module_key: moduleKey,
       access_level: moduleKey === "powra_supervision" ? powraLevel : moduleKey === "asset_management" && person.account_type !== "system" ? "none" : editingSelf && moduleKey === "people_access" ? "admin" : allowedLevels.has(submittedLevel) ? submittedLevel : "none",
-      scope_type: moduleKey === "powra_supervision" ? "site" : "organisation",
-      scope_values: [],
+      scope_type: moduleKey === "powra_supervision" ? "site" : (priorGrants.get(moduleKey)?.scope_type||"organisation"),
+      scope_values: priorGrants.get(moduleKey)?.scope_values||[],
       granted_by: user.id,
     };
   }).filter(Boolean);
+  if(formData.has("module_aerospace_hub")&&person.user_id!==organization.owner_id){
+    const level=clean(formData.get("module_aerospace_hub"),20);
+    permissionRows.push({organization_id:organization.id,person_id:person.id,module_key:"aerospace_hub",access_level:level,scope_type:"organisation",scope_values:[],granted_by:user.id});
+  }
   const { error: permissionsError } = await admin.from("organization_person_permissions").upsert(permissionRows, { onConflict: "person_id,module_key" });
   if (permissionsError) redirect(`/portal/company/people/${person.id}/edit?error=permissions`);
 

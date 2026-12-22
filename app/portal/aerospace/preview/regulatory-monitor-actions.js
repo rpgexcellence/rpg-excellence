@@ -1,5 +1,7 @@
 "use server";
-import {pilotContext} from "./access";
+import {pilotContext,appointmentAllowed} from "./access";
+import {aviationNativeWriteAllowed} from "../../../../lib/aviation-commercial-access.mjs";
+const REVIEW_ROLES=["aviation_accountable_manager","aviation_compliance_monitoring_manager","aviation_safety_manager"];
 import {createAdminClient} from "../../../../lib/supabase/admin";
 import {SOURCES,officialLink,validateReview} from "../../../../lib/aviation-regulatory-monitor.mjs";
 import {regulatoryAlertSummary} from "../../../../lib/aviation-regulatory-notification-server";
@@ -13,7 +15,9 @@ export async function scanRegulatorySources(){
  return runRegulatoryScan(createAdminClient(),{origin:"administrator",actor:user.id});
 }
 export async function getRegulatoryMonitor(){
- const {org,access}=await pilotContext("audits");
+ const ctx=await pilotContext("audits");
+ const {org,access,profile}=ctx;
+ const canReview=aviationNativeWriteAllowed(profile,"audits","review")&&await appointmentAllowed(ctx,REVIEW_ROLES);
  const db=createAdminClient();
  const [health,observations,baseline,manual,sites]=await Promise.all([
   db.from("aviation_regulatory_scan_state").select("source_id,last_attempt_at,last_success_at,status,error,last_count"),
@@ -36,10 +40,12 @@ export async function getRegulatoryMonitor(){
  const {rules,...delivery}=notifications;
  const name=id=>sites.data?.find(s=>s.id===id)?.site_name||"Site reference "+id;
  const siteScopes=rules.map(r=>({site:name(r.site_id),frameworks:(r.settings?.authorities||[]).map(key=>({key,levels:coverageFor(key,r.settings)}))}));
- return {canScan:access.platformAdministrator===true,siteScopes,manualAvailable:!manual.error,manualChecks:(manual.data||[]).map(r=>({...r,site:name(r.site_id)})),notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count!=null&&baseline.count!=null?observations.count+baseline.count:null};
+ return {canReview,canScan:access.platformAdministrator===true,siteScopes,manualAvailable:!manual.error,manualChecks:(manual.data||[]).map(r=>({...r,site:name(r.site_id)})),notifications:{...delivery,activeRules:rules.length},available:true,enabled:process.env.AVIATION_REGULATORY_MONITOR_ENABLED==="true",sources:SOURCES,health:health.data||[],rows:rows.map(x=>({...x,candidate:rules.some(r=>screenedChange(x,r)),review:reviews[x.id]||null})),total:observations.count!=null&&baseline.count!=null?observations.count+baseline.count:null};
 }
 export async function recordRegulatoryReview(observationId,input){
- const {org,user}=await pilotContext("audits");
+ const ctx=await pilotContext("audits","review");
+ const {org,user}=ctx;
+ if(!await appointmentAllowed(ctx,REVIEW_ROLES))throw Error("Current company-wide aviation management appointment required");
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(observationId)))throw Error("Invalid observation");
  const p=validateReview(input),db=createAdminClient();
  const {error}=await db.rpc("record_aviation_regulatory_review",{p_org:org.id,p_actor:user.id,p_observation:observationId,p_decision:p.decision,p_rationale:p.rationale,p_handoff:p.handoff,p_owner:p.owner,p_target:p.target,p_reference:p.reference});

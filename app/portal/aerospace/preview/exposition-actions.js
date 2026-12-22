@@ -1,5 +1,6 @@
 "use server";
-import {pilotContext} from "./access";
+import {pilotContext,appointmentAllowed} from "./access";
+import {aviationNativeWriteAllowed} from "../../../../lib/aviation-commercial-access.mjs";
 import {baselineFor,readMatrix,isExpositionOwnerContext} from "./exposition-matrix.mjs";
 import {companyDocumentContext,companyDocumentRows} from "../../../../lib/company-documents";
 import {createAdminClient} from "../../../../lib/supabase/admin";
@@ -8,22 +9,27 @@ import {linkedSnapshot,latestAuthoringSnapshots,releaseEvidence,expositionWorkfl
 import {coverValidated} from "./exposition-cover-model.mjs";
 import {templateFor,validationProgress} from "./exposition-builder-model.mjs";
 const SNAP="draft_id,snapshot_no,authority,kind,template_id,document_number,revision,linked_doc,payload,created_at";
-async function context(){
- const {org,user}=await pilotContext("evidence");
+async function context(minimum="view"){
+ const entry=await pilotContext("evidence",minimum);
+ const {org,user,profile}=entry;
  const ctx=await companyDocumentContext();
- if(!isExpositionOwnerContext(org,user,ctx))throw Error("Organisation mismatch");
- return {org,user,client:ctx.client,admin:createAdminClient()};
+ if(ctx.organization.id!==org.id||ctx.user.id!==user.id||profile.level==="owner"&&!isExpositionOwnerContext(org,user,ctx))throw Error("Organisation mismatch");
+ const canRecord=aviationNativeWriteAllowed(profile,"evidence","approve")&&ctx.canAuthor&&await appointmentAllowed(entry,["aviation_accountable_manager","aviation_exposition_manager"]);
+ if(minimum==="approve"&&!canRecord)throw Error("Authorised exposition evidence approval required");
+ return {org,user,client:ctx.client,admin:createAdminClient(),canRecord,delegated:profile.level!=="owner"};
 }
 const kind=d=>/\b(MOE|maintenance organisation exposition|maintenance organization exposition)\b/i.test(d.document_number+" "+d.title)?"MOE":/\b(POE|production organisation exposition|production organization exposition)\b/i.test(d.document_number+" "+d.title)?"POE":"";
 const fields="id,series_id,document_number,title,revision,status,review_date,distribution,file_sha256,standard,previous_document_id";
 export async function getExpositions(){
- const {org,client,admin}=await context();
+ const {org,client,admin,canRecord,delegated}=await context();
  const documents=await companyDocumentRows(client,"company_documents",fields,q=>q.eq("organization_id",org.id),["created_at","id"]);
  const docs=documents.filter(kind).reverse();
  const series=new Set(docs.map(d=>d.series_id));
  const visible=documents.filter(d=>series.has(d.series_id)&&d.series_id||kind(d)).reverse();
  const history=await companyDocumentRows(admin,"aviation_exposition_reviews","seq,doc,series,authority,evidence,checked_at,digest,ready,revision",q=>q.eq("org",org.id),["seq"]);
- const allSnapshots=await companyDocumentRows(admin,"aviation_exposition_draft_snapshots",SNAP,q=>q.eq("org",org.id),["draft_id","snapshot_no"]);
+ const snapshotsRaw=await companyDocumentRows(admin,"aviation_exposition_draft_snapshots",SNAP,q=>q.eq("org",org.id),["draft_id","snapshot_no"]);
+ const visibleIds=new Set(visible.map(d=>d.id));
+ const allSnapshots=delegated?snapshotsRaw.filter(s=>s.linked_doc&&visibleIds.has(s.linked_doc)):snapshotsRaw;
  const snapshots=latestAuthoringSnapshots(allSnapshots);
  const today=new Date().toISOString().slice(0,10);
  const records=[];
@@ -41,10 +47,10 @@ export async function getExpositions(){
  const workflow=expositionWorkflow({...d,kind:manualKind},authorities,snapshots,checks,reviews,today,authored.length>0);
  records.push({...d,authoring,authored:authored.length>0,kind:manualKind,checks,authorities,workflow,total:recipients.length,ack:recipients.filter(x=>x.acknowledged_at).length,decisions:reviews.map(x=>[x.role,x.decision||"pending"].join(" · "))});
  }}
- return {name:org.name,records,today};
+ return {name:org.name,records,today,canRecord};
 }
 export async function recordExposition(id,authority,digest,input){
- const {org,user,client,admin}=await context();
+ const {org,user,client,admin}=await context("approve");
  const {data:d,error}=await client.from("company_documents").select(fields).eq("organization_id",org.id).eq("id",id).single();
  if(error||!d||!kind(d)||!d.series_id||d.file_sha256!==digest||!["EASA","UK CAA"].includes(authority)||!["current","draft","in_review","approved"].includes(d.status))throw Error("Refresh the document");
  if(!d.file_sha256)return {ok:false,error:"Attach the controlled manual file in the DMS before recording its matrix."};
