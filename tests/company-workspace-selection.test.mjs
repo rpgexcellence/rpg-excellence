@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { allowedTaskSources } from '../lib/task-module-access.mjs';
 import { powraSiteAccess } from '../lib/powra-site-access.mjs';
 import { canAdministerCompanyPeople } from '../lib/people-workspace-access.mjs';
 import {
@@ -203,4 +204,40 @@ test('POWRA site supervision applies only to the selected active member and assi
     assert.equal(workspaceDestination(path, true), path);
   }
   assert.equal(workspaceRequestAllowed(powra + '/new'), false);
+});
+
+test('risk assessments require the selected company grant and plan before opening records', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../lib/risk-assessment-workspace.js', import.meta.url), 'utf8');
+  const person = { id: 'member', account_type: 'system', account_status: 'active' };
+  const organization = { ...invited, owner_id: 'selected-company-owner' };
+  const grant = { person_id: person.id, organization_id: organization.id, module_key: 'risk_management',
+    access_level: 'view', scope_type: 'organisation' };
+  const context = { organization, person, user: { id: 'member-login' }, permissions: [grant], switchedCompany: true };
+  const subscriptions = [];
+  const load = new Function('getWorkspaceModuleAccess', 'getUserSubscription', 'hasPlanAccess', 'redirect',
+    source.replace(/^import .*;$/gm, '').replace(/^export /gm, '') +
+    '\nreturn { canUseSwitchedRiskAssessments, requireRiskAssessmentAccess };');
+  const access = load(
+    async (module, level) => {
+      assert.equal(module, 'risk_management');
+      return { ...context, allowed: level === 'view' };
+    },
+    async owner => {
+      subscriptions.push(owner);
+      return { plan: 'starter', access_source: 'direct_subscription' };
+    },
+    (subscription, minimum) => subscription.plan === minimum,
+    destination => { throw new Error(destination); },
+  );
+  assert.equal((await access.requireRiskAssessmentAccess('view')).organization.id, invited.id);
+  assert.deepEqual(subscriptions, [organization.owner_id]);
+  await assert.rejects(access.requireRiskAssessmentAccess('approve'), /my-access/);
+  assert.equal(await access.canUseSwitchedRiskAssessments({ ...context, permissions: [{ ...grant, organization_id: primary.id }] }), false);
+  assert.equal(await access.canUseSwitchedRiskAssessments({ ...context, permissions: [{ ...grant, scope_type: 'site' }] }), false);
+  assert.equal(workspaceRequestAllowed('/portal/health-safety/risk-assessment/' + invited.id + '/report'), true);
+  assert.equal(workspaceRequestAllowed('/portal/health-safety/actions/' + invited.id), true);
+  assert.deepEqual([...allowedTaskSources({ workspaceGroups: ['riskAssessment'] })], ['risk']);
+  assert.equal(workspaceRequestAllowed('/portal/health-safety/permits'), false);
+  assert.equal(workspaceRequestAllowed('/portal/health-safety/moc'), false);
 });

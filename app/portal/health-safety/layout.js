@@ -5,6 +5,7 @@ import { requirePlanAccess } from "../../../lib/plan-access";
 import { headers } from "next/headers";
 import { requireSelectedCompanyWorkspace } from "../../../lib/company-workspace";
 import { POWRA_ROOT } from "../../../lib/powra-workflow.mjs";
+import { requireRiskAssessmentAccess, riskAssessmentRoot } from "../../../lib/risk-assessment-workspace";
 import { requireSwitchedPowraSite } from "../../../lib/powra-workspace";
 import { requireWorkspaceInspectionAccess } from "../../../lib/inspection-workspace";
 
@@ -25,6 +26,14 @@ export default async function HealthSafetyLayout({ children }) {
 
   if (pathname === POWRA_ROOT || pathname.startsWith(POWRA_ROOT + "/")) {
     if (await requireSwitchedPowraSite(pathname)) return children;
+  }
+  const riskActionsRoot = "/portal/health-safety/actions";
+  if ([riskAssessmentRoot, riskActionsRoot].some(root => pathname === root || pathname.startsWith(root + "/"))) {
+    const selection = await requireSelectedCompanyWorkspace(pathname);
+    if (selection?.secondary) {
+      await requireRiskAssessmentAccess("view", pathname);
+      return children;
+    }
   }
   const personalTrainingRoute = pathname.startsWith(
     "/portal/health-safety/training",

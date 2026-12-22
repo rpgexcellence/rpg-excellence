@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../../../lib/risk-assessment-workspace";
 
 import { distributionRows } from "../../../../../../lib/risk-distribution";
 
@@ -45,7 +45,7 @@ function validateForApproval(assessment, hazards, actions, requireReviewControls
 
 async function submitForReview(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment");
   const { user, organization } = access;
   const supabase = createAdminClient();
   const id = String(formData.get("assessment_id") || "");
@@ -61,7 +61,7 @@ async function submitForReview(formData) {
 
 async function recordReviewDecision(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "approve", "/portal/health-safety/risk-assessment");
+  const access = await requireRiskAssessmentAccess("approve", "/portal/health-safety/risk-assessment");
   const { user, organization } = access;
   const supabase = createAdminClient();
   const id = String(formData.get("assessment_id") || "");
@@ -97,7 +97,7 @@ async function recordReviewDecision(formData) {
 
 async function markLegacyCommunicated(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment");
   const { user, organization } = access;
   const supabase = createAdminClient();
   const id = String(formData.get("assessment_id") || "");
@@ -114,7 +114,7 @@ async function markLegacyCommunicated(formData) {
 
 export default async function ReviewApprovalPage({ params }) {
   const { id } = await params;
-  const access = await requireOrganizationAccess("risk_management", "view", "/portal/health-safety/risk-assessment/" + id + "/review");
+  const access = await requireRiskAssessmentAccess("view", "/portal/health-safety/risk-assessment/" + id + "/review");
   const supabase = createAdminClient();
   const [record, peopleResult] = await Promise.all([
     getControlledRecord(supabase, access.organization.id, id),
