@@ -115,3 +115,70 @@ test('Nonconformity uses the selected company plan and keeps narrow grants from 
   assert.equal(await currentPlan({...context, permissions:[{...context.permissions[0], scope_type:'site'}]}), null);
   assert.equal(await currentPlan({...context, permissions:[{...context.permissions[0], access_level:'none'}]}), null);
 });
+
+test('CAPA review validates the chosen company before using the privileged client', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const code = await readFile(new URL('../lib/rca-review-access.js', import.meta.url), 'utf8');
+  const load = new Function('createClient', 'requireCapaCompanyAccess', 'createAdminClient',
+    code.replace(/^import .*;$/gm, '').replace(/^export /gm, '') + '\nreturn rcaReviewAccess;');
+  const user = { id: 'viewer' };
+  const renamedCompany = { ...invited, owner_id: 'inviting-owner' };
+  const access = { user, organization: renamedCompany, allowed: true, level: 'approve' };
+  const current = { id: 'case', owner_id: renamedCompany.owner_id, organization_id: invited.id };
+  const auth = async () => ({ auth: { getUser: async () => ({ data: { user } }) } });
+  const noAdmin = () => { throw new Error('Privileged query attempted'); };
+  await assert.rejects(load(auth, async () => { throw new Error('No grant'); }, noAdmin)('case'), /No grant/);
+
+  const review = load(auth, async min => { assert.equal(min, 'approve'); return { access }; }, () => ({
+    from(table) {
+      assert.equal(table, 'rca_cases');
+      const filters = {};
+      return {
+        select() { return this; },
+        eq(field, value) { filters[field] = value; return this; },
+        or(rule) { assert.equal(rule, 'access_scope.is.null,access_scope.neq.single_assessment'); return this; },
+        async maybeSingle() {
+          assert.equal(filters.organization_id, invited.id);
+          assert.equal(filters.owner_id, renamedCompany.owner_id);
+          return { data: filters.id === current.id ? current : null };
+        },
+      };
+    },
+  }));
+  assert.equal((await review('case', 'approve')).rcaCase, current);
+  await assert.rejects(review('foreign-case', 'approve'), /not available|unavailable/i);
+});
+
+test('invited users can use their company CAPA grant without a workspace cookie', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../lib/capa-workspace.js', import.meta.url), 'utf8');
+  const makeAccess = new Function(
+    'requireSelectedCompanyWorkspace', 'getOrganizationAccess', 'organizationModuleAccess',
+    'getUserSubscription', 'hasPlanAccess', 'redirect',
+    source.replace(/^import .*;$/gm, '').replace(/^export /gm, '') + '\nreturn requireCapaCompanyAccess;',
+  );
+  const user = { id: 'company-member' };
+  const organization = { ...invited, owner_id: 'company-plan-owner' };
+  const person = { id: 'linked-person' };
+  const grant = {
+    organization_id: organization.id, person_id: person.id,
+    module_key: 'capa_8d', access_level: 'view', scope_type: 'organisation',
+  };
+  const subscription = { plan: 'professional' };
+  function resolve(permission) {
+    return makeAccess(
+      async () => null,
+      async () => ({ user, organization, person, permissions: [permission] }),
+      (context, module, level) => {
+        assert.equal(module, 'capa_8d');
+        return { ...context, allowed: level === 'view' };
+      },
+      async owner => { assert.equal(owner, organization.owner_id); return subscription; },
+      (plan, tier) => plan?.plan === tier,
+      href => { throw new Error(href); },
+    );
+  }
+  assert.equal((await resolve(grant)()).subscription, subscription);
+  await assert.rejects(resolve({ ...grant, organization_id: primary.id })(), /error=access/);
+  await assert.rejects(resolve(grant)('approve'), /error=access/);
+});

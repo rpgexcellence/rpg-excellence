@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
 import { requirePlanAccess } from "../../../lib/plan-access";
+import { requireCapaCompanyAccess } from "../../../lib/capa-workspace";
 import { headers } from "next/headers";
 
 export default async function RcaLayout({ children }) {
@@ -9,7 +10,7 @@ export default async function RcaLayout({ children }) {
   const pathname = (await headers()).get("x-rpg-pathname") || "";
   const personalTrainingRoute = pathname.startsWith("/portal/rca/training");
   if (!personalTrainingRoute) {
-    await requirePlanAccess(user, "professional", "CAPA 8D");
+    if (!await requireCapaCompanyAccess()) await requirePlanAccess(user, "professional", "CAPA 8D");
   }
   return children;
 }

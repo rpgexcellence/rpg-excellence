@@ -1,4 +1,5 @@
 "use server";
+import { requireCapaCompanyAccess } from "../../../../lib/capa-workspace";
 
 import { rcaReviewAccess } from "../../../../lib/rca-review-access";
 import { readGateData, gateDataProblems, independentlyEffective } from "../../../../lib/rca-workflow.mjs";
@@ -107,12 +108,10 @@ function safeFileName(name) {
 }
 
 async function getOwnedCase(supabase, userId, caseId) {
-  const { data, error } = await supabase
-    .from("rca_cases")
-    .select("*")
-    .eq("id", caseId)
-    .eq("owner_id", userId)
-    .maybeSingle();
+  const companyScope = await requireCapaCompanyAccess("contribute");
+  let query = supabase.from("rca_cases").select("*").eq("id", caseId).eq("owner_id", userId);
+  if (companyScope) query = query.eq("organization_id", companyScope.access.organization.id);
+  const { data, error } = await query.maybeSingle();
 
   if (error || !data) {
     throw new Error("8D case not found.");

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireCapaCompanyAccess } from "../../../lib/capa-workspace";
+import { createAdminClient } from "../../../lib/supabase/admin";
 import { createClient } from "../../../lib/supabase/server";
 import {
   getUserSubscription,
@@ -58,6 +60,10 @@ export async function createRcaCase(previousState,formData) {
   const organizationId = clean(
     formData.get("organization_id")
   );
+  const companyScope = await requireCapaCompanyAccess("contribute");
+  if (companyScope && (!companyScope.access.isOwner || organizationId !== companyScope.access.organization.id)) {
+    throw new Error("Open an owner-authorised case form in the selected company.");
+  }
   const title = clean(formData.get("title"));
   const problemStatement = clean(
     formData.get("problem_statement")
@@ -173,6 +179,8 @@ async function rcaReportingContext(requiredPlan = "professional") {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/portal/login?next=/portal/rca?view=management-board");
+  const companyScope = await requireCapaCompanyAccess("view", requiredPlan);
+  if (companyScope) return { supabase: createAdminClient(), user, subscription: companyScope.subscription, company: companyScope.access.organization };
   const subscription = await requirePlanAccess(user, requiredPlan, "CAPA 8D");
   return { supabase, user, subscription };
 }
@@ -189,7 +197,10 @@ async function ownedReportingRows(context, table, { field, ids, order = ["id"] }
     while (true) {
       // Raw rows stay on the server. rcaExplorerRows below explicitly projects
       // only chart/report fields and excludes causal narratives and contacts.
-      let query = context.supabase.from(table).select("*").eq("owner_id", context.user.id);
+      let query = context.supabase.from(table).select("*").eq("owner_id", context.company?.owner_id || context.user.id);
+      if (context.company && !field) query = query.eq(table === "organizations" ? "id" : "organization_id", context.company.id);
+      if (context.company && table === "rca_cases") query = query.or("access_scope.is.null,access_scope.neq.single_assessment");
+      if (context.company && table === "internal_audit_findings") query = query.eq("organization_id", context.company.id);
       if (field) query = query.in(field, chunk);
       for (const column of order) query = query.order(column, { ascending: true });
       const { data, error } = await query.range(offset, offset + 499);
@@ -259,7 +270,7 @@ async function rcaManagementData(context) {
     snapshotAt: new Date().toISOString(),
     canGenerateExecutive: hasPlanAccess(context.subscription, "consultant"),
     ncClassificationBasis: "One case counted once, using the highest recorded linked NC classification. Linked findings are not added to the case total.",
-    accessBasis: "Current signed-in user, existing owner scope and database row-level security.",
+    accessBasis: context.company ? "Current user’s grant in the selected company." : "Current signed-in user, existing owner scope and database row-level security.",
   };
 }
 

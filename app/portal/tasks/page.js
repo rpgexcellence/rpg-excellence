@@ -298,12 +298,12 @@ export default async function TasksPage({ searchParams }) {
   const portalAccess = switchedCompany ? await getSwitchedPortalAccess(access) : await getPortalAccess(access.user);
   const enabledSources = allowedTaskSources(portalAccess);
 
-  const admin = !switchedCompany || enabledSources.has("incident") || enabledSources.has("maintenance") || enabledSources.has("inspection") ? createAdminClient() : null;
+  const admin = !switchedCompany || enabledSources.has("incident") || enabledSources.has("maintenance") || enabledSources.has("inspection") || enabledSources.has("rca") ? createAdminClient() : null;
   const [peopleResult, sources, permits] = await Promise.all([
     switchedCompany
       ? { data: access.person ? [access.person] : [] }
       : admin.from("organization_people").select("*").eq("organization_id", organizationId).neq("account_status", "closed"),
-    loadAssuranceTaskSources(admin, organizationId, enabledSources),
+    loadAssuranceTaskSources(admin, organizationId, enabledSources, { companyCapaOnly: switchedCompany }),
     enabledSources.has("permit") ? createClient().then(client => loadPermitTasks(client, organizationId)) : {tasks:[],error:false},
   ]);
   if (peopleResult.error) throw new Error(peopleResult.error.message);
