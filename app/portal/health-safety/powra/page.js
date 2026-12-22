@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { requireSwitchedPowraSite } from "../../../../lib/powra-workspace";
 import { getOrganizationAccess } from "../../../../lib/organization-access";
 import { createClient } from "../../../../lib/supabase/server";
 import { POWRA_ROOT, powraDate, powraDecision, powraOutstanding, powraStatus, powraTime, powraViews } from "../../../../lib/powra-workflow.mjs";
@@ -25,10 +26,11 @@ export default async function PowraRegisterPage({ searchParams }) {
   const supabase = await createClient();
   const {data:{user}} = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=" + POWRA_ROOT);
-  const context = await getOrganizationAccess();
-  let person = context.person;
-  let permissions = context.permissions;
-  if (context.isOwner && context.user?.id === user.id) {
+  const switchedSite = await requireSwitchedPowraSite(POWRA_ROOT);
+  const context = switchedSite ? null : await getOrganizationAccess();
+  let person = context?.person;
+  let permissions = context?.permissions;
+  if (context?.isOwner && context.user?.id === user.id) {
     const { data } = await supabase.from("organization_people")
       .select("id,account_type,site_id,organization_id")
       .eq("user_id", user.id).eq("organization_id", context.organization.id)
@@ -41,14 +43,15 @@ export default async function PowraRegisterPage({ searchParams }) {
       permissions = result.data;
     }
   }
-  const canSupervise = context.user?.id === user.id && person?.account_type === "system" && Boolean(person.site_id) &&
+  const canSupervise = context?.user?.id === user.id && person?.account_type === "system" && Boolean(person.site_id) &&
     permissions?.some(permission => permission.organization_id === person.organization_id &&
       permission.module_key === "powra_supervision" && permission.access_level === "view" && permission.scope_type === "site");
-  const siteScope = query?.scope === "site";
-  if (siteScope && !canSupervise) redirect(POWRA_ROOT);
+  const siteScope = Boolean(switchedSite) || query?.scope === "site";
+  if (siteScope && !switchedSite && !canSupervise) redirect(POWRA_ROOT);
   const register = supabase.from("hs_powra_assessments").select("*").order("created_at", { ascending: false }).order("id");
   const scopedRegister = siteScope
-    ? register.eq("organization_id", person.organization_id).eq("administration_location_id", person.site_id)
+    ? register.eq("organization_id", switchedSite?.companyId ?? person.organization_id)
+      .eq("administration_location_id", switchedSite?.siteId ?? person.site_id)
     : register.eq("owner_id", user.id);
   const { data, error } = await scopedRegister;
   if (error) throw error;
@@ -74,8 +77,10 @@ export default async function PowraRegisterPage({ searchParams }) {
   };
   return <main className={styles.page}>
     <PowraHero title="POWRA Operational Control Centre" description="Point-of-work checks, decisions and follow-up">
-      <Link className={styles.button} href={POWRA_ROOT + "/new?scan=1"}><RecordIcon name="qr"/>Zone QR</Link>
-      <Link className={styles.primary} href={POWRA_ROOT + "/new"}><RecordIcon name="overview"/>Start New POWRA</Link>
+      {switchedSite ? <span className={styles.recordStatus}>Assigned site · read only</span> : <>
+        <Link className={styles.button} href={POWRA_ROOT + "/new?scan=1"}><RecordIcon name="qr"/>Zone QR</Link>
+        <Link className={styles.primary} href={POWRA_ROOT + "/new"}><RecordIcon name="overview"/>Start New POWRA</Link>
+      </>}
     </PowraHero>
     <section className={styles.metrics} aria-label="Operational status">
       {cards.map(([label,tone,key,icon,filter]) => <Link key={key} href={listHref("all",key)} className={styles.metric + " " + styles[tone]} aria-current={selectedCard?.[2] === key}>
