@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { powraSiteAccess } from '../lib/powra-site-access.mjs';
 import { canAdministerCompanyPeople } from '../lib/people-workspace-access.mjs';
 import {
   requestedWorkspace, workspaceCookie, workspaceDestination, workspaceEntry, workspaceOptions,
@@ -181,4 +182,25 @@ test('invited users can use their company CAPA grant without a workspace cookie'
   assert.equal((await resolve(grant)()).subscription, subscription);
   await assert.rejects(resolve({ ...grant, organization_id: primary.id })(), /error=access/);
   await assert.rejects(resolve(grant)('approve'), /error=access/);
+});
+
+test('POWRA site supervision applies only to the selected active member and assigned site', () => {
+  const person = { id: 'member', user_id: 'user', organization_id: invited.id, account_type: 'system',
+    account_status: 'active', site_id: 'assigned-site' };
+  const grant = { person_id: person.id, organization_id: invited.id, module_key: 'powra_supervision',
+    access_level: 'view', scope_type: 'site' };
+  const context = { user: { id: person.user_id }, organization: invited, person, permissions: [grant] };
+  assert.deepEqual(powraSiteAccess(context), { companyId: invited.id, siteId: person.site_id });
+  assert.equal(powraSiteAccess({ ...context, organization: primary }), null);
+  assert.equal(powraSiteAccess({ ...context, user: { id: 'another-user' } }), null);
+  assert.equal(powraSiteAccess({ ...context, person: { ...person, account_status: 'suspended' } }), null);
+  assert.equal(powraSiteAccess({ ...context, person: { ...person, site_id: null } }), null);
+  assert.equal(powraSiteAccess({ ...context, permissions: [{ ...grant, person_id: 'different-person' }] }), null);
+  assert.equal(powraSiteAccess({ ...context, permissions: [{ ...grant, access_level: 'none' }] }), null);
+  const powra = '/portal/health-safety/powra';
+  for (const path of [powra + '?scope=site', powra + '/' + invited.id, powra + '/' + invited.id + '/pdf']) {
+    assert.equal(workspaceRequestAllowed(path), true);
+    assert.equal(workspaceDestination(path, true), path);
+  }
+  assert.equal(workspaceRequestAllowed(powra + '/new'), false);
 });

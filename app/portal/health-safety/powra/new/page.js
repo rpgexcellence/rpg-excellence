@@ -8,6 +8,7 @@ import { POWRA_ROOT } from "../../../../../lib/powra-workflow.mjs";
 import { UUID } from "../../../../../lib/zone-policy.mjs";
 import { loadPowraLinkOptions } from "../../../../../lib/powra-links";
 import PowraForm from "../../../../../components/PowraForm";
+import { requireSelectedCompanyWorkspace } from "../../../../../lib/company-workspace";
 import { createClient } from "../../../../../lib/supabase/server";
 import { PowraHero } from "../PowraUI";
 import styles from "../powra.module.css";
@@ -20,6 +21,9 @@ export default async function NewPowraPage({ searchParams }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=" + POWRA_ROOT + "/new");
+  if ((await requireSelectedCompanyWorkspace(POWRA_ROOT + "/new"))?.secondary) {
+    redirect("/portal/my-access?error=access");
+  }
   const { data: organization, error } = await supabase.from("organizations").select("*").eq("owner_id", user.id).order("created_at").limit(1).maybeSingle();
   if (error) throw error;
   if (!organization) redirect("/portal");

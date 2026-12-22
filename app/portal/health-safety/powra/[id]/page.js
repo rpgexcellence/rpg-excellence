@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { requireSwitchedPowraSite } from "../../../../../lib/powra-workspace";
 import { createClient } from "../../../../../lib/supabase/server";
 import { closureLabels, closureOptions, decisionDetails, POWRA_ROOT, powraDate, powraDecision, powraStatus, powraTime } from "../../../../../lib/powra-workflow.mjs";
 import { UUID } from "../../../../../lib/zone-policy.mjs";
@@ -47,10 +48,13 @@ export default async function PowraRecordPage({params,searchParams}) {
   const supabase = await createClient();
   const {data:{user}} = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=" + href);
-  const {data:item,error} = await supabase.from("hs_powra_assessments").select("*").eq("id",id).maybeSingle();
+  const switchedSite = await requireSwitchedPowraSite(href);
+  const assessment = supabase.from("hs_powra_assessments").select("*").eq("id",id);
+  if (switchedSite) assessment.eq("organization_id", switchedSite.companyId).eq("administration_location_id", switchedSite.siteId);
+  const {data:item,error} = await assessment.maybeSingle();
   if (error) throw error;
   if (!item) notFound();
-  const isRecordOwner = item.owner_id === user.id;
+  const isRecordOwner = !switchedSite && item.owner_id === user.id;
   const open = !["closed","cancelled"].includes(item.status);
   const decision = powraDecision(item);
   const checks = Array.isArray(item.prestart_checks) ? item.prestart_checks : [];

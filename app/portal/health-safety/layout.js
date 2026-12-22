@@ -4,6 +4,8 @@ import { createClient } from "../../../lib/supabase/server";
 import { requirePlanAccess } from "../../../lib/plan-access";
 import { headers } from "next/headers";
 import { requireSelectedCompanyWorkspace } from "../../../lib/company-workspace";
+import { POWRA_ROOT } from "../../../lib/powra-workflow.mjs";
+import { requireSwitchedPowraSite } from "../../../lib/powra-workspace";
 import { requireWorkspaceInspectionAccess } from "../../../lib/inspection-workspace";
 
 const inspectionRoot = "/portal/health-safety/workplace-inspections";
@@ -21,6 +23,9 @@ export default async function HealthSafetyLayout({ children }) {
     }
   }
 
+  if (pathname === POWRA_ROOT || pathname.startsWith(POWRA_ROOT + "/")) {
+    if (await requireSwitchedPowraSite(pathname)) return children;
+  }
   const personalTrainingRoute = pathname.startsWith(
     "/portal/health-safety/training",
   );

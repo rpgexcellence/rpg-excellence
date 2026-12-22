@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+import { POWRA_ROOT } from '../lib/powra-workflow.mjs';
+
 const source = await readFile(new URL('../app/portal/health-safety/layout.js', import.meta.url), 'utf8');
 const loadLayout = new Function(
   'createClient', 'headers', 'requirePlanAccess', 'requireSelectedCompanyWorkspace',
-  'requireWorkspaceInspectionAccess', 'redirect', 'renderShell',
+  'requireWorkspaceInspectionAccess', 'POWRA_ROOT', 'requireSwitchedPowraSite', 'redirect', 'renderShell',
   source.replace(/^import .*;$/gm, '').replace('export default ', '')
     .replace('<HealthSafetySectionShell>{children}</HealthSafetySectionShell>', 'renderShell(children)') +
     '\nreturn HealthSafetyLayout;',
@@ -22,6 +24,12 @@ function layoutFor(pathname, { secondary = false, permitted = true, signedIn = t
     async (...args) => {
       calls.push(args);
       if (!permitted) throw new Error('Inspection access required');
+    },
+    POWRA_ROOT,
+    async route => {
+      calls.push(['powra', route]);
+      if (secondary && !permitted) throw new Error('POWRA site access required');
+      return secondary ? { siteId: 'assigned-site' } : null;
     },
     destination => { throw new Error(destination); },
     child => ({ child }),
@@ -54,4 +62,12 @@ test('signed-out users still go to login', async () => {
   const { calls, layout } = layoutFor(root, { signedIn: false, secondary: true });
   await assert.rejects(layout({ children: 'protected data' }), /portal\/login/);
   assert.deepEqual(calls, []);
+});
+
+test('switched POWRA uses the company site grant instead of the personal plan', async () => {
+  const { calls, layout } = layoutFor(POWRA_ROOT, { secondary: true });
+  assert.equal(await layout({ children: 'team records' }), 'team records');
+  assert.deepEqual(calls, [['powra', POWRA_ROOT]]);
+  const denied = layoutFor(POWRA_ROOT, { secondary: true, permitted: false });
+  await assert.rejects(denied.layout({ children: 'team records' }), /POWRA site access required/);
 });
