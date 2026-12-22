@@ -3,6 +3,7 @@
 import { POWRA_CHECKS } from "../../../../../lib/powraChecklist";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { requireSelectedCompanyWorkspace } from "../../../../../lib/company-workspace";
 import { createClient } from "../../../../../lib/supabase/server";
 import { requirePlanAccess } from "../../../../../lib/plan-access";
 import { loadPowraAdministrationOptions, resolvePowraCompanySelection } from "../../../../../lib/powraCompanyOptions";
@@ -18,6 +19,9 @@ export async function createPowra(previousState, formData) {
     const supabase = await createClient();
     const {data:{user}} = await supabase.auth.getUser();
     if (!user) redirect("/portal/login?next=" + POWRA_ROOT + "/new");
+    if ((await requireSelectedCompanyWorkspace(POWRA_ROOT + "/new"))?.secondary) {
+      redirect("/portal/my-access?error=access");
+    }
     await requirePlanAccess(user.id,"professional","POWRA");
     const {data:organization,error:orgError} = await supabase.from("organizations").select("id").eq("owner_id",user.id).order("created_at").limit(1).maybeSingle();
     if (orgError) throw orgError;

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
+import { requireSelectedCompanyWorkspace } from "../../../../../lib/company-workspace";
 import { createClient } from "../../../../../lib/supabase/server";
 import { requirePlanAccess } from "../../../../../lib/plan-access";
 import { closureOptions, POWRA_ROOT, powraDecision } from "../../../../../lib/powra-workflow.mjs";
@@ -12,6 +13,9 @@ async function actionRecord(id) {
   const supabase = await createClient();
   const { data:{user} } = await supabase.auth.getUser();
   if (!user) redirect("/portal/login?next=" + POWRA_ROOT + "/" + id);
+  if ((await requireSelectedCompanyWorkspace(POWRA_ROOT + "/" + id))?.secondary) {
+    redirect("/portal/my-access?error=access");
+  }
   await requirePlanAccess(user.id,"professional","POWRA");
   const { data:record,error } = await supabase.from("hs_powra_assessments").select("id,decision,decision_reason,end_review,status,updated_at")
     .eq("id",id).eq("owner_id",user.id).maybeSingle();
