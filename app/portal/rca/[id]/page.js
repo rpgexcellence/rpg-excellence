@@ -1,3 +1,4 @@
+import { requireSelectedCompanyWorkspace } from "../../../../lib/company-workspace";
 import { rcaReviewAccess } from "../../../../lib/rca-review-access";
 // VERIFIED_RCA_PAGE_DRAFT_20261021: explicit conditions and unique draft keys.
 import ControlledDeviceDrafts from "../../../../components/ControlledDeviceDrafts";
@@ -47,10 +48,14 @@ export default async function RcaCasePage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/portal/login");
   let ownerId=user.id, reviewerContext=null;
-  const {data:ownedCase,error:ownedError}=await supabase.from("rca_cases").select("id").eq("id",id).eq("owner_id",user.id).maybeSingle();
+  const selection = await requireSelectedCompanyWorkspace("/portal/rca");
+  const {data:ownedCase,error:ownedError}=selection?.access ? {} :
+    await supabase.from("rca_cases").select("id").eq("id",id).eq("owner_id",user.id).maybeSingle();
   if(ownedError)throw new Error(ownedError.message);
   if(!ownedCase){try{reviewerContext=await rcaReviewAccess(id,'view');supabase=reviewerContext.admin;ownerId=reviewerContext.ownerId;}catch{redirect('/portal/my-access?error=access');}}
-  const [caseResult, disciplinesResult, teamResult, causesResult, actionsResult, evidenceResult, analysisModelsResult, analysisNodesResult, costsResult] = await Promise.all([supabase.from("rca_cases").select("*").eq("id", id).eq("owner_id", ownerId).maybeSingle(), supabase.from("rca_8d_disciplines").select("*").eq("case_id", id).eq("owner_id", ownerId).order("discipline"), supabase.from("rca_team_members").select("*").eq("case_id", id).eq("owner_id", ownerId).eq("active", true).order("created_at"), supabase.from("rca_causes").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"), supabase.from("rca_actions").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"), supabase.from("rca_evidence").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at", {
+  let caseQuery = supabase.from("rca_cases").select("*").eq("id", id).eq("owner_id", ownerId);
+  if (selection?.access) caseQuery = caseQuery.eq("organization_id", selection.access.organization.id);
+  const [caseResult, disciplinesResult, teamResult, causesResult, actionsResult, evidenceResult, analysisModelsResult, analysisNodesResult, costsResult] = await Promise.all([caseQuery.maybeSingle(), supabase.from("rca_8d_disciplines").select("*").eq("case_id", id).eq("owner_id", ownerId).order("discipline"), supabase.from("rca_team_members").select("*").eq("case_id", id).eq("owner_id", ownerId).eq("active", true).order("created_at"), supabase.from("rca_causes").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"), supabase.from("rca_actions").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"), supabase.from("rca_evidence").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at", {
     "ascending": false
   }), supabase.from("rca_analysis_models").select("*").eq("case_id", id).eq("owner_id", ownerId).eq("status", "active").order("created_at"), supabase.from("rca_analysis_nodes").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"), supabase.from("rca_cost_entries").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at", {
     "ascending": false

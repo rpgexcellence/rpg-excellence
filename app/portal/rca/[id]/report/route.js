@@ -1,3 +1,4 @@
+import { requireSelectedCompanyWorkspace } from "../../../../../lib/company-workspace";
 import { rcaReviewAccess } from "../../../../../lib/rca-review-access";
 import { workflowSummary } from "../../../../../lib/rca-workflow.mjs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -41,12 +42,16 @@ export async function GET(_request, { params }) {
   if (!user) return new Response("Unauthorised", { status: 401 });
 
   let ownerId=user.id;
-  const {data:ownedCase,error:ownedError}=await supabase.from("rca_cases").select("id").eq("id",id).eq("owner_id",user.id).maybeSingle();
+  const selection = await requireSelectedCompanyWorkspace("/portal/rca");
+  const {data:ownedCase,error:ownedError}=selection?.access ? {} :
+    await supabase.from("rca_cases").select("id").eq("id",id).eq("owner_id",user.id).maybeSingle();
   if(ownedError)return new Response("Case access could not be checked",{status:503});
   if(!ownedCase){try{const scope=await rcaReviewAccess(id,'view');supabase=scope.admin;ownerId=scope.ownerId;}catch{return new Response("This company case is not available to the signed-in account",{status:403});}}
+  let caseQuery = supabase.from("rca_cases").select("*").eq("id", id).eq("owner_id", ownerId);
+  if (selection?.access) caseQuery = caseQuery.eq("organization_id", selection.access.organization.id);
   const [caseResult, disciplinesResult, causesResult, actionsResult, costsResult] =
     await Promise.all([
-      supabase.from("rca_cases").select("*").eq("id", id).eq("owner_id", ownerId).maybeSingle(),
+      caseQuery.maybeSingle(),
       supabase.from("rca_8d_disciplines").select("*").eq("case_id", id).eq("owner_id", ownerId).order("discipline"),
       supabase.from("rca_causes").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"),
       supabase.from("rca_actions").select("*").eq("case_id", id).eq("owner_id", ownerId).order("created_at"),
