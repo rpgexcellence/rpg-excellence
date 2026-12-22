@@ -8,7 +8,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../../lib/risk-assessment-workspace";
 import HealthSafetyRiskAssessmentEditor from "../../../../../components/HealthSafetyRiskAssessmentEditor";
 import { DocumentRecordPanel, DocumentRecordTabButton, DocumentRecordTabs, RecordIcon } from "../../../../../components/DocumentRecordTabs";
 import HealthSafetyDashboardHeatMap from "../../../../../components/HealthSafetyDashboardHeatMap";
@@ -47,7 +47,7 @@ const revisionableStatuses = ["approved", "communicated"];
 async function createRevision(formData) {
   "use server";
 
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment");
   const sourceId = String(formData.get("assessment_id") || "");
   const admin = createAdminClient();
   const {
@@ -203,7 +203,7 @@ async function addHazard(formData) {
   "use server";
 
   try {
-    const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment");
+    const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment");
     const {
       user,
       organization
@@ -362,7 +362,7 @@ async function updateHazardPPE(_state, formData) {
   "use server";
 
   try {
-    const access = await requireOrganizationAccess('risk_management', 'contribute', '/portal/health-safety/risk-assessment');
+    const access = await requireRiskAssessmentAccess('contribute', '/portal/health-safety/risk-assessment');
     const admin = createAdminClient(),
       id = String(formData.get('hazard_id') || ''),
       assessmentId = String(formData.get('assessment_id') || '');
@@ -520,7 +520,7 @@ export default async function RiskAssessmentWorkspacePage({ params, searchParams
   const root = "/portal/health-safety/risk-assessment";
   const href = root + "/" + id;
   const heatMapHref = href + "?tab=scope";
-  const access = await requireOrganizationAccess("risk_management", "view", href);
+  const access = await requireRiskAssessmentAccess("view", href);
   const admin = createAdminClient();
   const org = access.organization.id;
   const canContribute = ["contribute", "review", "approve", "admin", "owner"].includes(access.level);

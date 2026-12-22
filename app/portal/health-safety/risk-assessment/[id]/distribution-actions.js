@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireRiskAssessmentAccess } from "../../../../../lib/risk-assessment-workspace";
 import { requireOrganizationAccess } from "../../../../../lib/organization-access";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { briefingRoot, riskRoot } from "../../../../../lib/risk-distribution";
@@ -11,7 +12,7 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export async function communicateAssessment(id, formData) {
   if (!uuid.test(id)) throw new Error("Invalid assessment.");
   const path = riskRoot + "/" + id;
-  const access = await requireOrganizationAccess("risk_management", "contribute", path + "?tab=distribution");
+  const access = await requireRiskAssessmentAccess("contribute", path + "?tab=distribution");
   const recipients = [...new Set(formData.getAll("recipient"))];
   const due = formData.get("acknowledgement_due");
   if (!recipients.length || recipients.some(value => typeof value !== "string" || !uuid.test(value)) ||

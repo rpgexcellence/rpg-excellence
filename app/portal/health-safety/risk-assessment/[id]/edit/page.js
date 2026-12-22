@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../../../lib/risk-assessment-workspace";
 import { loadAdministrationLocations } from "../../../../../../lib/rcaCompanyLinks";
 
 export const metadata = { title: "Edit Risk Assessment | RPG Excellence" };
@@ -19,7 +19,7 @@ const permittedDocumentTypes = ["application/pdf", "application/msword", "applic
 
 async function updateAssessment(formData) {
   "use server";
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment");
   const admin = createAdminClient();
   const id = String(formData.get("assessment_id") || "");
   const text = (name) => String(formData.get(name) || "").trim();
@@ -90,7 +90,7 @@ async function updateAssessment(formData) {
 
 export default async function EditRiskAssessmentPage({ params }) {
   const { id } = await params;
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment/" + id + "/edit");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment/" + id + "/edit");
   const admin = createAdminClient();
   const { data: assessment, error } = await admin.from("hs_risk_assessments").select("*").eq("id", id).eq("organization_id", access.organization.id).maybeSingle();
   if (error) throw new Error(error.message);

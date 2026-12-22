@@ -7,7 +7,7 @@ import { POWRA_ROOT } from '../lib/powra-workflow.mjs';
 const source = await readFile(new URL('../app/portal/health-safety/layout.js', import.meta.url), 'utf8');
 const loadLayout = new Function(
   'createClient', 'headers', 'requirePlanAccess', 'requireSelectedCompanyWorkspace',
-  'requireWorkspaceInspectionAccess', 'POWRA_ROOT', 'requireSwitchedPowraSite', 'redirect', 'renderShell',
+  'requireWorkspaceInspectionAccess', 'POWRA_ROOT', 'requireSwitchedPowraSite', 'riskAssessmentRoot', 'requireRiskAssessmentAccess', 'redirect', 'renderShell',
   source.replace(/^import .*;$/gm, '').replace('export default ', '')
     .replace('<HealthSafetySectionShell>{children}</HealthSafetySectionShell>', 'renderShell(children)') +
     '\nreturn HealthSafetyLayout;',
@@ -31,6 +31,11 @@ function layoutFor(pathname, { secondary = false, permitted = true, signedIn = t
       if (secondary && !permitted) throw new Error('POWRA site access required');
       return secondary ? { siteId: 'assigned-site' } : null;
     },
+    '/portal/health-safety/risk-assessment',
+    async (...args) => {
+      calls.push(['risk', ...args]);
+      if (!permitted) throw new Error('Risk assessment access required');
+    },
     destination => { throw new Error(destination); },
     child => ({ child }),
   );
@@ -51,7 +56,7 @@ test('a switched member without inspection access is denied', async () => {
 });
 
 test('ordinary H&S access and the original workspace retain the existing plan check', async () => {
-  for (const [route, secondary] of [[root, false], ['/portal/health-safety/risk-assessment', true]]) {
+  for (const [route, secondary] of [[root, false], ['/portal/health-safety', true]]) {
     const { calls, layout } = layoutFor(route, { secondary });
     assert.deepEqual(await layout({ children: 'H&S' }), { child: 'H&S' });
     assert.deepEqual(calls, [['plan', 'starter', 'Health and Safety']]);
@@ -70,4 +75,13 @@ test('switched POWRA uses the company site grant instead of the personal plan', 
   assert.deepEqual(calls, [['powra', POWRA_ROOT]]);
   const denied = layoutFor(POWRA_ROOT, { secondary: true, permitted: false });
   await assert.rejects(denied.layout({ children: 'team records' }), /POWRA site access required/);
+});
+
+test('switched risk assessment pages use selected-company access checks', async () => {
+  const pathname = '/portal/health-safety/risk-assessment/record/review';
+  const { calls, layout } = layoutFor(pathname, { secondary: true });
+  assert.equal(await layout({ children: 'risk register' }), 'risk register');
+  assert.deepEqual(calls, [['risk', 'view', pathname]]);
+  const denied = layoutFor(pathname, { secondary: true, permitted: false });
+  await assert.rejects(denied.layout({ children: 'risk register' }), /Risk assessment access required/);
 });

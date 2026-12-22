@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireRiskAssessmentAccess } from "../../../../../lib/risk-assessment-workspace";
 import { loadAdministrationLocations } from "../../../../../lib/rcaCompanyLinks";
 export const metadata = {
   "title": "New Risk Assessment | RPG Excellence"
@@ -21,7 +21,7 @@ const permittedDocumentTypes = ["application/pdf", "application/msword", "applic
 async function createRiskAssessment(formData) {
   "use server";
 
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment/new");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment/new");
   const {
     user,
     organization: organisation
@@ -153,7 +153,7 @@ async function createRiskAssessment(formData) {
   redirect("/portal/health-safety/risk-assessment/" + assessment.id);
 }
 export default async function NewRiskAssessmentPage() {
-  const access = await requireOrganizationAccess("risk_management", "contribute", "/portal/health-safety/risk-assessment/new");
+  const access = await requireRiskAssessmentAccess("contribute", "/portal/health-safety/risk-assessment/new");
   const admin = createAdminClient();
   const locations = await loadAdministrationLocations(access.organization);
   const {departments}=await loadCompanyStructure(access.organization.id);
