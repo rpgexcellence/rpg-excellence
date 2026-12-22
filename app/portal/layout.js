@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { portalStandalone } from '../../lib/portalNavigation';
 import { getOrganizationAccess } from '../../lib/organization-access';
 import { listCompanyWorkspaces, selectedCompanyWorkspace } from '../../lib/company-workspace';
+import { withRecoveryDocumentChoice } from '../../lib/rpg-document-recovery.mjs';
 import { workspaceLink, workspaceRequestAllowed } from '../../lib/company-workspace-selection.mjs';
 import {createAdminClient} from '../../lib/supabase/admin';
 import PortalWorkspace from "../../components/PortalWorkspace";
@@ -26,11 +27,14 @@ export default async function PortalLayout({ children }) {
         redirect(workspaceLink(path) + '&unavailable=1');
       }
       if (selection?.secondary && !workspaceRequestAllowed(path)) redirect("/portal");
+      let defaultId = selection?.defaultId;
       if (selection?.choices) choices = selection.choices;
       else {
         const baseline = await getOrganizationAccess();
-        choices = await listCompanyWorkspaces(user.id, baseline.organization?.id);
+        defaultId = baseline.organization?.id;
+        choices = await listCompanyWorkspaces(user.id, defaultId);
       }
+      choices = await withRecoveryDocumentChoice(supabase, user.email, choices, defaultId);
     }
     if (state === 'grace') {
       const { data: policy } = await createAdminClient().rpc('rpg_manage_mfa_policy',{operation:'status',administrator:null,expected:null,justification:null});
