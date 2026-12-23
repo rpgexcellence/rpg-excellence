@@ -141,7 +141,7 @@ export async function GET(request, { params }) {
   }
   const selected = portfolioRoute ? null : await requireSelectedCompanyWorkspace(destination);
   const organization = access?.organization || selected?.access?.organization;
-  const companyReport = Boolean(access?.switchedCompany);
+  const companyReport = Boolean(portfolioRoute && access?.organization);
   if (selected?.secondary || (portfolioRoute && !companyReport)) {
     return new Response("Assessment not found", { status: 404 });
   }

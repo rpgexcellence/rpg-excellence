@@ -11,14 +11,20 @@ test('reports require the selected company grant without opening the assessment 
   const user = { id: 'member' };
   let allowed = true;
   let entitled = true;
+  let switchedCompany = true;
+  let isOwner = false;
   const guard = make(async (key, level) => {
     assert.deepEqual([key, level], ['reports', 'view']);
-    return { organization: company, user, allowed, switchedCompany: true };
+    return { organization: company, user, allowed, switchedCompany, isOwner };
   }, async (context, key, plan) => {
     assert.deepEqual([context.organization.id, key, plan], [company.id, 'reports', 'starter']);
     return entitled ? { plan } : null;
   }, path => { throw new Error(path); });
   assert.equal((await guard()).organization.id, company.id);
+  switchedCompany = false;
+  assert.equal((await guard()).companyReports, true);
+  isOwner = true;
+  assert.equal((await guard()).companyReports, false);
   entitled = false;
   await assert.rejects(guard(), /my-access/);
   allowed = false;
