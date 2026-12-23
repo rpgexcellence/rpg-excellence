@@ -9,6 +9,8 @@ import {
 } from "../../../lib/supplier-assurance";
 
 import { getUserSubscription, hasPlanAccess } from "../../../lib/subscription";
+import { requireSelectedCompanyWorkspace } from "../../../lib/company-workspace";
+import { supplierPortfolioPath, supplierPortfolioSubscription } from "../../../lib/supplier-portfolio-access";
 import { getOrganizationAccess } from "../../../lib/organization-access";
 import { buildSupplierAnalytics, buildSupplierExecutiveBrief } from "../../../lib/supplier-reporting.mjs";
 
@@ -53,6 +55,7 @@ async function uploadEvidence(supabase, organizationId, supplierId, file, folder
 }
 
 async function context() {
+  if ((await requireSelectedCompanyWorkspace(supplierPortfolioPath))?.secondary) redirect(supplierPortfolioPath);
   const supabase = await createClient();
 
   const {
@@ -598,6 +601,13 @@ async function supplierReportingContext() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect('/portal/login?next=/portal/suppliers?view=board');
+  const selection = await requireSelectedCompanyWorkspace(supplierPortfolioPath);
+  if (selection?.secondary) {
+    const access = selection.access;
+    const subscription = await supplierPortfolioSubscription(access);
+    if (!subscription || access.user?.id !== user.id) redirect('/portal/my-access?error=access');
+    return { user, organization: access.organization, subscription, portfolioOnly: true };
+  }
   const [subscription, access] = await Promise.all([
     getUserSubscription(user.id), getOrganizationAccess('supplier_assurance', 'view'),
   ]);
@@ -679,6 +689,7 @@ async function loadSupplierReportingSnapshot(ctx) {
     asOf: new Date().toISOString().slice(0, 10), fetchedAt: new Date().toISOString(),
     organization: { id: org.id, name: org.name || 'Organisation', country: org.country || null },
     suppliers, reviews, actions, findings, subtiers, audits, regulatoryApprovals, regulatoryError, warnings: [],
+    portfolioOnly: Boolean(ctx.portfolioOnly),
     canExecutiveReport: hasPlanAccess(ctx.subscription, 'consultant'),
   };
 }

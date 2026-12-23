@@ -296,3 +296,27 @@ test('management of change distinguishes contribution, gate review and approval'
   assert.equal(mocDecisionAvailable({ status: 'approval', approvals: { quality: { status: 'approved' } } }, 'approve_quality'), false);
   assert.equal(mocDecisionAvailable({ status: 'approved' }, 'close'), false);
 });
+
+test('supplier portfolio follows the selected company, active grant and Professional entitlement', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../lib/supplier-portfolio-access.js', import.meta.url), 'utf8');
+  const organization = { ...invited, owner_id: 'company-owner' };
+  const person = { id: 'member', user_id: 'user', organization_id: organization.id, account_type: 'system', account_status: 'active' };
+  const grant = { organization_id: organization.id, person_id: person.id, scope_type: 'organisation', module_key: 'supplier_assurance', access_level: 'view' };
+  const access = { organization, person, permissions: [grant], user: { id: person.user_id } };
+  const make = new Function('getUserSubscription', 'hasPlanAccess',
+    source.replace(/^import .*;$/gm, '').replace(/^export /gm, '') + '\nreturn supplierPortfolioSubscription;');
+  const subscription = { plan: 'professional', access_source: 'direct_subscription' };
+  const authorise = make(async id => {
+    assert.equal(id, organization.owner_id);
+    return subscription;
+  }, (plan, minimum) => plan.plan === minimum);
+  assert.deepEqual(await authorise(access), subscription);
+  assert.equal(await authorise({ ...access, permissions: [{ ...grant, organization_id: primary.id }] }), null);
+  assert.equal(await authorise({ ...access, permissions: [{ ...grant, scope_type: 'site' }] }), null);
+  assert.equal(await authorise({ ...access, person: { ...person, account_status: 'suspended' } }), null);
+  assert.equal(await make(async () => ({ ...subscription, access_source: 'organization_subscription' }), () => true)(access), null);
+  assert.equal(workspaceRequestAllowed('/portal/suppliers/portfolio'), true);
+  assert.equal(workspaceRequestAllowed('/portal/suppliers/new'), false);
+  assert.equal(workspaceRequestAllowed('/portal/suppliers/portfolio/unverified'), false);
+});
