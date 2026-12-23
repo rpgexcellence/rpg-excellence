@@ -1,4 +1,5 @@
-import { redirect } from "next/navigation";
+import { requireReportWorkspace } from "../../../lib/report-workspace";
+import { createAdminClient } from "../../../lib/supabase/admin";
 import Link from "next/link";
 import { createClient } from "../../../lib/supabase/server";
 
@@ -30,15 +31,13 @@ function formatDate(value) {
 }
 
 export default async function ReportsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/portal/login");
-  }
+  const { user, organization, switchedCompany } = await requireReportWorkspace();
+  const supabase = switchedCompany ? createAdminClient() : await createClient();
+  const records = supabase.from("assessments")
+    .select("*")
+    .eq("status", "completed");
+  if (organization) records.eq("organization_id", organization.id);
+  if (!switchedCompany) records.eq("owner_id", user.id);
 
   // --------------------------------------------------
   // LOAD COMPLETED ASSESSMENTS
@@ -47,14 +46,7 @@ export default async function ReportsPage() {
   const {
     data: assessments,
     error: assessmentsError,
-  } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("owner_id", user.id)
-    .eq("status", "completed")
-    .order("updated_at", {
-      ascending: false,
-    });
+  } = await records.order("updated_at", { ascending: false });
 
   if (assessmentsError) {
     throw new Error(
@@ -119,7 +111,7 @@ export default async function ReportsPage() {
           "assessment_id",
           assessment.id
         )
-        .eq("owner_id", user.id)
+        .eq("owner_id", assessment.owner_id)
         .in(
           "clause",
           questionNumbers
@@ -620,7 +612,7 @@ export default async function ReportsPage() {
                         flexWrap: "wrap",
                       }}
                     >
-                      <Link
+                      {!switchedCompany && <Link
                         href={`/portal/assessments/${report.id}/summary`}
                         style={{
                           padding:
@@ -642,10 +634,10 @@ export default async function ReportsPage() {
                         }}
                       >
                         View Report
-                      </Link>
+                      </Link>}
 
                       <a
-                        href={`/portal/assessments/${report.id}/report`}
+                        href={switchedCompany ? `/portal/reports/${report.id}/pdf` : `/portal/assessments/${report.id}/report`}
                         style={{
                           padding:
                             "10px 14px",
