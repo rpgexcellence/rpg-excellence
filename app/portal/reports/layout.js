@@ -3,6 +3,6 @@ import { requireReportWorkspace } from "../../../lib/report-workspace";
 
 export default async function ReportsLayout({ children }) {
   const access = await requireReportWorkspace();
-  if (!access.switchedCompany) await requirePlanAccess(access.user, "starter", "Reports");
+  if (!access.organization) await requirePlanAccess(access.user, "starter", "Reports");
   return children;
 }

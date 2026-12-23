@@ -45,7 +45,7 @@ export default async function MyAccessPage({ searchParams }) {
   const departmentName = structure.departments.find(d => d.id === person.department_id)?.name || person.department;
   const activeFunctions = context.functions.filter((item) => item.status === "authorised" && (!item.expires_at || item.expires_at >= new Date().toISOString().slice(0, 10)));
   const portal = switched ? await getSwitchedPortalAccess(context) : await getPortalAccess(context.user);
-  const groupFor={internal_audit:"audits",nonconformity:"nonconformity",workplace_inspections:"inspection",capa_8d:"capa",supplier_assurance:switched?"supplierPortfolio":"suppliers",asset_management:"assets",risk_management:switched?"riskAssessment":"health",business_continuity:"bcp",information_security:switched?"securityIncidents":"isms",documents:"evidence",assessments:"assessments",reports:"reports",people_access:"people",incidents:"incidents"};
+  const groupFor={internal_audit:"audits",nonconformity:"nonconformity",workplace_inspections:"inspection",capa_8d:"capa",supplier_assurance:switched?"supplierPortfolio":"suppliers",asset_management:"assets",risk_management:switched?"riskAssessment":"health",business_continuity:"bcp",information_security:portal.workspaceGroups?.includes("securityIncidents")?"securityIncidents":"isms",documents:"evidence",assessments:"assessments",reports:"reports",people_access:"people",incidents:"incidents"};
   const accessible = context.permissions.filter((item) => !["dashboard","training","documents"].includes(item.module_key) && (item.module_key !== "powra_supervision" || portal.powraSupervision) && item.access_level !== "none" && (!groupFor[item.module_key]||portal.workspaceGroups?.includes(groupFor[item.module_key])));
   if (switched && context.isOwner && portal.workspaceGroups.includes("incidents") && !accessible.some(item => item.module_key === "incidents")) accessible.push({id:"company-incidents",module_key:"incidents",access_level:"owner"});
   if (switched && context.isOwner && portal.assetManagement && !accessible.some(item => item.module_key === "asset_management")) accessible.push({id:"company-assets",module_key:"asset_management",access_level:"owner"});
@@ -55,7 +55,7 @@ export default async function MyAccessPage({ searchParams }) {
     groupFor[item.module_key] &&
     !portal.workspaceGroups.includes(groupFor[item.module_key]),
   ) : [];
-  const isSecurityIncidents = item => switched && item.module_key === "information_security";
+  const isSecurityIncidents = item => item.module_key === "information_security" && groupFor.information_security === "securityIncidents";
   const isSupplierPortfolio = item => switched && item.module_key === "supplier_assurance";
   return <main className="maPage"><style>{styles}</style><div className="maShell">
     <header className="maTop"><div><span>RPG EXCELLENCE · AUTHORISED USER</span><h1>Welcome, {person.first_name}</h1><p>{context.organization.name} · {person.position || "Company user"}</p></div><form action="/auth/signout" method="post"><button>Sign out</button></form></header>

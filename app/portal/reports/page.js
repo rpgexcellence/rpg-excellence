@@ -31,13 +31,13 @@ function formatDate(value) {
 }
 
 export default async function ReportsPage() {
-  const { user, organization, switchedCompany } = await requireReportWorkspace();
-  const supabase = switchedCompany ? createAdminClient() : await createClient();
+  const { user, organization, companyReports } = await requireReportWorkspace();
+  const supabase = companyReports ? createAdminClient() : await createClient();
   const records = supabase.from("assessments")
     .select("*")
     .eq("status", "completed");
   if (organization) records.eq("organization_id", organization.id);
-  if (!switchedCompany) records.eq("owner_id", user.id);
+  if (!companyReports) records.eq("owner_id", user.id);
 
   // --------------------------------------------------
   // LOAD COMPLETED ASSESSMENTS
@@ -612,7 +612,7 @@ export default async function ReportsPage() {
                         flexWrap: "wrap",
                       }}
                     >
-                      {!switchedCompany && <Link
+                      {!companyReports && <Link
                         href={`/portal/assessments/${report.id}/summary`}
                         style={{
                           padding:
@@ -637,7 +637,7 @@ export default async function ReportsPage() {
                       </Link>}
 
                       <a
-                        href={switchedCompany ? `/portal/reports/${report.id}/pdf` : `/portal/assessments/${report.id}/report`}
+                        href={companyReports ? `/portal/reports/${report.id}/pdf` : `/portal/assessments/${report.id}/report`}
                         style={{
                           padding:
                             "10px 14px",
