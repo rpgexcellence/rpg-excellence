@@ -4,7 +4,7 @@ import ControlledDeviceDrafts from "../../../../../components/ControlledDeviceDr
 import { DocumentRecordPanel, DocumentRecordTabButton, DocumentRecordTabs, RecordIcon } from "../../../../../components/DocumentRecordTabs";
 import SecurityIncidentForm from "../../../../../components/SecurityIncidentForm";
 import SecurityIncidentTimeline from "../../../../../components/SecurityIncidentTimeline";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireSecurityIncidentAccess } from "../../../../../lib/security-incident-workspace";
 import { incidentLabel, loadSecurityIncidentOptions } from "../../../../../lib/ismsSecurityIncidents";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import s from "../../../documents/documents.module.css";
@@ -55,11 +55,12 @@ export default async function SecurityIncidentPage({ params, searchParams }) {
   const { id } = await params;
   const query = await searchParams;
   const href = REGISTER + "/" + encodeURIComponent(id);
-  const { organization, level, user } = await requireOrganizationAccess("information_security", "view", href);
+  const access = await requireSecurityIncidentAccess("view", href);
+  const { organization, level, user } = access;
   const admin = createAdminClient();
   const [{ data: incident, error }, options, { data: documentLinks }, { data: evidence }, { data: timelineEvents, error: timelineError }] = await Promise.all([
     admin.from("isms_security_incidents").select("*").eq("id", id).eq("organization_id", organization.id).maybeSingle(),
-    loadSecurityIncidentOptions(organization),
+    loadSecurityIncidentOptions(access),
     admin.from("isms_security_incident_documents").select("controlled_document_id").eq("incident_id", id).eq("organization_id", organization.id),
     admin.from("isms_security_incident_evidence").select("id,evidence_type,description,original_file_name,file_size_bytes,created_at")
       .eq("incident_id", id).eq("organization_id", organization.id).order("created_at", { ascending: false }),

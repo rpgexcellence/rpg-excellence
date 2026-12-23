@@ -137,25 +137,25 @@ export default function SecurityIncidentForm({
     </div></section>
 
     {(status === "awaiting_verification" || status === "closed") && <section className="sifGate"><header><small>5 · INDEPENDENT VERIFICATION AND CLOSURE GATE</small><h2>Verify effectiveness before closure</h2><p>The assigned users must record their own decisions. Selecting their names does not constitute verification or approval.</p></header><div className="sifGrid">
-      <label><span>Independent verification decision *</span><select name="verification_result" defaultValue={incident?.verification_result || "pending"}><option value="pending">Pending — no decision recorded</option><option value="effective">Effective — recovery verified</option><option value="not_effective">Not effective — further action required</option></select><small>Only the assigned Independent Verifier may record this decision. A Not effective decision returns the incident to Action required.</small></label>
+      <label><span>Independent verification decision *</span><select name="verification_result" disabled={!options.canReview} defaultValue={incident?.verification_result || "pending"}><option value="pending">Pending — no decision recorded</option><option value="effective">Effective — recovery verified</option><option value="not_effective">Not effective — further action required</option></select><small>Only the assigned Independent Verifier may record this decision. A Not effective decision returns the incident to Action required.</small></label>
       <label><span>Verification record</span><input value={(() => {
             if (incident?.verified_at) {
               return "Recorded " + new Date(incident.verified_at).toLocaleString() + "";
             }
             return "Not yet recorded";
           })()} readOnly /></label>
-      <Area name="verification_summary" label="Verification evidence and conclusion" value={incident?.verification_summary} placeholder="State what was independently checked, the evidence sampled and why recovery is or is not effective." />
-      <label className="sifCheck sifWide"><input type="checkbox" name="closure_approval_confirmed" value="true" defaultChecked={Boolean(incident?.closure_approved_at)} /><span><b>Approve controlled closure</b><small>Only the assigned Closure Approver may confirm this after effective independent verification. The signed-in user and timestamp are recorded.</small></span></label>
-      <Area name="closure_approval_comment" label="Closure approval rationale" value={incident?.closure_approval_comment} placeholder="Confirm that recovery, reporting, evidence, actions and lessons learned are adequate for controlled closure." />
+      {options.canReview && <Area name="verification_summary" label="Verification evidence and conclusion" value={incident?.verification_summary} placeholder="State what was independently checked, the evidence sampled and why recovery is or is not effective." />}
+      <label className="sifCheck sifWide"><input type="checkbox" name="closure_approval_confirmed" disabled={!options.canApprove} value="true" defaultChecked={Boolean(incident?.closure_approved_at)} /><span><b>Approve controlled closure</b><small>Only the assigned Closure Approver may confirm this after effective independent verification. The signed-in user and timestamp are recorded.</small></span></label>
+      {options.canApprove && !incident?.closure_approved_at && <Area name="closure_approval_comment" label="Closure approval rationale" value={incident?.closure_approval_comment} placeholder="Confirm that recovery, reporting, evidence, actions and lessons learned are adequate for controlled closure." />}
       {incident?.closure_approved_at && <div className="sifRecorded sifWide"><strong>Closure approval recorded</strong><span>{new Date(incident.closure_approved_at).toLocaleString()}</span></div>}
     </div></section>}
 
     <section><header><small>6 · INTERCONNECTED ASSURANCE</small><h2>Link controlled records</h2><p>An incident does not automatically become a nonconformity. Link records after the appropriate decision.</p></header><div className="sifGrid">
-      <LinkSelect name="linked_finding_id" label="Finding or nonconformity" items={options.findings} value={incident?.linked_finding_id} render={x => "" + x.finding_reference + " \xB7 " + x.title + ""} />
-      <LinkSelect name="linked_rca_case_id" label="CAPA-8D case" items={options.cases} value={incident?.linked_rca_case_id} render={x => "" + (x.case_reference || "CAPA") + " \xB7 " + x.title + ""} />
-      <LinkSelect name="linked_moc_id" label="Management of Change" items={options.changes} value={incident?.linked_moc_id} render={x => "" + x.moc_reference + " \xB7 " + x.title + ""} />
-      <LinkSelect name="linked_bcp_incident_id" label="Related BCP response — optional" items={options.bcpIncidents} value={incident?.linked_bcp_incident_id} render={x => "" + x.title + " \xB7 v" + (x.version || 1) + ""} />
-      <div className="sifDoc sifWide"><span>Controlled documents</span><div className="sifSearch"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search document number or title" /><select value="" onChange={e => add(e.target.value)}><option value="">Select a matching document</option>{available.map(document => <option value={document.id} key={document.id}>{document.document_number} · {document.title} · Rev {document.revision}</option>)}</select></div><div className="sifSelected">{(() => {
+      {options.linkAccess?.findings !== false && <LinkSelect name="linked_finding_id" label="Finding or nonconformity" items={options.findings} value={incident?.linked_finding_id} render={x => "" + x.finding_reference + " \xB7 " + x.title + ""} />}
+      {options.linkAccess?.cases !== false && <LinkSelect name="linked_rca_case_id" label="CAPA-8D case" items={options.cases} value={incident?.linked_rca_case_id} render={x => "" + (x.case_reference || "CAPA") + " \xB7 " + x.title + ""} />}
+      {options.linkAccess?.changes !== false && <LinkSelect name="linked_moc_id" label="Management of Change" items={options.changes} value={incident?.linked_moc_id} render={x => "" + x.moc_reference + " \xB7 " + x.title + ""} />}
+      {options.linkAccess?.bcpIncidents !== false && <LinkSelect name="linked_bcp_incident_id" label="Related BCP response — optional" items={options.bcpIncidents} value={incident?.linked_bcp_incident_id} render={x => "" + x.title + " \xB7 v" + (x.version || 1) + ""} />}
+      {options.linkAccess?.documents !== false && <div className="sifDoc sifWide"><span>Controlled documents</span><div className="sifSearch"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search document number or title" /><select value="" onChange={e => add(e.target.value)}><option value="">Select a matching document</option>{available.map(document => <option value={document.id} key={document.id}>{document.document_number} · {document.title} · Rev {document.revision}</option>)}</select></div><div className="sifSelected">{(() => {
               if (selected.length) {
                 return selected.map(id => {
                   const document = options.documents.find(item => item.id === id);
@@ -168,7 +168,7 @@ export default function SecurityIncidentForm({
                 });
               }
               return <small>No controlled document linked. Add RPG-SEC-PRO-003 as the governing procedure.</small>;
-            })()}</div></div>
+            })()}</div></div>}
     </div></section>
 
     <section><header><small>7 · OBJECTIVE EVIDENCE</small><h2>Add evidence</h2><p>Do not upload passwords, recovery codes, complete API keys or private keys.</p></header><div className="sifGrid"><label><span>Evidence type</span><select name="evidence_type" defaultValue="other">{EVIDENCE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label><label><span>Evidence file</span><input type="file" name="evidence_file" accept=".pdf,.txt,.csv,.json,.jpg,.jpeg,.png,.webp,.docx" /></label><label className="sifWide"><span>Evidence description</span><input name="evidence_description" placeholder="Source, date, relevance and any access restriction" /></label></div></section>
