@@ -65,7 +65,7 @@ test('ordinary H&S access and the original workspace retain the existing plan ch
 
 test('signed-out users still go to login', async () => {
   const { calls, layout } = layoutFor(root, { signedIn: false, secondary: true });
-  await assert.rejects(layout({ children: 'protected data' }), /portal\/login/);
+  await assert.rejects(layout({ children: 'protected data' }), { message: '/portal/login?next=' + encodeURIComponent(root) });
   assert.deepEqual(calls, []);
 });
 

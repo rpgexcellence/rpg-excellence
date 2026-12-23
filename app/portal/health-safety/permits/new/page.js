@@ -2,7 +2,7 @@ import {notFound} from "next/navigation";
 import Link from "next/link";
 import PermitToWorkForm from "../../../../../components/PermitToWorkForm";
 import { requirePlanAccess } from "../../../../../lib/plan-access";
-import {requireOrganizationAccess} from "../../../../../lib/organization-access";
+import { requireRiskModuleAccess } from "../../../../../lib/risk-assessment-workspace";
 import {createAdminClient} from "../../../../../lib/supabase/admin";
 
 import {createPermit} from "./actions";
@@ -13,8 +13,8 @@ export const metadata={title:"New Permit to Work | RPG Excellence"};
 export const dynamic="force-dynamic";
 
 export default async function NewPermitPage({permitId=null}){
-  const access=await requireOrganizationAccess("risk_management","contribute","/portal/health-safety/permits/new"),{user,organization}=access;
-  await requirePlanAccess(user.id,"professional","Permit to Work");
+  const access=await requireRiskModuleAccess("contribute", "/portal/health-safety/permits/new", "professional"),{user,organization}=access;
+  if (!access.switchedCompany) await requirePlanAccess(user.id,"professional","Permit to Work");
   const admin=createAdminClient();
   const [participants,companyOptions]=await Promise.all([loadPermitParticipants(organization),loadPermitCompanyOptions(organization)]);
   const {data:assessments,error:assessmentError}=await admin.from("hs_risk_assessments").select("id,assessment_reference,title").eq("organization_id",organization.id).in("status",["approved","communicated"]).order("updated_at",{ascending:false});

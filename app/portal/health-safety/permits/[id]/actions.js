@@ -33,13 +33,10 @@ async function context(formData){
     );
   }
 
-  await requirePlanAccess(
-    user.id,
-    "professional",
-    "Permit to Work"
-  );
-
   const access=await getPermitAccess(user.id,id);
+  if (access.allowed && !access.switchedCompany) {
+    await requirePlanAccess(user.id, "professional", "Permit to Work");
+  }
 
   if(!access.allowed||!access.permit){
     throw new Error(

@@ -1,4 +1,4 @@
-import { requireOrganizationAccess } from "../../../../lib/organization-access";
+import { requireMocWorkspaceAccess } from "../../../../lib/risk-assessment-workspace";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 import { siteToday } from "../../../../lib/zone-policy.mjs";
 import MocRegister from "./MocRegister";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Management of Change Register | RPG Excellence" };
 
 export default async function MocRegisterPage() {
-  const { organization, level } = await requireOrganizationAccess("risk_management", "view", "/portal/health-safety/moc");
+  const { organization, level } = await requireMocWorkspaceAccess("view", "/portal/health-safety/moc");
   const admin = createAdminClient();
   const [changes, assets] = await Promise.all([
     admin.from("hs_moc_changes")

@@ -14,8 +14,11 @@ const inspectionRoot = "/portal/health-safety/workplace-inspections";
 export default async function HealthSafetyLayout({ children }) {
   const s = await createClient();
   const { data: { user } } = await s.auth.getUser();
-  if (!user) redirect("/portal/login?next=/portal/health-safety");
-  const pathname = (await headers()).get("x-rpg-pathname") || "";
+  const pathname = (await headers()).get("x-rpg-pathname") || "/portal/health-safety";
+  if (!user) {
+    const destination = /^\/portal\/health-safety(?:\/|$)/.test(pathname) ? pathname : "/portal/health-safety";
+    redirect("/portal/login?next=" + encodeURIComponent(destination));
+  }
   if (pathname === inspectionRoot || pathname.startsWith(inspectionRoot + "/")) {
     const selection = await requireSelectedCompanyWorkspace(pathname);
     if (selection?.secondary) {
@@ -34,6 +37,10 @@ export default async function HealthSafetyLayout({ children }) {
       await requireRiskAssessmentAccess("view", pathname);
       return children;
     }
+  }
+  const professionalRiskRoutes = ["/portal/health-safety/permits", "/portal/health-safety/moc"];
+  if (professionalRiskRoutes.some(root => pathname === root || pathname.startsWith(root + "/"))) {
+    if ((await requireSelectedCompanyWorkspace(pathname))?.secondary) return children;
   }
   const personalTrainingRoute = pathname.startsWith(
     "/portal/health-safety/training",

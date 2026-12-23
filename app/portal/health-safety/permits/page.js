@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "../../../../lib/supabase/server";
+import { requireSelectedCompanyWorkspace } from "../../../../lib/company-workspace";
+import { requireRiskModuleAccess } from "../../../../lib/risk-assessment-workspace";
 import { getOrganizationAccess } from "../../../../lib/organization-access";
 import { UUID } from "../../../../lib/zone-policy.mjs";
 import { permitControlEvidence } from "../../../../lib/permitLifecycle";
@@ -52,12 +54,15 @@ export default async function PermitRegisterPage({ searchParams }) {
   if (!user) redirect("/portal/login?next=" + encodeURIComponent(PERMITS_ROOT));
   const token = typeof params?.zone === "string" && UUID.test(params.zone) ? params.zone : "";
   const admin = createAdminClient();
-  const access = token ? await getOrganizationAccess() : null;
+  const selection = await requireSelectedCompanyWorkspace(PERMITS_ROOT);
+  const switched = selection?.secondary ? await requireRiskModuleAccess("view", PERMITS_ROOT, "professional") : null;
+  const access = switched || (token ? await getOrganizationAccess() : null);
   const zone = await publishedZone(admin, access?.organization?.id, token);
   const rejectedZone = Boolean(params?.zone && !zone);
   let result = { data: [] };
   if (!rejectedZone) {
     let query = supabase.from("hs_permits").select(fields).order("created_at", { ascending: false });
+    if (switched) query = query.eq("organization_id", switched.organization.id);
     if (zone) query = query.eq("organization_id", zone.organization_id).eq("administration_location_id", zone.site_id);
     result = await query;
   }
