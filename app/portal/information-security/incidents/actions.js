@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireOrganizationAccess } from "../../../../lib/organization-access";
+import { requireSecurityIncidentAccess } from "../../../../lib/security-incident-workspace";
 import {
   loadSecurityIncidentOptions,
   requireIncidentPerson,
@@ -37,14 +37,12 @@ function selected(options, key, value, label) {
 }
 
 async function persistSecurityIncident(formData) {
-  const access = await requireOrganizationAccess(
-    "information_security",
-    "contribute",
+  const access = await requireSecurityIncidentAccess("contribute",
     "/portal/information-security/incidents",
   );
   const { user, organization } = access;
   const admin = createAdminClient();
-  const options = await loadSecurityIncidentOptions(organization);
+  const options = await loadSecurityIncidentOptions(access);
 
   const id = text(formData, "id", 80);
   const title = text(formData, "title", 220);
@@ -88,16 +86,31 @@ async function persistSecurityIncident(formData) {
   }
 
   const verificationResult = text(formData,"verification_result",30) || existing?.verification_result || "pending";
-  const verificationSummary = text(formData,"verification_summary",8000);
+  const verificationSummary = options.canReview && actor.id === existing?.verifier_person_id && formData.has("verification_summary")
+    ? text(formData,"verification_summary",8000) : existing?.verification_summary || null;
   const closureApprovalConfirmed = checked(formData,"closure_approval_confirmed");
-  const closureApprovalComment = text(formData,"closure_approval_comment",8000);
+  const closureApprovalComment = options.canApprove && actor.id === existing?.closure_approved_by_person_id &&
+    !existing?.closure_approved_at && formData.has("closure_approval_comment")
+    ? text(formData,"closure_approval_comment",8000) : existing?.closure_approval_comment || null;
   if (!VERIFICATION_RESULTS.has(verificationResult)) throw new Error("Select a valid verification decision.");
 
   const previousVerificationResult = existing?.verification_result || "pending";
   const verificationChanged = verificationResult !== previousVerificationResult;
   const verificationRecordedNow = verificationChanged && verificationResult !== "pending";
+  if (existing?.closure_approved_at && verificationChanged) {
+    throw new Error("Verification cannot be changed after closure approval.");
+  }
+  if (existing?.status === "closed" && requestedStatus !== "closed" && !options.canApprove) {
+    throw new Error("Approval permission is required to reopen a security incident.");
+  }
 
-  if (verificationRecordedNow && actor.id !== verifier?.id) {
+  if (existing?.verified_at && verifier?.id !== existing.verifier_person_id) {
+    throw new Error("The recorded verifier cannot be changed after verification.");
+  }
+  if (existing?.closure_approved_at && closureApprover?.id !== existing.closure_approved_by_person_id) {
+    throw new Error("The recorded closure approver cannot be changed after approving closure.");
+  }
+  if (verificationChanged && (!options.canReview || actor.id !== verifier?.id || actor.id !== existing?.verifier_person_id)) {
     throw new Error("Only the assigned Independent Verifier can record the verification decision.");
   }
   if (verificationResult !== "pending" && !verificationSummary) {
@@ -105,12 +118,11 @@ async function persistSecurityIncident(formData) {
   }
 
   const effectiveVerificationRecorded = Boolean(
-    (existing?.verification_result === "effective" && existing?.verified_at) ||
-    (verificationRecordedNow && verificationResult === "effective"),
+    verificationResult === "effective" && (existing?.verified_at || verificationRecordedNow),
   );
 
   const closureApprovedNow = closureApprovalConfirmed && !existing?.closure_approved_at;
-  if (closureApprovedNow && actor.id !== closureApprover?.id) {
+  if (closureApprovedNow && (!options.canApprove || actor.id !== closureApprover?.id || actor.id !== existing?.closure_approved_by_person_id)) {
     throw new Error("Only the assigned Closure Approver can approve closure.");
   }
   if (closureApprovedNow && !effectiveVerificationRecorded) {
@@ -121,6 +133,9 @@ async function persistSecurityIncident(formData) {
   }
 
   const closureApprovalRecorded = Boolean(existing?.closure_approved_at || closureApprovedNow);
+  if (requestedStatus === "closed" && existing?.status !== "closed" && !options.canApprove) {
+    throw new Error("Approval permission is required to close a security incident.");
+  }
   if (requestedStatus === "closed" && (
     !verifier ||
     !closureApprover ||
@@ -133,10 +148,10 @@ async function persistSecurityIncident(formData) {
 
   const status = verificationResult === "not_effective" ? "action_required" : requestedStatus;
   const site = resolveIncidentSite(options.sites, text(formData,"administration_location_id",100));
-  const linkedFinding = selected(options,"findings",text(formData,"linked_finding_id",80),"Finding");
-  const linkedCase = selected(options,"cases",text(formData,"linked_rca_case_id",80),"CAPA-8D case");
-  const linkedMoc = selected(options,"changes",text(formData,"linked_moc_id",80),"Management of Change record");
-  const linkedBcp = selected(options,"bcpIncidents",text(formData,"linked_bcp_incident_id",80),"BCP incident-management assessment");
+  const linkedFinding = options.linkAccess.findings && selected(options,"findings",text(formData,"linked_finding_id",80),"Finding");
+  const linkedCase = options.linkAccess.cases && selected(options,"cases",text(formData,"linked_rca_case_id",80),"CAPA-8D case");
+  const linkedMoc = options.linkAccess.changes && selected(options,"changes",text(formData,"linked_moc_id",80),"Management of Change record");
+  const linkedBcp = options.linkAccess.bcpIncidents && selected(options,"bcpIncidents",text(formData,"linked_bcp_incident_id",80),"BCP incident-management assessment");
 
   const payload = {
     organization_id: organization.id,
@@ -162,8 +177,8 @@ async function persistSecurityIncident(formData) {
     verifier_person_id: verifier?.id || null,
     verification_result: verificationResult,
     verification_summary: verificationSummary,
-    verified_at: verificationRecordedNow ? new Date().toISOString() : existing?.verified_at || null,
-    verified_by_user_id: verificationRecordedNow ? user.id : existing?.verified_by_user_id || null,
+    verified_at: verificationChanged ? (verificationRecordedNow ? new Date().toISOString() : null) : existing?.verified_at || null,
+    verified_by_user_id: verificationChanged ? (verificationRecordedNow ? user.id : null) : existing?.verified_by_user_id || null,
     personal_data_involved: checked(formData,"personal_data_involved"),
     notification_assessment: text(formData,"notification_assessment",5000),
     ico_notification_required: optionalBoolean(formData,"ico_notification_required"),
@@ -176,10 +191,10 @@ async function persistSecurityIncident(formData) {
     recovery_summary: text(formData,"recovery_summary",8000),
     root_cause_summary: text(formData,"root_cause_summary",8000),
     lessons_learned: text(formData,"lessons_learned",8000),
-    linked_finding_id: linkedFinding?.id || null,
-    linked_rca_case_id: linkedCase?.id || null,
-    linked_moc_id: linkedMoc?.id || null,
-    linked_bcp_incident_id: linkedBcp?.id || null,
+    linked_finding_id: options.linkAccess.findings ? linkedFinding?.id || null : existing?.linked_finding_id || null,
+    linked_rca_case_id: options.linkAccess.cases ? linkedCase?.id || null : existing?.linked_rca_case_id || null,
+    linked_moc_id: options.linkAccess.changes ? linkedMoc?.id || null : existing?.linked_moc_id || null,
+    linked_bcp_incident_id: options.linkAccess.bcpIncidents ? linkedBcp?.id || null : existing?.linked_bcp_incident_id || null,
     target_recovery_date: text(formData,"target_recovery_date",20),
     closed_at: status === "closed" ? existing?.closed_at || new Date().toISOString() : null,
     closure_approved_by_person_id: closureApprover?.id || null,
@@ -193,7 +208,7 @@ async function persistSecurityIncident(formData) {
   let incident;
   if (id) {
     const { data, error } = await admin.from("isms_security_incidents").update(payload)
-      .eq("id",id).eq("organization_id",organization.id).select("id,incident_reference").single();
+      .eq("id",id).eq("organization_id",organization.id).eq("updated_at", existing.updated_at).select("id,incident_reference").single();
     if (error || !data) throw new Error(error?.message || "The security incident could not be updated.");
     incident = data;
   } else {
@@ -205,18 +220,20 @@ async function persistSecurityIncident(formData) {
     incident = data;
   }
 
-  const documentIds = [...new Set(formData.getAll("controlled_document_ids").map(String).filter(Boolean))];
-  const validDocuments = options.documents.filter((document) => documentIds.includes(document.id));
-  await admin.from("isms_security_incident_documents").delete().eq("incident_id",incident.id).eq("organization_id",organization.id);
-  if (validDocuments.length) {
-    const { error } = await admin.from("isms_security_incident_documents").insert(validDocuments.map((document) => ({
-      organization_id: organization.id,
-      incident_id: incident.id,
-      controlled_document_id: document.id,
-      link_purpose: document.document_number === "RPG-SEC-PRO-003" ? "governing_procedure" : "evidence",
-      created_by_user_id: user.id,
-    })));
-    if (error) throw new Error(error.message);
+  if (options.linkAccess.documents) {
+    const documentIds = [...new Set(formData.getAll("controlled_document_ids").map(String).filter(Boolean))];
+    const validDocuments = options.documents.filter((document) => documentIds.includes(document.id));
+    await admin.from("isms_security_incident_documents").delete().eq("incident_id",incident.id).eq("organization_id",organization.id);
+    if (validDocuments.length) {
+      const { error } = await admin.from("isms_security_incident_documents").insert(validDocuments.map((document) => ({
+        organization_id: organization.id,
+        incident_id: incident.id,
+        controlled_document_id: document.id,
+        link_purpose: document.document_number === "RPG-SEC-PRO-003" ? "governing_procedure" : "evidence",
+        created_by_user_id: user.id,
+      })));
+      if (error) throw new Error(error.message);
+    }
   }
 
   const evidence = formData.get("evidence_file");
@@ -239,7 +256,10 @@ async function persistSecurityIncident(formData) {
       file_size_bytes: evidence.size,
       uploaded_by_user_id: user.id,
     });
-    if (recordError) throw new Error(recordError.message);
+    if (recordError) {
+      await admin.storage.from("isms-security-incident-evidence").remove([storagePath]);
+      throw new Error(recordError.message);
+    }
   }
 
   revalidatePath("/portal/information-security");

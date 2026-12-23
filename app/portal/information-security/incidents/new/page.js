@@ -2,7 +2,7 @@
 import ControlledDeviceDrafts from "../../../../../components/ControlledDeviceDrafts";
 import Link from "next/link";
 import SecurityIncidentForm from "../../../../../components/SecurityIncidentForm";
-import { requireOrganizationAccess } from "../../../../../lib/organization-access";
+import { requireSecurityIncidentAccess } from "../../../../../lib/security-incident-workspace";
 import { loadSecurityIncidentOptions } from "../../../../../lib/ismsSecurityIncidents";
 import { saveSecurityIncident } from "../actions";
 export const dynamic = "force-dynamic";
@@ -10,11 +10,12 @@ export const metadata = {
   "title": "Report Security Incident | RPG Excellence"
 };
 export default async function NewSecurityIncidentPage() {
+  const access = await requireSecurityIncidentAccess("contribute", "/portal/information-security/incidents/new");
   const {
     organization,
     user
-  } = await requireOrganizationAccess("information_security", "contribute", "/portal/information-security/incidents/new");
-  const options = await loadSecurityIncidentOptions(organization);
+  } = access;
+  const options = await loadSecurityIncidentOptions(access);
   const procedure = options.documents.find(document => document.document_number === "RPG-SEC-PRO-003");
   return <ControlledDeviceDrafts userId={user.id} organizationId={organization.id} recordKey={'security-incident:new'} label="Security incident" baseline={{
     "options": options,

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireOrganizationAccess } from "../../../../../../lib/organization-access";
+import { requireSecurityIncidentAccess } from "../../../../../../lib/security-incident-workspace";
 import { incidentLabel, loadSecurityIncidentOptions } from "../../../../../../lib/ismsSecurityIncidents";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
 
@@ -26,15 +26,14 @@ function Field({label,children,wide=false,id}) {
 
 export default async function SecurityIncidentReportPage({params}) {
   const { id } = await params;
-  const { organization } = await requireOrganizationAccess(
-    "information_security",
-    "view",
+  const access = await requireSecurityIncidentAccess("view",
     `/portal/information-security/incidents/${id}/report`,
   );
+  const { organization } = access;
   const admin = createAdminClient();
   const [{data:incident,error},options,{data:evidence=[]},{data:documentLinks=[]}]=await Promise.all([
     admin.from("isms_security_incidents").select("*").eq("id",id).eq("organization_id",organization.id).maybeSingle(),
-    loadSecurityIncidentOptions(organization),
+    loadSecurityIncidentOptions(access),
     admin.from("isms_security_incident_evidence").select("id,evidence_type,description,original_file_name,file_size_bytes,created_at").eq("incident_id",id).eq("organization_id",organization.id).order("created_at"),
     admin.from("isms_security_incident_documents").select("controlled_document_id,link_purpose,created_at").eq("incident_id",id).eq("organization_id",organization.id).order("created_at"),
   ]);

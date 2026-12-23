@@ -1,4 +1,4 @@
-import { requireOrganizationAccess } from "../../../../lib/organization-access";
+import { requireSecurityIncidentAccess } from "../../../../lib/security-incident-workspace";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 import { siteToday } from "../../../../lib/zone-policy.mjs";
 import { incidentPersonName } from "../../../../lib/ismsSecurityIncidents";
@@ -18,7 +18,7 @@ async function allRows(query) {
 }
 
 export default async function SecurityIncidentRegisterPage() {
-  const { organization, level } = await requireOrganizationAccess("information_security","view","/portal/information-security/incidents");
+  const { organization, level } = await requireSecurityIncidentAccess("view","/portal/information-security/incidents");
   const admin = createAdminClient();
   const [records, people] = await Promise.all([
     allRows(admin.from("isms_security_incidents")

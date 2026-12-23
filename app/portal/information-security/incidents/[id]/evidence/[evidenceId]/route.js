@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireOrganizationAccess } from "../../../../../../../lib/organization-access";
+import { requireSecurityIncidentAccess } from "../../../../../../../lib/security-incident-workspace";
 import { createAdminClient } from "../../../../../../../lib/supabase/admin";
 
 const safeDownloadName = (value) =>
@@ -9,14 +9,11 @@ const safeDownloadName = (value) =>
     .slice(0, 180) || "security-incident-evidence";
 
 export async function GET(request, { params }) {
+  const { id, evidenceId } = await params;
+  const destination = "/portal/information-security/incidents/" +
+    encodeURIComponent(id) + "/evidence/" + encodeURIComponent(evidenceId);
+  const { organization } = await requireSecurityIncidentAccess("view", destination);
   try {
-    const { id, evidenceId } = await params;
-    const { organization } = await requireOrganizationAccess(
-      "information_security",
-      "view",
-      `/portal/information-security/incidents/${id}`,
-    );
-
     const admin = createAdminClient();
     const { data: evidence, error } = await admin
       .from("isms_security_incident_evidence")
@@ -49,6 +46,9 @@ export async function GET(request, { params }) {
       );
     }
 
+    if (!evidence.storage_path?.startsWith(organization.id + "/" + id + "/")) {
+      return NextResponse.json({ error: "Evidence record not found." }, { status: 404 });
+    }
     const { data: file, error: downloadError } = await admin.storage
       .from("isms-security-incident-evidence")
       .download(evidence.storage_path);

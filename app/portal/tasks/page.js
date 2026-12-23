@@ -298,7 +298,7 @@ export default async function TasksPage({ searchParams }) {
   const portalAccess = switchedCompany ? await getSwitchedPortalAccess(access) : await getPortalAccess(access.user);
   const enabledSources = allowedTaskSources(portalAccess);
 
-  const companySources = ["incident", "maintenance", "inspection", "rca", "risk", "moc"];
+  const companySources = ["incident", "maintenance", "inspection", "rca", "risk", "moc", "security_incident"];
   const admin = !switchedCompany || companySources.some(source => enabledSources.has(source))
     ? createAdminClient() : null;
   const [peopleResult, sources, permits] = await Promise.all([
