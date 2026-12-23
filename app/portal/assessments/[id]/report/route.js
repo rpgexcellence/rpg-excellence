@@ -2,6 +2,9 @@ import {
   ISO17025_CLAUSE_TITLES,
   getAssessmentClauses,
 } from "../../../../../lib/iso17025";
+import { requireReportWorkspace } from "../../../../../lib/report-workspace";
+import { requireSelectedCompanyWorkspace } from "../../../../../lib/company-workspace";
+import { UUID } from "../../../../../lib/zone-policy.mjs";
 import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -125,21 +128,29 @@ function wrapText(text, maxLength = 82) {
 }
 export async function GET(request, { params }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (!UUID.test(id)) return new Response("Assessment not found", { status: 404 });
+  const portfolioRoute = new URL(request.url).pathname === "/portal/reports/" + id + "/pdf";
+  const destination = portfolioRoute ? "/portal/reports/" + id + "/pdf" : "/portal/assessments/" + id + "/report";
+  const access = portfolioRoute ? await requireReportWorkspace(destination) : null;
+  const sessionClient = await createClient();
+  const { data: { user } } = await sessionClient.auth.getUser();
   if (!user) {
     return new Response("Unauthorized", {
       status: 401,
     });
   }
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
+  const selected = portfolioRoute ? null : await requireSelectedCompanyWorkspace(destination);
+  const organization = access?.organization || selected?.access?.organization;
+  const companyReport = Boolean(access?.switchedCompany);
+  if (selected?.secondary || (portfolioRoute && !companyReport)) {
+    return new Response("Assessment not found", { status: 404 });
+  }
+  const supabase = companyReport ? createAdminClient() : sessionClient;
+  const record = supabase.from("assessments").select("*").eq("id", id);
+  if (organization) record.eq("organization_id", organization.id);
+  if (companyReport) record.eq("status", "completed");
+  else record.eq("owner_id", user.id);
+  const { data: assessment, error: assessmentError } = await record.single();
   if (assessmentError || !assessment) {
     return new Response("Assessment not found", {
       status: 404,
@@ -167,7 +178,7 @@ export async function GET(request, { params }) {
       .from("assessment_answers")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", assessment.owner_id)
       .in("clause", questionNumbers);
     if (answersError) {
       return new Response("Unable to load assessment answers", {
@@ -248,7 +259,7 @@ export async function GET(request, { params }) {
       .from("assessment_findings")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", assessment.owner_id)
       .neq("finding_type", "conformity")
       .order("created_at", {
         ascending: true,
@@ -265,7 +276,7 @@ export async function GET(request, { params }) {
         .from("corrective_actions")
         .select("*")
         .eq("assessment_id", assessment.id)
-        .eq("owner_id", user.id)
+        .eq("owner_id", assessment.owner_id)
         .in("finding_id", findingIds);
       if (correctiveError) {
         return new Response("Unable to load corrective actions", {
@@ -278,7 +289,7 @@ export async function GET(request, { params }) {
       .from("management_action_plan")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", assessment.owner_id);
     if (managementError) {
       return new Response("Unable to load management action plan", {
         status: 500,
@@ -289,7 +300,7 @@ export async function GET(request, { params }) {
       .from("assessment_evidence_samples")
       .select("id, question_number, evidence_confidence, exception_gap, finding_id")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", assessment.owner_id);
     if (evidenceError) {
       return new Response("Unable to load evidence samples", {
         status: 500,
@@ -302,7 +313,7 @@ export async function GET(request, { params }) {
         "dimension_key, dimension_name, readiness_rating, evidence_confidence, management_concern, management_action, action_owner, target_date",
       )
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", assessment.owner_id)
       .order("display_order", {
         ascending: true,
       });
