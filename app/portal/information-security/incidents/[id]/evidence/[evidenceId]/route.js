@@ -9,12 +9,11 @@ const safeDownloadName = (value) =>
     .slice(0, 180) || "security-incident-evidence";
 
 export async function GET(request, { params }) {
+  const { id, evidenceId } = await params;
+  const destination = "/portal/information-security/incidents/" +
+    encodeURIComponent(id) + "/evidence/" + encodeURIComponent(evidenceId);
+  const { organization } = await requireSecurityIncidentAccess("view", destination);
   try {
-    const { id, evidenceId } = await params;
-    const { organization } = await requireSecurityIncidentAccess("view",
-      `/portal/information-security/incidents/${id}`,
-    );
-
     const admin = createAdminClient();
     const { data: evidence, error } = await admin
       .from("isms_security_incident_evidence")
