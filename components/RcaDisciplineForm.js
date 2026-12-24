@@ -2,7 +2,7 @@
 
 import { saveCapaStageState } from "../app/portal/rca/[id]/capa/actions";
 import { gateFields } from "../lib/rca-workflow.mjs";
-import { useActionState, startTransition } from "react";
+import { useActionState, useState, startTransition } from "react";
 import {
   manageStandaloneRca,
   saveDiscipline,
@@ -22,6 +22,52 @@ export default function RcaDisciplineForm({ actionName, children, discipline = n
     {actionName === "saveDiscipline" && <GateFields discipline={discipline} data={gateData} profile={profile} people={people} detectedAt={detectedAt} />}
     {children}
   </ConnectedForm>;
+}
+
+export function CapaEffectivenessFields({ initial, closureSummary, caseClosed, prompt }) {
+  const [narrative, setNarrative] = useState(initial.narrative || "");
+  const [decision, setDecision] = useState(initial.decision || initial.review_data?.draft_decision || "");
+  const [summary, setSummary] = useState(closureSummary ?? initial.review_data?.closure_summary ?? null);
+  return <>
+    <label className="capaDetailField capaDetailWide">
+      Controlled record
+      <textarea name="narrative" required rows={4} value={narrative} onChange={event => setNarrative(event.target.value)} placeholder={prompt}/>
+    </label>
+    <label className="capaDetailField">
+      Objective evidence / reference
+      <input name="evidence_reference" required defaultValue={initial.evidence_reference || ""}/>
+    </label>
+    <label className="capaDetailField">
+      Due or review date
+      <input name="due_date" type="date" defaultValue={initial.due_date || ""}/>
+    </label>
+    <label className="capaDetailField capaDetailWide">
+      Effectiveness decision
+      <select name="decision" required value={decision} onChange={event => setDecision(event.target.value)}>
+        <option value="">Select decision</option>
+        <option value="effective">Effective — criteria met</option>
+        <option value="ineffective">Ineffective — return to corrective action</option>
+      </select>
+    </label>
+    <label className="capaDetailField capaDetailWide">
+      Verification method
+      <textarea name="review_method" rows={3} required defaultValue={initial.review_data?.method || ""}/>
+    </label>
+    <label className="capaDetailField capaDetailWide">
+      Completed monitoring period and sample
+      <textarea name="monitoring_period" rows={3} required defaultValue={initial.review_data?.monitoring_period || ""}/>
+    </label>
+    {decision === "effective" && <label className="capaDetailField capaDetailWide">
+      Closure summary
+      <textarea name="closure_summary" rows={4} required value={summary ?? narrative} onChange={event => setSummary(event.target.value)}/>
+    </label>}
+    {!caseClosed && <div className="capaDetailActions capaDetailWide">
+      <button className="capaDetailBtn capaDetailSecondary" name="intent" value="save" formNoValidate>Save draft</button>
+      <button className="capaDetailBtn" name="intent" value="complete">
+        {decision === "effective" ? "Verify and close" : "Record effectiveness decision"}
+      </button>
+    </div>}
+  </>;
 }
 
 function ConnectedForm({ action, children, className }) {
