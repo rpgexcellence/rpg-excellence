@@ -83,9 +83,9 @@ function progressingDescription(standard) {
 export default async function CertificationReadinessPage({ params }) {
   const { id } = await params;
   const assessmentAccess = await requireAssessmentOrganizationAccess(id);
-  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = assessmentAccess;
   const CLAUSE_NUMBERS = getAssessmentClauses(assessment.standard);
-  const { data: questionsData, error: questionsError } = await supabase
+  const { data: questionsData, error: questionsError } = await referenceClient
     .from("assessment_questions")
     .select("*")
     .eq("standard", assessment.standard)
@@ -111,7 +111,7 @@ export default async function CertificationReadinessPage({ params }) {
     }
     answers = data ?? [];
   }
-  const { data: scoringProfile, error: scoringProfileError } = await supabase
+  const { data: scoringProfile, error: scoringProfileError } = await referenceClient
     .from("scoring_profiles")
     .select("id, profile_name, version_label")
     .eq("standard", assessment.standard)
@@ -126,7 +126,7 @@ export default async function CertificationReadinessPage({ params }) {
   }
   let weights = {};
   if (scoringProfile) {
-    const { data: clauseWeights, error: clauseWeightsError } = await supabase
+    const { data: clauseWeights, error: clauseWeightsError } = await referenceClient
       .from("scoring_profile_clauses")
       .select("clause, weight")
       .eq("scoring_profile_id", scoringProfile.id);

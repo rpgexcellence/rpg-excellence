@@ -225,9 +225,9 @@ export async function saveAssessmentAnswers(formData) {
     throw new Error("Missing assessment ID");
   }
 
-  const { assessment, client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
   const admin = createAdminClient();
-  const { data: questions, error: questionsError } = await supabase
+  const { data: questions, error: questionsError } = await referenceClient
     .from("assessment_questions")
     .select(
       "\n        question_number,\n        clause,\n        question,\n        requirement_summary\n      ",

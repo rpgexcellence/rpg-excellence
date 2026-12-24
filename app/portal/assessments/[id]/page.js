@@ -63,7 +63,7 @@ export default async function AssessmentPage({ params, searchParams }) {
     ? resolvedSearchParams.clause[0]
     : resolvedSearchParams?.clause;
   const assessmentAccess = await requireAssessmentOrganizationAccess(id);
-  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = assessmentAccess;
   const access = await getWorkspaceAssessmentAccessState(assessmentAccess);
   const admin = createAdminClient();
   if (assessment.workspace_type === "soa_only") {
@@ -80,7 +80,7 @@ export default async function AssessmentPage({ params, searchParams }) {
       : null;
 
   // Load all questions
-  const { data: allQuestions, error: allQuestionsError } = await supabase
+  const { data: allQuestions, error: allQuestionsError } = await referenceClient
     .from("assessment_questions")
     .select("*")
     .eq("standard", assessment.standard)
@@ -96,7 +96,7 @@ export default async function AssessmentPage({ params, searchParams }) {
   );
   let annexGuidance = [];
   if (assessment.standard === "ISO 9001:2026") {
-    const { data } = await supabase
+    const { data } = await referenceClient
       .from("assessment_annex_guidance")
       .select("reference,title,guidance,scored")
       .eq("standard", assessment.standard)
@@ -165,7 +165,7 @@ export default async function AssessmentPage({ params, searchParams }) {
   }
 
   // Load active scoring profile
-  const { data: scoringProfile, error: scoringProfileError } = await supabase
+  const { data: scoringProfile, error: scoringProfileError } = await referenceClient
     .from("scoring_profiles")
     .select("id, profile_name, version_label")
     .eq("standard", assessment.standard)
@@ -180,7 +180,7 @@ export default async function AssessmentPage({ params, searchParams }) {
   }
   let weights = {};
   if (scoringProfile) {
-    const { data: clauseWeights, error: clauseWeightsError } = await supabase
+    const { data: clauseWeights, error: clauseWeightsError } = await referenceClient
       .from("scoring_profile_clauses")
       .select("clause, weight")
       .eq("scoring_profile_id", scoringProfile.id);

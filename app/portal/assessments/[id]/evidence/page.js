@@ -86,11 +86,11 @@ export default async function EvidenceSamplingPage({
   const { id } = await params;
 
   const assessmentAccess = await requireAssessmentOrganizationAccess(id);
-  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = assessmentAccess;
   const {
     data: questionsData,
     error: questionsError,
-  } = await supabase
+  } = await referenceClient
     .from("assessment_questions")
     .select(
       "question_number, clause, question"

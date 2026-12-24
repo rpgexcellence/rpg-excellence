@@ -1,3 +1,4 @@
+import { createClient } from "../../../../../lib/supabase/server";
 import {
   ISO17025_CLAUSE_TITLES,
   getAssessmentClauses,
@@ -145,8 +146,9 @@ export async function GET(request, { params }) {
     if (access.allowed) ({ assessment, client: supabase } = access);
   }
   if (!assessment) return new Response("Assessment not found", { status: 404 });
+  const referenceClient = await createClient();
   const CLAUSE_NUMBERS = getAssessmentClauses(assessment.standard);
-  const { data: questions, error: questionsError } = await supabase
+  const { data: questions, error: questionsError } = await referenceClient
     .from("assessment_questions")
     .select("*")
     .eq("standard", assessment.standard)
@@ -176,7 +178,7 @@ export async function GET(request, { params }) {
     }
     answers = data ?? [];
   }
-  const { data: scoringProfile, error: scoringProfileError } = await supabase
+  const { data: scoringProfile, error: scoringProfileError } = await referenceClient
     .from("scoring_profiles")
     .select("id, profile_name, version_label")
     .eq("standard", assessment.standard)
@@ -193,7 +195,7 @@ export async function GET(request, { params }) {
   }
   let weights = {};
   if (scoringProfile) {
-    const { data: clauseWeights, error: clauseWeightsError } = await supabase
+    const { data: clauseWeights, error: clauseWeightsError } = await referenceClient
       .from("scoring_profile_clauses")
       .select("clause, weight")
       .eq("scoring_profile_id", scoringProfile.id);

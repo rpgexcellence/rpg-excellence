@@ -32,7 +32,8 @@ function formatDate(value) {
 
 export default async function ReportsPage() {
   const { user, organization, companyReports } = await requireReportWorkspace();
-  const supabase = companyReports ? createAdminClient() : await createClient();
+  const referenceClient = await createClient();
+  const supabase = companyReports ? createAdminClient() : referenceClient;
   const records = supabase.from("assessments")
     .select("*")
     .eq("status", "completed");
@@ -67,7 +68,7 @@ export default async function ReportsPage() {
     const {
       data: questions,
       error: questionsError,
-    } = await supabase
+    } = await referenceClient
       .from("assessment_questions")
       .select(
         "question_number, clause"
@@ -133,7 +134,7 @@ export default async function ReportsPage() {
     const {
       data: scoringProfile,
       error: scoringProfileError,
-    } = await supabase
+    } = await referenceClient
       .from("scoring_profiles")
       .select("id")
       .eq(
@@ -160,7 +161,7 @@ export default async function ReportsPage() {
         data: clauseWeights,
         error:
           clauseWeightsError,
-      } = await supabase
+      } = await referenceClient
         .from(
           "scoring_profile_clauses"
         )

@@ -54,7 +54,7 @@ function cleanText(value) {
 }
 
 async function buildPayload({
-  supabase,
+  referenceClient,
   assessmentId,
   userId,
   formData,
@@ -72,7 +72,7 @@ async function buildPayload({
     const {
       data: question,
       error,
-    } = await supabase
+    } = await referenceClient
       .from(
         "assessment_questions"
       )
@@ -288,11 +288,11 @@ export async function createEvidenceSample(
     );
   }
 
-  const { client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
+  const { client: supabase, referenceClient, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const payload =
     await buildPayload({
-      supabase,
+      referenceClient,
       assessmentId,
       userId: recordOwnerId,
       formData,
@@ -350,11 +350,11 @@ export async function updateEvidenceSample(
     );
   }
 
-  const { client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
+  const { client: supabase, referenceClient, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const payload =
     await buildPayload({
-      supabase,
+      referenceClient,
       assessmentId,
       userId: recordOwnerId,
       formData,
@@ -566,7 +566,7 @@ export async function raiseFindingFromEvidenceSample(
     );
   }
 
-  const { assessment, client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const {
     data: sample,
@@ -614,7 +614,7 @@ export async function raiseFindingFromEvidenceSample(
     const {
       data: question,
       error: questionError,
-    } = await supabase
+    } = await referenceClient
       .from(
         "assessment_questions"
       )

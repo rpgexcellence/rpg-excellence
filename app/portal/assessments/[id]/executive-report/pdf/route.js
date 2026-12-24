@@ -15,10 +15,10 @@ export async function GET(_request,{params}){
   const access = await getAssessmentOrganizationAccess(id);
   if (!access.user) return new Response("Unauthorised", { status: 401 });
   if (!access.allowed) return new Response("Assessment not found", { status: 404 });
-  const { assessment, client: supabase, recordOwnerId } = access;
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = access;
   const admin = createAdminClient();
   const [qR,aR,fR,rR]=await Promise.all([
-    supabase.from("assessment_questions").select("question_number,clause,question,requirement_summary").eq("standard",assessment.standard).eq("active",true).order("display_order"),
+    referenceClient.from("assessment_questions").select("question_number,clause,question,requirement_summary").eq("standard",assessment.standard).eq("active",true).order("display_order"),
     supabase.from("assessment_answers").select("*").eq("assessment_id",id).eq("owner_id",recordOwnerId),
     admin.from("assessment_findings").select("*").eq("assessment_id",id).eq("owner_id",recordOwnerId).neq("finding_type","conformity").order("created_at"),
     admin.from("assessment_executive_reports").select("*").eq("assessment_id",id).eq("owner_id",recordOwnerId).maybeSingle(),

@@ -64,12 +64,12 @@ export default async function AssessmentExecutiveReportPage({ params, searchPara
   const { id } = await params,
     query = await searchParams;
   const assessmentAccess = await requireAssessmentOrganizationAccess(id);
-  const { assessment, client: supabase, recordOwnerId, user } = assessmentAccess;
+  const { assessment, client: supabase, referenceClient, recordOwnerId, user } = assessmentAccess;
   const access = await getWorkspaceAssessmentAccessState(assessmentAccess);
   const admin = createAdminClient();
   const [{ data: questions }, { data: answers }, { data: findings }, { data: report }] =
     await Promise.all([
-      supabase
+      referenceClient
         .from("assessment_questions")
         .select("question_number,clause")
         .eq("standard", assessment.standard)

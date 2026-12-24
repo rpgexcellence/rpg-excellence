@@ -72,14 +72,14 @@ function managementReadinessLabel(score, completed) {
 export default async function AssessmentSummaryPage({ params }) {
   const { id } = await params;
   const assessmentAccess = await requireAssessmentOrganizationAccess(id);
-  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
+  const { assessment, client: supabase, referenceClient, recordOwnerId } = assessmentAccess;
   const CLAUSE_NUMBERS = getAssessmentClauses(assessment.standard);
 
   // --------------------------------------------------
   // LOAD QUESTION BANK
   // --------------------------------------------------
 
-  const { data: questions, error: questionsError } = await supabase
+  const { data: questions, error: questionsError } = await referenceClient
     .from("assessment_questions")
     .select("*")
     .eq("standard", assessment.standard)
@@ -115,7 +115,7 @@ export default async function AssessmentSummaryPage({ params }) {
   // LOAD ACTIVE SCORING PROFILE
   // --------------------------------------------------
 
-  const { data: scoringProfile, error: scoringProfileError } = await supabase
+  const { data: scoringProfile, error: scoringProfileError } = await referenceClient
     .from("scoring_profiles")
     .select("id, profile_name, version_label")
     .eq("standard", assessment.standard)
@@ -135,7 +135,7 @@ export default async function AssessmentSummaryPage({ params }) {
 
   let weights = {};
   if (scoringProfile) {
-    const { data: clauseWeights, error: clauseWeightsError } = await supabase
+    const { data: clauseWeights, error: clauseWeightsError } = await referenceClient
       .from("scoring_profile_clauses")
       .select("clause, weight")
       .eq("scoring_profile_id", scoringProfile.id);
