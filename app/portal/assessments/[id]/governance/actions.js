@@ -2,13 +2,13 @@
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import {createAdminClient} from "../../../../../lib/supabase/admin";
-import {requireAssessmentOrganizationAccess} from "../../../../../lib/assessment-organization-access";
+import {requireWorkspaceAssessmentWrite} from "../../../../../lib/assessment-organization-access";
 import {loadAssessmentPeople,requirePerson} from "../../../../../lib/assessment-people";
 
 const text=(fd,key)=>String(fd.get(key)||"").trim();
 export async function saveAssessmentGovernance(formData){
  const assessmentId=text(formData,"assessment_id");
- const access=await requireAssessmentOrganizationAccess(assessmentId,"admin");
+ const access=await requireWorkspaceAssessmentWrite(assessmentId,"admin");
  const people=await loadAssessmentPeople(access.assessment.organization_id);
  const owner=requirePerson(people,text(formData,"assessment_owner_person_id"),"Assessment owner",{level:"contribute",functions:["assessment_owner"]});
  const lead=requirePerson(people,text(formData,"lead_assessor_person_id"),"Lead assessor",{level:"contribute",functions:["lead_assessor","auditor"]});

@@ -1,7 +1,6 @@
+import { requireAssessmentOrganizationAccess } from "../../../../../lib/assessment-organization-access";
 import { getAssessmentClauses } from "../../../../../lib/iso17025";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import {
   calculateSimpleOverallScore,
@@ -83,22 +82,8 @@ function progressingDescription(standard) {
 }
 export default async function CertificationReadinessPage({ params }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-  if (assessmentError || !assessment) {
-    redirect("/portal");
-  }
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
   const CLAUSE_NUMBERS = getAssessmentClauses(assessment.standard);
   const { data: questionsData, error: questionsError } = await supabase
     .from("assessment_questions")
@@ -119,7 +104,7 @@ export default async function CertificationReadinessPage({ params }) {
       .from("assessment_answers")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .in("clause", questionNumbers);
     if (error) {
       throw new Error(error.message);
@@ -166,7 +151,7 @@ export default async function CertificationReadinessPage({ params }) {
     .from("assessment_findings")
     .select("*")
     .eq("assessment_id", assessment.id)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .neq("finding_type", "conformity");
   if (findingsError) {
     throw new Error(findingsError.message);
@@ -190,7 +175,7 @@ export default async function CertificationReadinessPage({ params }) {
       .from("corrective_actions")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .in("finding_id", findingIds);
     if (error) {
       throw new Error(error.message);
@@ -201,7 +186,7 @@ export default async function CertificationReadinessPage({ params }) {
     .from("management_action_plan")
     .select("*")
     .eq("assessment_id", assessment.id)
-    .eq("owner_id", user.id);
+    .eq("owner_id", recordOwnerId);
   if (managementError) {
     throw new Error(managementError.message);
   }
@@ -227,7 +212,7 @@ export default async function CertificationReadinessPage({ params }) {
       .from("management_readiness")
       .select("dimension_key, readiness_rating, evidence_confidence")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .order("display_order", {
         ascending: true,
       });

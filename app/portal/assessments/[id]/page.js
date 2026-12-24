@@ -1,3 +1,5 @@
+import { requireAssessmentOrganizationAccess, getWorkspaceAssessmentAccessState } from "../../../../lib/assessment-organization-access";
+import { redirect } from "next/navigation";
 import {
   ISO17025_CLAUSE_TITLES,
   ISO17025_ANNEXES,
@@ -5,8 +7,6 @@ import {
   getAssessmentClauses,
 } from "../../../../lib/iso17025";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../lib/supabase/admin";
 import { saveAssessmentAnswers } from "./actions";
 import FindingConclusionFields from "./FindingConclusionFields";
@@ -62,25 +62,10 @@ export default async function AssessmentPage({ params, searchParams }) {
   const requestedClause = Array.isArray(resolvedSearchParams?.clause)
     ? resolvedSearchParams.clause[0]
     : resolvedSearchParams?.clause;
-  const supabase = await createClient();
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
+  const access = await getWorkspaceAssessmentAccessState(assessmentAccess);
   const admin = createAdminClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
-
-  // Load assessment
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-  if (assessmentError || !assessment) {
-    redirect("/portal");
-  }
   if (assessment.workspace_type === "soa_only") {
     redirect("/portal/assessments/" + assessment.id + "/soa");
   }
@@ -129,7 +114,7 @@ export default async function AssessmentPage({ params, searchParams }) {
       .from("assessment_findings")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .order("created_at", {
         ascending: true,
       });
@@ -143,7 +128,7 @@ export default async function AssessmentPage({ params, searchParams }) {
         .from("corrective_actions")
         .select("*")
         .eq("assessment_id", assessment.id)
-        .eq("owner_id", user.id)
+        .eq("owner_id", recordOwnerId)
         .in("finding_id", findingIds)
         .order("created_at", {
           ascending: true,
@@ -171,7 +156,7 @@ export default async function AssessmentPage({ params, searchParams }) {
       .from("assessment_answers")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .in("clause", allQuestionNumbers);
     if (error) {
       throw new Error(error.message);
@@ -882,6 +867,7 @@ export default async function AssessmentPage({ params, searchParams }) {
 
         {/* Assessment form */}
         <form action={saveAssessmentAnswers}>
+          <fieldset disabled={!access.canEditAssessment} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
           <input type="hidden" name="assessment_id" value={assessment.id} />
 
           <input type="hidden" name="current_clause" value={clause} />
@@ -1657,6 +1643,7 @@ export default async function AssessmentPage({ params, searchParams }) {
               </div>
             </div>
           </section>
+          </fieldset>
         </form>
       </div>
     </main>

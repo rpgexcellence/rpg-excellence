@@ -1,9 +1,7 @@
+import { requireAssessmentOrganizationAccess, getWorkspaceAssessmentAccessState } from "../../../../../lib/assessment-organization-access";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { getAssessmentAccessState } from "../../../../../lib/assessment-access";
 import {
   atLeast,
   authorised,
@@ -118,36 +116,8 @@ export default async function FindingsPage({
 }) {
   const { id } = await params;
 
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/portal/login");
-  }
-
-  const {
-    data: assessment,
-    error: assessmentError,
-  } = await supabase
-    .from("assessments")
-    .select(
-      "id, standard, status, organization_id, created_at"
-    )
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-
-  if (
-    assessmentError ||
-    !assessment
-  ) {
-    redirect("/portal");
-  }
-
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, recordOwnerId } = assessmentAccess;
   const admin =
     createAdminClient();
 
@@ -159,10 +129,7 @@ export default async function FindingsPage({
     (person) => atLeast(person, "capa_8d", "review") && authorised(person, "effectiveness_verifier")
   );
 
-  const accessState = await getAssessmentAccessState(
-    user.id,
-    assessment.id
-  );
+  const accessState = await getWorkspaceAssessmentAccessState(assessmentAccess);
 
   const {
     data: findingsData,
@@ -176,7 +143,7 @@ export default async function FindingsPage({
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     )
     .order("created_at", {
       ascending: true,
@@ -215,7 +182,7 @@ export default async function FindingsPage({
       )
       .eq(
         "owner_id",
-        user.id
+        recordOwnerId
       )
       .in(
         "finding_id",
@@ -1190,7 +1157,7 @@ export default async function FindingsPage({
                             />
 
                             <button
-                              type="submit"
+                              type="submit" disabled={!accessState.canManageRemediation}
                               style={{
                                 justifySelf:
                                   "start",
@@ -1286,7 +1253,7 @@ export default async function FindingsPage({
                           </select>
 
                           <button
-                            type="submit"
+                            type="submit" disabled={!accessState.canManageRemediation}
                             style={{
                               padding:
                                 "10px 14px",

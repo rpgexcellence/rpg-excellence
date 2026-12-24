@@ -1,7 +1,6 @@
+import { requireAssessmentOrganizationAccess } from "../../../../../lib/assessment-organization-access";
 import { ISO17025_DIMENSIONS } from "../../../../../lib/iso17025";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
 import { saveManagementReadiness } from "./actions";
 const ISO_14001_DIMENSIONS = [
   {
@@ -397,28 +396,14 @@ function getReadinessDescription(standard) {
 }
 export default async function ManagementReadinessPage({ params }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("id, standard, status")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-  if (assessmentError || !assessment) {
-    redirect("/portal");
-  }
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
   const dimensions = getDimensions(assessment.standard);
   const { data: readinessData, error: readinessError } = await supabase
     .from("management_readiness")
     .select("*")
     .eq("assessment_id", assessment.id)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .order("display_order", {
       ascending: true,
     });

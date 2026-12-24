@@ -1,7 +1,6 @@
+import { requireAssessmentOrganizationAccess } from "../../../../../lib/assessment-organization-access";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { atLeast, authorised, loadAssessmentPeople } from "../../../../../lib/assessment-people";
 
@@ -41,30 +40,8 @@ export default async function ManagementActionPlanPage({
 }) {
   const { id } = await params;
 
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/portal/login");
-  }
-
-  const {
-    data: assessment,
-    error: assessmentError,
-  } = await supabase
-    .from("assessments")
-    .select("id, standard, status, organization_id")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-
-  if (assessmentError || !assessment) {
-    redirect("/portal");
-  }
-
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
   const admin = createAdminClient();
   const people = await loadAssessmentPeople(assessment.organization_id);
   const actionOwners = people.filter(
@@ -81,7 +58,7 @@ export default async function ManagementActionPlanPage({
     .from("assessment_findings")
     .select("*")
     .eq("assessment_id", id)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .neq("finding_type", "conformity")
     .order("created_at", {
       ascending: true,
@@ -116,7 +93,7 @@ export default async function ManagementActionPlanPage({
       )
       .eq(
         "owner_id",
-        user.id
+        recordOwnerId
       )
       .in(
         "finding_id",
@@ -157,7 +134,7 @@ export default async function ManagementActionPlanPage({
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     );
 
   if (planError) {
@@ -178,7 +155,7 @@ export default async function ManagementActionPlanPage({
       "dimension_key, dimension_name, display_order, readiness_rating, evidence_confidence, management_concern, management_action, action_owner, target_date"
     )
     .eq("assessment_id", id)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .order("display_order", {
       ascending: true,
     });

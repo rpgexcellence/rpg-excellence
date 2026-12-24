@@ -1,7 +1,6 @@
+import { requireAssessmentOrganizationAccess } from "../../../../../lib/assessment-organization-access";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import {
   createEvidenceSample,
@@ -86,36 +85,8 @@ export default async function EvidenceSamplingPage({
 }) {
   const { id } = await params;
 
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/portal/login");
-  }
-
-  const {
-    data: assessment,
-    error: assessmentError,
-  } = await supabase
-    .from("assessments")
-    .select(
-      "id, standard, status"
-    )
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-
-  if (
-    assessmentError ||
-    !assessment
-  ) {
-    redirect("/portal");
-  }
-
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
   const {
     data: questionsData,
     error: questionsError,
@@ -159,7 +130,7 @@ export default async function EvidenceSamplingPage({
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     )
     .order("created_at", {
       ascending: false,
@@ -191,7 +162,7 @@ export default async function EvidenceSamplingPage({
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     )
     .neq(
       "finding_type",

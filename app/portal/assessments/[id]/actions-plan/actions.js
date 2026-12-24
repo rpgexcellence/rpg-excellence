@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { requireAssessmentWriteAccess } from "../../../../../lib/assessment-access";
+import { requireWorkspaceAssessmentWrite } from "../../../../../lib/assessment-organization-access";
 import { loadAssessmentPeople, requirePerson } from "../../../../../lib/assessment-people";
 
 const PRIORITIES = [
@@ -57,16 +56,6 @@ function progressFor(status) {
 export async function updateManagementAction(
   formData
 ) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/portal/login");
-  }
-
   const assessmentId =
     formData.get("assessment_id");
 
@@ -97,23 +86,7 @@ export async function updateManagementAction(
     );
   }
 
-  const {
-    data: assessment,
-    error: assessmentError,
-  } = await supabase
-    .from("assessments")
-    .select("id, standard, organization_id")
-    .eq("id", assessmentId)
-    .eq("owner_id", user.id)
-    .single();
-
-  if (assessmentError || !assessment) {
-    throw new Error(
-      "Assessment not found."
-    );
-  }
-
-  await requireAssessmentWriteAccess(user.id, assessmentId);
+  const { assessment, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId, status === "closed" ? "approve" : "contribute");
 
   const admin = createAdminClient();
   const people = await loadAssessmentPeople(assessment.organization_id);
@@ -153,7 +126,7 @@ export async function updateManagementAction(
     )
     .eq("id", findingId)
     .eq("assessment_id", assessmentId)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .single();
 
   if (
@@ -179,7 +152,7 @@ export async function updateManagementAction(
 
   const payload = {
     assessment_id: assessmentId,
-    owner_id: user.id,
+    owner_id: recordOwnerId,
     standard: assessment.standard,
     priority,
     action_title: actionTitle,
@@ -214,7 +187,7 @@ export async function updateManagementAction(
     .select("id")
     .eq("assessment_id", assessmentId)
     .eq("related_finding_id", findingId)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .limit(1)
     .maybeSingle();
 
@@ -227,7 +200,7 @@ export async function updateManagementAction(
       .from("management_action_plan")
       .update(payload)
       .eq("id", existing.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
 
     if (error) {
       throw new Error(error.message);
@@ -264,7 +237,7 @@ export async function updateManagementAction(
       })
       .eq("id", findingId)
       .eq("assessment_id", assessmentId)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
 
     if (syncError) {
       throw new Error(syncError.message);

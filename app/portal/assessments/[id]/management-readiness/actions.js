@@ -3,8 +3,7 @@
 import { ISO17025_DIMENSIONS } from "../../../../../lib/iso17025";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
-import { requireAssessmentWriteAccess } from "../../../../../lib/assessment-access";
+import { requireWorkspaceAssessmentWrite } from "../../../../../lib/assessment-organization-access";
 const ISO_14001_DIMENSIONS = [
   {
     key: "leadership",
@@ -273,27 +272,11 @@ function getDimensions(standard) {
   }
 }
 export async function saveManagementReadiness(formData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
   const assessmentId = formData.get("assessment_id");
   if (typeof assessmentId !== "string" || assessmentId.trim() === "") {
     throw new Error("Missing assessment ID.");
   }
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("id, standard")
-    .eq("id", assessmentId)
-    .eq("owner_id", user.id)
-    .single();
-  if (assessmentError || !assessment) {
-    throw new Error("Assessment not found.");
-  }
-  await requireAssessmentWriteAccess(user.id, assessmentId);
+  const { assessment, client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
   const dimensions = getDimensions(assessment.standard);
   const rows = [];
   for (const dimension of dimensions) {
@@ -307,7 +290,7 @@ export async function saveManagementReadiness(formData) {
     }
     rows.push({
       assessment_id: assessmentId,
-      owner_id: user.id,
+      owner_id: recordOwnerId,
       dimension_key: dimension.key,
       dimension_name: dimension.name,
       display_order: dimension.order,

@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { requireAssessmentWriteAccess } from "../../../../../lib/assessment-access";
+import { requireWorkspaceAssessmentWrite } from "../../../../../lib/assessment-organization-access";
 import { calculateProgress, calculateSimpleOverallScore } from "../scoring";
 const clean = (value) =>
   typeof value === "string" && value.trim() ? value.trim() : null;
@@ -31,29 +30,11 @@ const systemName = (standard) =>
     "ISO/IEC 17024:2026": "certification-of-persons management system",
     "ISO 22301:2019": "business continuity management system",
   })[standard] || "management system";
-async function context(formData) {
+async function context(formData, minimumLevel = "contribute") {
   const assessmentId = clean(formData.get("assessment_id"));
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/portal/login");
   if (!assessmentId) throw new Error("Missing assessment ID.");
-  await requireAssessmentWriteAccess(user.id, assessmentId);
-  const { data: assessment } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("id", assessmentId)
-    .eq("owner_id", user.id)
-    .single();
-  if (!assessment) throw new Error("Assessment not found.");
-  return {
-    assessmentId,
-    assessment,
-    user,
-    supabase,
-    admin: createAdminClient(),
-  };
+  const { assessment, recordOwnerId, user, client: supabase } = await requireWorkspaceAssessmentWrite(assessmentId, minimumLevel);
+  return { assessmentId, assessment, recordOwnerId, user, supabase, admin: createAdminClient() };
 }
 async function upsertReport(admin, assessmentId, userId, values) {
   const { error } = await admin.from("assessment_executive_reports").upsert(
@@ -70,10 +51,11 @@ async function upsertReport(admin, assessmentId, userId, values) {
   if (error) throw new Error(error.message);
 }
 export async function saveAssessmentExecutiveReport(formData) {
-  const { assessmentId, user, admin } = await context(formData);
   const reportStatus = clean(formData.get("report_status")) || "draft";
   if (!statuses.includes(reportStatus))
     throw new Error("Select a valid report status.");
+  const minimumLevel = ["approved", "issued"].includes(reportStatus) ? "approve" : "contribute";
+  const { assessmentId, recordOwnerId, admin } = await context(formData, minimumLevel);
   const executiveSummary = clean(formData.get("executive_summary"));
   const overallConclusion = clean(formData.get("overall_conclusion"));
   if (
@@ -84,7 +66,7 @@ export async function saveAssessmentExecutiveReport(formData) {
       "Executive summary, overall conclusion and approver are required before approval or issue.",
     );
   }
-  await upsertReport(admin, assessmentId, user.id, {
+  await upsertReport(admin, assessmentId, recordOwnerId, {
     report_reference: clean(formData.get("report_reference")),
     confidentiality: clean(formData.get("confidentiality")) || "Internal",
     report_status: reportStatus,
@@ -105,7 +87,7 @@ export async function saveAssessmentExecutiveReport(formData) {
   redirect("/portal/assessments/" + assessmentId + "/executive-report?saved=1");
 }
 export async function generateAssessmentExecutiveDraft(formData) {
-  const { assessmentId, assessment, user, supabase, admin } = await context(formData);
+  const { assessmentId, assessment, recordOwnerId, user, supabase, admin } = await context(formData);
   const [
     { data: questions },
     { data: answers },
@@ -121,18 +103,18 @@ export async function generateAssessmentExecutiveDraft(formData) {
       .from("assessment_answers")
       .select("clause,score,notes")
       .eq("assessment_id", assessmentId)
-      .eq("owner_id", user.id),
+      .eq("owner_id", recordOwnerId),
     admin
       .from("assessment_findings")
       .select("finding_type,status,risk_impact,question_number,finding_statement")
       .eq("assessment_id", assessmentId)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .neq("finding_type", "conformity"),
     admin
       .from("assessment_executive_reports")
       .select("*")
       .eq("assessment_id", assessmentId)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .maybeSingle(),
   ]);
   const qs = questions || [],
@@ -207,7 +189,7 @@ export async function generateAssessmentExecutiveDraft(formData) {
         : score !== null && score >= 80
           ? "The assessment indicates potential readiness, subject to closure of remaining findings, confirmation of scope-wide evidence and accountable management review."
           : "Material improvement remains necessary before readiness can be confirmed. Prioritise weak clauses, open findings and evidence gaps through a controlled action plan.";
-  await upsertReport(admin, assessmentId, user.id, {
+  await upsertReport(admin, assessmentId, recordOwnerId, {
     report_reference:
       existing?.report_reference ||
       "GAR-" + assessmentId.replaceAll("-", "").slice(0, 8).toUpperCase() + "-RPT",

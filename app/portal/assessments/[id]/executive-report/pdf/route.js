@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { createClient } from "../../../../../../lib/supabase/server";
+import { getAssessmentOrganizationAccess } from "../../../../../../lib/assessment-organization-access";
 import { createAdminClient } from "../../../../../../lib/supabase/admin";
 import { calculateProgress, calculateSimpleOverallScore } from "../../scoring";
 
@@ -11,14 +11,17 @@ const label=(v)=>clean(v).replaceAll("_"," ").replace(/\b\w/g,x=>x.toUpperCase()
 const maturity=(s)=>s===null?"Not assessed":s<=20?"Initial":s<=40?"Developing":s<=60?"Managed":s<=80?"Controlled":"Optimised";
 
 export async function GET(_request,{params}){
-  const {id}=await params, supabase=await createClient(), admin=createAdminClient();
-  const {data:{user}}=await supabase.auth.getUser(); if(!user)return new Response("Unauthorised",{status:401});
-  const {data:assessment}=await supabase.from("assessments").select("*").eq("id",id).eq("owner_id",user.id).maybeSingle(); if(!assessment)return new Response("Assessment not found",{status:404});
+  const { id } = await params;
+  const access = await getAssessmentOrganizationAccess(id);
+  if (!access.user) return new Response("Unauthorised", { status: 401 });
+  if (!access.allowed) return new Response("Assessment not found", { status: 404 });
+  const { assessment, client: supabase, recordOwnerId } = access;
+  const admin = createAdminClient();
   const [qR,aR,fR,rR]=await Promise.all([
     supabase.from("assessment_questions").select("question_number,clause,question,requirement_summary").eq("standard",assessment.standard).eq("active",true).order("display_order"),
-    supabase.from("assessment_answers").select("*").eq("assessment_id",id).eq("owner_id",user.id),
-    admin.from("assessment_findings").select("*").eq("assessment_id",id).eq("owner_id",user.id).neq("finding_type","conformity").order("created_at"),
-    admin.from("assessment_executive_reports").select("*").eq("assessment_id",id).eq("owner_id",user.id).maybeSingle(),
+    supabase.from("assessment_answers").select("*").eq("assessment_id",id).eq("owner_id",recordOwnerId),
+    admin.from("assessment_findings").select("*").eq("assessment_id",id).eq("owner_id",recordOwnerId).neq("finding_type","conformity").order("created_at"),
+    admin.from("assessment_executive_reports").select("*").eq("assessment_id",id).eq("owner_id",recordOwnerId).maybeSingle(),
   ]); for(const r of [qR,aR,fR,rR])if(r.error)return new Response(r.error.message,{status:500});
   const questions=qR.data||[],answers=aR.data||[],findings=fR.data||[],report=rR.data;
   if(!report)return new Response("Build and save the controlled executive report first",{status:409});

@@ -3,9 +3,8 @@ import {
   getAssessmentClauses,
 } from "../../../../../lib/iso17025";
 import { requireReportWorkspace } from "../../../../../lib/report-workspace";
-import { requireSelectedCompanyWorkspace } from "../../../../../lib/company-workspace";
+import { getAssessmentOrganizationAccess } from "../../../../../lib/assessment-organization-access";
 import { UUID } from "../../../../../lib/zone-policy.mjs";
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import {
@@ -131,31 +130,21 @@ export async function GET(request, { params }) {
   if (!UUID.test(id)) return new Response("Assessment not found", { status: 404 });
   const portfolioRoute = new URL(request.url).pathname === "/portal/reports/" + id + "/pdf";
   const destination = portfolioRoute ? "/portal/reports/" + id + "/pdf" : "/portal/assessments/" + id + "/report";
-  const access = portfolioRoute ? await requireReportWorkspace(destination) : null;
-  const sessionClient = await createClient();
-  const { data: { user } } = await sessionClient.auth.getUser();
-  if (!user) {
-    return new Response("Unauthorized", {
-      status: 401,
-    });
+  let supabase;
+  let assessment;
+  if (portfolioRoute) {
+    const access = await requireReportWorkspace(destination);
+    if (!access.organization) return new Response("Assessment not found", { status: 404 });
+    supabase = createAdminClient();
+    const record = await supabase.from("assessments").select("*").eq("id", id)
+      .eq("organization_id", access.organization.id).eq("status", "completed").maybeSingle();
+    assessment = record.data;
+  } else {
+    const access = await getAssessmentOrganizationAccess(id);
+    if (!access.user) return new Response("Unauthorized", { status: 401 });
+    if (access.allowed) ({ assessment, client: supabase } = access);
   }
-  const selected = portfolioRoute ? null : await requireSelectedCompanyWorkspace(destination);
-  const organization = access?.organization || selected?.access?.organization;
-  const companyReport = Boolean(portfolioRoute && access?.organization);
-  if (selected?.secondary || (portfolioRoute && !companyReport)) {
-    return new Response("Assessment not found", { status: 404 });
-  }
-  const supabase = companyReport ? createAdminClient() : sessionClient;
-  const record = supabase.from("assessments").select("*").eq("id", id);
-  if (organization) record.eq("organization_id", organization.id);
-  if (companyReport) record.eq("status", "completed");
-  else record.eq("owner_id", user.id);
-  const { data: assessment, error: assessmentError } = await record.single();
-  if (assessmentError || !assessment) {
-    return new Response("Assessment not found", {
-      status: 404,
-    });
-  }
+  if (!assessment) return new Response("Assessment not found", { status: 404 });
   const CLAUSE_NUMBERS = getAssessmentClauses(assessment.standard);
   const { data: questions, error: questionsError } = await supabase
     .from("assessment_questions")

@@ -32,27 +32,29 @@ test('reports require the selected company grant without opening the assessment 
   await assert.rejects(guard(), /my-access/);
   const id = '11111111-1111-4111-8111-111111111111';
   assert.equal(workspaceRequestAllowed('/portal/reports/' + id + '/pdf'), true);
-  assert.equal(workspaceRequestAllowed('/portal/assessments/' + id + '/report'), false);
-  assert.equal(workspaceRequestAllowed('/portal/assessments/' + id + '/summary'), false);
+  assert.equal(workspaceRequestAllowed('/portal/assessments/' + id + '/report'), true);
+  assert.equal(workspaceRequestAllowed('/portal/assessments/' + id + '/summary'), true);
 });
 
-test('PDF access rejects a legacy report link in a switched company and loads only its completed records', async () => {
+test('PDF access requires the right workspace grant and keeps the Reports portfolio scoped to its completed records', async () => {
   const source = await readFile(new URL('../app/portal/assessments/[id]/report/route.js', import.meta.url), 'utf8');
   const start = source.indexOf('export async function GET(');
   const body = source.slice(start, source.indexOf('  const CLAUSE_NUMBERS =', start)).replace('export ', '') + '\n}';
   const company = { id: 'selected-company' };
   const id = '11111111-1111-4111-8111-111111111111';
   const filters = [];
-  const make = new Function('UUID','requireReportWorkspace','createClient','createAdminClient','requireSelectedCompanyWorkspace',body + '\nreturn GET;');
+  const make = new Function('UUID','requireReportWorkspace','createAdminClient','getAssessmentOrganizationAccess',body + '\nreturn GET;');
   const get = make({ test: value => value === id },
     async () => ({ organization: company, switchedCompany: true }),
-    async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) } }),
     () => ({ from: table => {
       assert.equal(table,'assessments');
       return { select() { return this; }, eq(key,value) { filters.push([key,value]); return this; },
-        async single() { return { data: null }; } };
+        async maybeSingle() { return { data: null }; } };
     } }),
-    async () => ({ secondary: true, access: { organization: company } }));
+    async requested => {
+      assert.equal(requested, id);
+      return { user: { id: 'member' }, allowed: false };
+    });
   const response = await get({ url: 'https://example.test/portal/reports/' + id + '/pdf' }, { params: { id } });
   assert.equal(response.status, 404);
   assert.deepEqual(filters,[['id',id],['organization_id',company.id],['status','completed']]);
