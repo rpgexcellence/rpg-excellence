@@ -1,5 +1,5 @@
 import { rcaReviewAccess } from "../../../../../lib/rca-review-access";
-import RcaDisciplineForm from "../../../../../components/RcaDisciplineForm";
+import RcaDisciplineForm, { CapaEffectivenessFields } from "../../../../../components/RcaDisciplineForm";
 // VERIFIED_CAPA_PAGE_DRAFT_20261021: explicit conditions and unique draft keys.
 import ControlledDeviceDrafts from "../../../../../components/ControlledDeviceDrafts";
 import Link from "next/link";
@@ -140,7 +140,19 @@ export default async function CapaCasePage({
                     Complete the preceding stage to unlock this controlled record.
                   </div>;
                 }
-                return <RcaDisciplineForm actionName="saveCapaStage" className="capaDetailForm"><fieldset disabled={reviewerView && (row.stage!=="effectiveness_review" || !canReview)} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
+                if (row.stage === "effectiveness_review") {
+                  const performedEarlierStage = stages.some(previous => previous.stage_order < 4 && previous.completed_by === user.id);
+                  return <RcaDisciplineForm actionName="saveCapaStage" className="capaDetailForm">
+                    <fieldset disabled={!canReview || performedEarlierStage} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
+                      <input type="hidden" name="case_id" value={id}/>
+                      <input type="hidden" name="stage" value={row.stage}/>
+                      <input type="hidden" name="expected_updated_at" value={rcaCase.updated_at}/>
+                      <CapaEffectivenessFields key={row.updated_at} initial={row} closureSummary={rcaCase.closure_summary} caseClosed={caseClosed} prompt={meta.prompt}/>
+                    </fieldset>
+                    {!caseClosed && performedEarlierStage && <p className="capaDetailWide">An independent company approver must complete this review.</p>}
+                  </RcaDisciplineForm>;
+                }
+                return <RcaDisciplineForm actionName="saveCapaStage" className="capaDetailForm"><fieldset disabled={reviewerView} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
                     <input type="hidden" name="case_id" value={id} />
                     <input type="hidden" name="stage" value={row.stage} />
                     <label className="capaDetailField capaDetailWide">
@@ -155,23 +167,6 @@ export default async function CapaCasePage({
                       Due or review date
                       <input name="due_date" type="date" defaultValue={row.due_date || ""} />
                     </label>
-                    {row.stage === "effectiveness_review" && <label className="capaDetailField capaDetailWide">
-                        Effectiveness decision
-                        <select name="decision" required defaultValue={row.decision || ""}>
-                          <option value="">Select decision</option>
-                          <option value="effective">
-                            Effective — criteria met; close CAPA
-                          </option>
-                          <option value="ineffective">
-                            Ineffective — return to corrective action
-                          </option>
-                        </select>
-                      </label>}
-                    {row.stage==='effectiveness_review'&&<>
-                      <label className="capaDetailField capaDetailWide">Verification method<textarea name="review_method" rows={3} defaultValue={row.review_data?.method||''}/></label>
-                      <label className="capaDetailField capaDetailWide">Completed monitoring period and sample<textarea name="monitoring_period" rows={3} defaultValue={row.review_data?.monitoring_period||''}/></label>
-                      <p className="capaDetailWide" style={{color:'#60758e',lineHeight:1.6}}>An independent company approver must sign in using their own account and open this case URL. They cannot have completed any preceding CAPA stage.</p>
-                    </>}
                     {!caseClosed && <div className="capaDetailActions capaDetailWide">
                       <button className="capaDetailBtn capaDetailSecondary" name="intent" value="save" formNoValidate>
                         Save draft
