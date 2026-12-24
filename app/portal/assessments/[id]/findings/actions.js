@@ -1,5 +1,8 @@
 "use server";
 
+import { requireCapaCompanyAccess } from "../../../../../lib/capa-workspace";
+import { requireWorkspaceAssessmentWrite } from "../../../../../lib/assessment-organization-access";
+
 import {
   revalidatePath,
 } from "next/cache";
@@ -9,16 +12,9 @@ import {
 } from "next/navigation";
 
 import {
-  createClient,
-} from "../../../../../lib/supabase/server";
-
-import {
   createAdminClient,
 } from "../../../../../lib/supabase/admin";
-import {
-  getAssessmentAccessState,
-  requireAssessmentRemediationAccess,
-} from "../../../../../lib/assessment-access";
+
 import {
   loadAssessmentPeople,
   requirePerson,
@@ -61,43 +57,6 @@ function cleanDate(value) {
   return value.trim();
 }
 
-async function getOwnedAssessment({
-  assessmentId,
-  userId,
-}) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: assessment,
-    error,
-  } = await supabase
-    .from("assessments")
-    .select("id, standard, organization_id, assessment_owner_person_id, effectiveness_verifier_person_id")
-    .eq(
-      "id",
-      assessmentId
-    )
-    .eq(
-      "owner_id",
-      userId
-    )
-    .single();
-
-  if (
-    error ||
-    !assessment
-  ) {
-    throw new Error(
-      "Assessment not found."
-    );
-  }
-
-  await requireAssessmentRemediationAccess(userId, assessmentId);
-
-  return assessment;
-}
-
 function recommendedTreatment(finding) {
   if (
     finding.finding_type === "major_nc" ||
@@ -116,12 +75,6 @@ function recommendedTreatment(finding) {
 }
 
 export async function createAssessmentTreatmentCase(formData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/portal/login");
 
   const assessmentId = cleanText(formData.get("assessment_id"));
   const findingId = cleanText(formData.get("finding_id"));
@@ -136,11 +89,7 @@ export async function createAssessmentTreatmentCase(formData) {
     throw new Error("Select a valid treatment route.");
   }
 
-  const assessment = await getOwnedAssessment({
-    assessmentId,
-    userId: user.id,
-  });
-  const access = await getAssessmentAccessState(user.id, assessmentId);
+  const { assessment, recordOwnerId, user, isOwner, state: access } = await requireWorkspaceAssessmentWrite(assessmentId, "contribute", true);
   const admin = createAdminClient();
 
   const { data: finding, error: findingError } = await admin
@@ -148,7 +97,7 @@ export async function createAssessmentTreatmentCase(formData) {
     .select("id, finding_type, risk_impact, question_number, finding_statement, objective_evidence, requirement_summary, linked_rca_case_id, finding_owner_person_id")
     .eq("id", findingId)
     .eq("assessment_id", assessmentId)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .single();
 
   if (findingError || !finding) {
@@ -161,6 +110,8 @@ export async function createAssessmentTreatmentCase(formData) {
       `The recommended route is ${recommendation === "8d" ? "8D" : recommendation === "capa" ? "CAPA" : "Management Action"}. Record a rationale to use a different route.`
     );
   }
+
+  if (!isOwner && treatmentRoute !== "management_action") await requireCapaCompanyAccess("contribute");
 
   if (finding.linked_rca_case_id && treatmentRoute !== "management_action") {
     redirect(`/portal/rca/${finding.linked_rca_case_id}`);
@@ -176,7 +127,8 @@ export async function createAssessmentTreatmentCase(formData) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", findingId)
-      .eq("owner_id", user.id);
+      .eq("assessment_id", assessmentId)
+      .eq("owner_id", recordOwnerId);
 
     if (error) throw new Error(error.message);
     revalidatePath(`/portal/assessments/${assessmentId}/findings`);
@@ -194,7 +146,7 @@ export async function createAssessmentTreatmentCase(formData) {
   const { data: rcaCase, error: caseError } = await admin
     .from("rca_cases")
     .insert({
-      owner_id: user.id,
+      owner_id: recordOwnerId,
       organization_id: assessment.organization_id,
       assessment_id: assessmentId,
       assessment_finding_id: findingId,
@@ -239,13 +191,14 @@ export async function createAssessmentTreatmentCase(formData) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", findingId)
-    .eq("owner_id", user.id);
+    .eq("assessment_id", assessmentId)
+    .eq("owner_id", recordOwnerId);
 
   if (linkError) throw new Error(linkError.message);
 
   await admin.from("rca_case_events").insert({
     case_id: rcaCase.id,
-    owner_id: user.id,
+    owner_id: recordOwnerId,
     event_type: "assessment_finding_linked",
     discipline: 0,
     summary: `${rcaCase.case_reference} linked to assessment finding ${finding.question_number}`,
@@ -254,6 +207,7 @@ export async function createAssessmentTreatmentCase(formData) {
       finding_id: findingId,
       treatment_route: treatmentRoute,
       recommended_route: recommendation,
+      actor_id: user.id,
     },
   });
 
@@ -265,19 +219,6 @@ export async function createAssessmentTreatmentCase(formData) {
 export async function updateFindingStatus(
   formData
 ) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } =
-    await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(
-      "/portal/login"
-    );
-  }
 
   const assessmentId =
     formData.get(
@@ -310,10 +251,7 @@ export async function updateFindingStatus(
     );
   }
 
-  await getOwnedAssessment({
-    assessmentId,
-    userId: user.id,
-  });
+  const { recordOwnerId, person } = await requireWorkspaceAssessmentWrite(assessmentId, status === "closed" ? "approve" : "contribute", true);
 
   const admin =
     createAdminClient();
@@ -354,7 +292,7 @@ export async function updateFindingStatus(
       )
       .eq(
         "owner_id",
-        user.id
+        recordOwnerId
       )
       .order(
         "created_at",
@@ -417,6 +355,8 @@ export async function updateFindingStatus(
     )
     .update({
       status,
+      closure_approved_by_person_id: status === "closed" ? person?.id ?? null : null,
+      closure_approved_at: status === "closed" ? new Date().toISOString() : null,
       updated_at:
         new Date().toISOString(),
     })
@@ -430,7 +370,7 @@ export async function updateFindingStatus(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     );
 
   if (error) {
@@ -459,19 +399,6 @@ export async function updateFindingStatus(
 export async function updateCorrectiveAction(
   formData
 ) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } =
-    await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(
-      "/portal/login"
-    );
-  }
 
   const assessmentId =
     formData.get(
@@ -504,10 +431,8 @@ export async function updateCorrectiveAction(
     );
   }
 
-  const assessment = await getOwnedAssessment({
-    assessmentId,
-    userId: user.id,
-  });
+  const verification = ["effective", "closed"].includes(status);
+  const { assessment, recordOwnerId, person, isOwner } = await requireWorkspaceAssessmentWrite(assessmentId, verification ? "review" : "contribute", true);
 
   const people = await loadAssessmentPeople(assessment.organization_id);
   const actionOwner = requirePerson(
@@ -552,7 +477,7 @@ export async function updateCorrectiveAction(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     )
     .single();
 
@@ -627,7 +552,7 @@ export async function updateCorrectiveAction(
       findingId,
 
     owner_id:
-      user.id,
+      recordOwnerId,
 
     correction:
       cleanText(
@@ -692,7 +617,7 @@ export async function updateCorrectiveAction(
     .from(
       "corrective_actions"
     )
-    .select("id")
+    .select("id, action_owner_person_id, verifier_person_id")
     .eq(
       "assessment_id",
       assessmentId
@@ -703,7 +628,7 @@ export async function updateCorrectiveAction(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     )
     .order(
       "created_at",
@@ -720,6 +645,12 @@ export async function updateCorrectiveAction(
     );
   }
 
+  if (verification && !isOwner &&
+      (!existing || existing.verifier_person_id !== person.id ||
+       existing.action_owner_person_id !== actionOwner.id)) {
+    throw new Error("Assign an independent verifier to the corrective action before verification.");
+  }
+
   if (existing) {
     const {
       error: updateError,
@@ -734,7 +665,7 @@ export async function updateCorrectiveAction(
       )
       .eq(
         "owner_id",
-        user.id
+        recordOwnerId
       );
 
     if (updateError) {
@@ -818,7 +749,7 @@ export async function updateCorrectiveAction(
       )
       .eq(
         "owner_id",
-        user.id
+        recordOwnerId
       );
 
     if (syncError) {

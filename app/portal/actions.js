@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getGapAssessmentWorkspace } from "../../lib/assessment-organization-access";
+import { allowsGapAssessment } from "../../lib/gap-assessment-permissions.mjs";
 import { createClient } from "../../lib/supabase/server";
 import {
   getUserSubscription,
@@ -52,37 +54,33 @@ export async function createOrganization(formData) {
   redirect("/portal");
 }
 export async function createAssessment(formData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
-
-  // --------------------------------------------------
-  // VERIFY ACTIVE SUBSCRIPTION
-  // --------------------------------------------------
-
-  const subscription = await getUserSubscription(user.id);
-  const subscribed = hasActiveSubscription(subscription);
-
-  // --------------------------------------------------
-  // READ AND VALIDATE FORM VALUES
-  // --------------------------------------------------
+  const access = await getGapAssessmentWorkspace();
+  const { user, organization, selected, level } = access;
+  if (!user) redirect("/portal/login");
 
   const organizationId = formData.get("organization_id");
   const standardRaw = formData.get("standard");
-  if (typeof organizationId !== "string" || organizationId.trim() === "") {
+  if (typeof organizationId !== "string" || !organizationId.trim()) {
     throw new Error("Organisation is required.");
   }
-  if (typeof standardRaw !== "string" || standardRaw.trim() === "") {
-    throw new Error("ISO standard is required.");
-  }
-  const standard = standardRaw.trim();
+  const standard = typeof standardRaw === "string" ? standardRaw.trim() : "";
   if (!AVAILABLE_ASSESSMENT_STANDARDS.includes(standard)) {
     throw new Error("The selected ISO standard is not available.");
   }
+
+  const companyMember = Boolean(organization && organization.owner_id !== user.id);
+  if ((selected || companyMember) &&
+      (organization?.id !== organizationId || !allowsGapAssessment(level, "contribute"))) {
+    throw new Error("You do not have permission to create assessments in this company.");
+  }
+  const ownerId = companyMember ? organization.owner_id : user.id;
+  const subscription = await getUserSubscription(ownerId);
+  const subscribed = hasActiveSubscription(subscription) &&
+    (!companyMember || subscription?.access_source !== "organization_subscription");
+  if (companyMember && !subscribed) {
+    throw new Error("An active company subscription is required to create assessments.");
+  }
+  const supabase = companyMember ? (await import("../../lib/supabase/admin")).createAdminClient() : await createClient();
   const passes = subscribed ? [] : await getAvailableAssessmentPasses(user.id);
   const pass = passes.find((item) => item.standard === standard) ?? null;
   if (!subscribed && !pass)
@@ -94,13 +92,13 @@ export async function createAssessment(formData) {
   // VERIFY ORGANISATION OWNERSHIP
   // --------------------------------------------------
 
-  const { data: organization, error: organizationError } = await supabase
+  const { data: matchedOrganization, error: organizationError } = await supabase
     .from("organizations")
     .select("id")
     .eq("id", organizationId)
-    .eq("owner_id", user.id)
+    .eq("owner_id", ownerId)
     .maybeSingle();
-  if (organizationError || !organization) {
+  if (organizationError || !matchedOrganization) {
     throw new Error("Organisation not found.");
   }
 
@@ -112,7 +110,7 @@ export async function createAssessment(formData) {
     .from("assessments")
     .insert({
       organization_id: organizationId,
-      owner_id: user.id,
+      owner_id: ownerId,
       standard,
       status: "draft",
     })

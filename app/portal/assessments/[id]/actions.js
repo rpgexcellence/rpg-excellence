@@ -1,9 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../lib/supabase/admin";
-import { requireAssessmentWriteAccess } from "../../../../lib/assessment-access";
+import { requireWorkspaceAssessmentWrite } from "../../../../lib/assessment-organization-access";
 const VALID_CLAUSES = ["4", "5", "6", "7", "8", "9", "10"];
 const VALID_FINDING_TYPES = [
   "conformity",
@@ -39,7 +38,7 @@ function cleanDate(value) {
 function getFieldKey(questionNumber) {
   return questionNumber.replaceAll(".", "_").replaceAll("-", "_");
 }
-async function saveFinding({ admin, assessment, user, question, formData }) {
+async function saveFinding({ admin, assessment, recordOwnerId, question, formData }) {
   const fieldKey = getFieldKey(question.question_number);
   const findingTypeRaw = formData.get("finding_type_" + fieldKey);
 
@@ -61,7 +60,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
     .from("assessment_findings")
     .select("id, finding_type, status")
     .eq("assessment_id", assessment.id)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .eq("question_number", question.question_number)
     .order("created_at", {
       ascending: false,
@@ -90,7 +89,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
           updated_at: new Date().toISOString(),
         })
         .eq("id", existingFinding.id)
-        .eq("owner_id", user.id);
+        .eq("owner_id", recordOwnerId);
       if (closeError) {
         throw new Error(closeError.message);
       }
@@ -113,7 +112,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
   }
   const findingPayload = {
     assessment_id: assessment.id,
-    owner_id: user.id,
+    owner_id: recordOwnerId,
     standard: assessment.standard,
     clause: question.clause,
     question_number: question.question_number,
@@ -135,7 +134,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
       .from("assessment_findings")
       .update(findingPayload)
       .eq("id", existingFinding.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
     if (updateError) {
       throw new Error(updateError.message);
     }
@@ -178,7 +177,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
     .select("id")
     .eq("assessment_id", assessment.id)
     .eq("finding_id", findingId)
-    .eq("owner_id", user.id)
+    .eq("owner_id", recordOwnerId)
     .order("created_at", {
       ascending: false,
     })
@@ -190,7 +189,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
   const actionPayload = {
     assessment_id: assessment.id,
     finding_id: findingId,
-    owner_id: user.id,
+    owner_id: recordOwnerId,
     correction,
     containment_action: containmentAction,
     root_cause: rootCause,
@@ -205,7 +204,7 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
       .from("corrective_actions")
       .update(actionPayload)
       .eq("id", existingCorrectiveAction.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
     if (actionUpdateError) {
       throw new Error(actionUpdateError.message);
     }
@@ -219,14 +218,6 @@ async function saveFinding({ admin, assessment, user, question, formData }) {
   }
 }
 export async function saveAssessmentAnswers(formData) {
-  const supabase = await createClient();
-  const admin = createAdminClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
   const assessmentId = formData.get("assessment_id");
   const currentClause = formData.get("current_clause");
   const nextClause = formData.get("next_clause");
@@ -234,19 +225,8 @@ export async function saveAssessmentAnswers(formData) {
     throw new Error("Missing assessment ID");
   }
 
-  // Verify ownership using the
-  // authenticated user session before
-  // any service-role write occurs.
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("id, standard")
-    .eq("id", assessmentId)
-    .eq("owner_id", user.id)
-    .single();
-  if (assessmentError || !assessment) {
-    throw new Error("Assessment not found");
-  }
-  await requireAssessmentWriteAccess(user.id, assessmentId);
+  const { assessment, client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
+  const admin = createAdminClient();
   const { data: questions, error: questionsError } = await supabase
     .from("assessment_questions")
     .select(
@@ -288,7 +268,7 @@ export async function saveAssessmentAnswers(formData) {
     }
     answers.push({
       assessment_id: assessmentId,
-      owner_id: user.id,
+      owner_id: recordOwnerId,
       clause: question.question_number,
       question: question.question,
       score,
@@ -309,7 +289,7 @@ export async function saveAssessmentAnswers(formData) {
       await saveFinding({
         admin,
         assessment,
-        user,
+        recordOwnerId,
         question,
         formData,
       });
@@ -341,7 +321,7 @@ export async function saveAssessmentAnswers(formData) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", assessmentId)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
     if (completionError) {
       throw new Error(completionError.message);
     }

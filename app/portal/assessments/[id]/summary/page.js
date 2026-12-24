@@ -1,9 +1,8 @@
+import { requireAssessmentOrganizationAccess } from "../../../../../lib/assessment-organization-access";
 import {
   ISO17025_CLAUSE_TITLES,
   getAssessmentClauses,
 } from "../../../../../lib/iso17025";
-import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
 import {
   calculateClauseScore,
@@ -72,27 +71,8 @@ function managementReadinessLabel(score, completed) {
 }
 export default async function AssessmentSummaryPage({ params }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect("/portal/login");
-  }
-
-  // --------------------------------------------------
-  // LOAD ASSESSMENT
-  // --------------------------------------------------
-
-  const { data: assessment, error: assessmentError } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-  if (assessmentError || !assessment) {
-    redirect("/portal");
-  }
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId } = assessmentAccess;
   const CLAUSE_NUMBERS = getAssessmentClauses(assessment.standard);
 
   // --------------------------------------------------
@@ -123,7 +103,7 @@ export default async function AssessmentSummaryPage({ params }) {
       .from("assessment_answers")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .in("clause", questionNumbers);
     if (answersError) {
       throw new Error(answersError.message);
@@ -263,7 +243,7 @@ export default async function AssessmentSummaryPage({ params }) {
       .from("assessment_findings")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .neq("finding_type", "conformity")
       .order("created_at", {
         ascending: true,
@@ -278,7 +258,7 @@ export default async function AssessmentSummaryPage({ params }) {
         .from("corrective_actions")
         .select("*")
         .eq("assessment_id", assessment.id)
-        .eq("owner_id", user.id)
+        .eq("owner_id", recordOwnerId)
         .in("finding_id", findingIds);
       if (correctiveError) {
         throw new Error(correctiveError.message);
@@ -289,7 +269,7 @@ export default async function AssessmentSummaryPage({ params }) {
       .from("management_action_plan")
       .select("*")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
     if (managementError) {
       throw new Error(managementError.message);
     }
@@ -298,7 +278,7 @@ export default async function AssessmentSummaryPage({ params }) {
       .from("assessment_evidence_samples")
       .select("id, question_number, evidence_confidence, exception_gap, finding_id")
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id);
+      .eq("owner_id", recordOwnerId);
     if (evidenceSamplesError) {
       throw new Error(evidenceSamplesError.message);
     }
@@ -362,7 +342,7 @@ export default async function AssessmentSummaryPage({ params }) {
         "dimension_key, readiness_rating, evidence_confidence, management_action, target_date",
       )
       .eq("assessment_id", assessment.id)
-      .eq("owner_id", user.id)
+      .eq("owner_id", recordOwnerId)
       .order("display_order", {
         ascending: true,
       });

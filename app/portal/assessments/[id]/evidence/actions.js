@@ -9,13 +9,9 @@ import {
 } from "next/navigation";
 
 import {
-  createClient,
-} from "../../../../../lib/supabase/server";
-
-import {
   createAdminClient,
 } from "../../../../../lib/supabase/admin";
-import { requireAssessmentWriteAccess } from "../../../../../lib/assessment-access";
+import { requireWorkspaceAssessmentWrite } from "../../../../../lib/assessment-organization-access";
 
 const EVIDENCE_TYPES = [
   "Document",
@@ -55,43 +51,6 @@ function cleanText(value) {
   }
 
   return value.trim();
-}
-
-async function getOwnedAssessment({
-  supabase,
-  assessmentId,
-  userId,
-}) {
-  const {
-    data: assessment,
-    error,
-  } = await supabase
-    .from("assessments")
-    .select(
-      "id, standard"
-    )
-    .eq(
-      "id",
-      assessmentId
-    )
-    .eq(
-      "owner_id",
-      userId
-    )
-    .single();
-
-  if (
-    error ||
-    !assessment
-  ) {
-    throw new Error(
-      "Assessment not found."
-    );
-  }
-
-  await requireAssessmentWriteAccess(userId, assessmentId);
-
-  return assessment;
 }
 
 async function buildPayload({
@@ -312,19 +271,6 @@ async function buildPayload({
 export async function createEvidenceSample(
   formData
 ) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } =
-    await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(
-      "/portal/login"
-    );
-  }
 
   const assessmentId =
     formData.get(
@@ -342,17 +288,13 @@ export async function createEvidenceSample(
     );
   }
 
-  await getOwnedAssessment({
-    supabase,
-    assessmentId,
-    userId: user.id,
-  });
+  const { client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const payload =
     await buildPayload({
       supabase,
       assessmentId,
-      userId: user.id,
+      userId: recordOwnerId,
       formData,
     });
 
@@ -382,19 +324,6 @@ export async function createEvidenceSample(
 export async function updateEvidenceSample(
   formData
 ) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } =
-    await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(
-      "/portal/login"
-    );
-  }
 
   const assessmentId =
     formData.get(
@@ -421,17 +350,13 @@ export async function updateEvidenceSample(
     );
   }
 
-  await getOwnedAssessment({
-    supabase,
-    assessmentId,
-    userId: user.id,
-  });
+  const { client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const payload =
     await buildPayload({
       supabase,
       assessmentId,
-      userId: user.id,
+      userId: recordOwnerId,
       formData,
     });
 
@@ -452,7 +377,7 @@ export async function updateEvidenceSample(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     );
 
   if (error) {
@@ -481,19 +406,6 @@ export async function updateEvidenceSample(
 export async function deleteEvidenceSample(
   formData
 ) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } =
-    await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(
-      "/portal/login"
-    );
-  }
 
   const assessmentId =
     formData.get(
@@ -520,11 +432,7 @@ export async function deleteEvidenceSample(
     );
   }
 
-  await getOwnedAssessment({
-    supabase,
-    assessmentId,
-    userId: user.id,
-  });
+  const { client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const {
     error,
@@ -543,7 +451,7 @@ export async function deleteEvidenceSample(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     );
 
   if (error) {
@@ -568,19 +476,6 @@ export async function deleteEvidenceSample(
 export async function raiseFindingFromEvidenceSample(
   formData
 ) {
-  const supabase =
-    await createClient();
-
-  const {
-    data: { user },
-  } =
-    await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(
-      "/portal/login"
-    );
-  }
 
   const assessmentId =
     formData.get(
@@ -671,12 +566,7 @@ export async function raiseFindingFromEvidenceSample(
     );
   }
 
-  const assessment =
-    await getOwnedAssessment({
-      supabase,
-      assessmentId,
-      userId: user.id,
-    });
+  const { assessment, client: supabase, recordOwnerId } = await requireWorkspaceAssessmentWrite(assessmentId);
 
   const {
     data: sample,
@@ -696,7 +586,7 @@ export async function raiseFindingFromEvidenceSample(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     )
     .single();
 
@@ -811,7 +701,7 @@ export async function raiseFindingFromEvidenceSample(
         assessmentId,
 
       owner_id:
-        user.id,
+        recordOwnerId,
 
       standard:
         assessment.standard,
@@ -878,7 +768,7 @@ export async function raiseFindingFromEvidenceSample(
     )
     .eq(
       "owner_id",
-      user.id
+      recordOwnerId
     );
 
   if (linkError) {

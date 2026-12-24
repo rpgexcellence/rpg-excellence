@@ -1,8 +1,6 @@
+import { requireAssessmentOrganizationAccess, getWorkspaceAssessmentAccessState } from "../../../../../lib/assessment-organization-access";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "../../../../../lib/supabase/server";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { getAssessmentAccessState } from "../../../../../lib/assessment-access";
 import { calculateProgress, calculateSimpleOverallScore } from "../scoring";
 import {
   generateAssessmentExecutiveDraft,
@@ -65,21 +63,10 @@ function Metric({ label, value, note, tone = "#071a33" }) {
 export default async function AssessmentExecutiveReportPage({ params, searchParams }) {
   const { id } = await params,
     query = await searchParams;
-  const supabase = await createClient(),
-    admin = createAdminClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user)
-    redirect("/portal/login?next=/portal/assessments/" + id + "/executive-report");
-  const { data: assessment } = await supabase
-    .from("assessments")
-    .select("*")
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .single();
-  if (!assessment) redirect("/portal");
-  const access = await getAssessmentAccessState(user.id, id);
+  const assessmentAccess = await requireAssessmentOrganizationAccess(id);
+  const { assessment, client: supabase, recordOwnerId, user } = assessmentAccess;
+  const access = await getWorkspaceAssessmentAccessState(assessmentAccess);
+  const admin = createAdminClient();
   const [{ data: questions }, { data: answers }, { data: findings }, { data: report }] =
     await Promise.all([
       supabase
@@ -91,20 +78,20 @@ export default async function AssessmentExecutiveReportPage({ params, searchPara
         .from("assessment_answers")
         .select("clause,score")
         .eq("assessment_id", id)
-        .eq("owner_id", user.id),
+        .eq("owner_id", recordOwnerId),
       admin
         .from("assessment_findings")
         .select(
           "finding_type,status,risk_impact,question_number,finding_statement,requirement_summary",
         )
         .eq("assessment_id", id)
-        .eq("owner_id", user.id)
+        .eq("owner_id", recordOwnerId)
         .neq("finding_type", "conformity"),
       admin
         .from("assessment_executive_reports")
         .select("*")
         .eq("assessment_id", id)
-        .eq("owner_id", user.id)
+        .eq("owner_id", recordOwnerId)
         .maybeSingle(),
     ]);
   const progress = calculateProgress(questions || [], answers || []),
