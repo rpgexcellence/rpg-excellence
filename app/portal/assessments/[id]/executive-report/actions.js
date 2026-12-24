@@ -33,8 +33,8 @@ const systemName = (standard) =>
 async function context(formData, minimumLevel = "contribute") {
   const assessmentId = clean(formData.get("assessment_id"));
   if (!assessmentId) throw new Error("Missing assessment ID.");
-  const { assessment, recordOwnerId, user, client: supabase } = await requireWorkspaceAssessmentWrite(assessmentId, minimumLevel);
-  return { assessmentId, assessment, recordOwnerId, user, supabase, admin: createAdminClient() };
+  const { assessment, recordOwnerId, user, client: supabase, referenceClient } = await requireWorkspaceAssessmentWrite(assessmentId, minimumLevel);
+  return { assessmentId, assessment, recordOwnerId, user, supabase, referenceClient, admin: createAdminClient() };
 }
 async function upsertReport(admin, assessmentId, userId, values) {
   const { error } = await admin.from("assessment_executive_reports").upsert(
@@ -87,14 +87,14 @@ export async function saveAssessmentExecutiveReport(formData) {
   redirect("/portal/assessments/" + assessmentId + "/executive-report?saved=1");
 }
 export async function generateAssessmentExecutiveDraft(formData) {
-  const { assessmentId, assessment, recordOwnerId, user, supabase, admin } = await context(formData);
+  const { assessmentId, assessment, recordOwnerId, user, supabase, referenceClient, admin } = await context(formData);
   const [
     { data: questions },
     { data: answers },
     { data: findings },
     { data: existing },
   ] = await Promise.all([
-    supabase
+    referenceClient
       .from("assessment_questions")
       .select("question_number,clause,question")
       .eq("standard", assessment.standard)

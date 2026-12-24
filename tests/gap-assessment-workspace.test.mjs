@@ -39,9 +39,10 @@ function setup(workspace, selected = true, active = true) {
       };
     },
   };
+  const session = { from: client.from };
   const access = makeAccess(
     async () => selected ? { access: workspace } : null, async () => workspace,
-    async () => client, () => client, allowsGapAssessment, gapAssessmentLevel,
+    async () => session, () => client, allowsGapAssessment, gapAssessmentLevel,
     async ownerId => { assert.equal(ownerId, company.owner_id); return { active }; },
     subscription => subscription.active,
     async () => ({ canEditAssessment: true, canManageRemediation: true }),
@@ -80,6 +81,7 @@ test("member admin sees same-company records with the record owner preserved", a
     const result = await access.requireWorkspaceAssessmentWrite(assessment.id, "approve", true);
     assert.equal(result.user.id, actor.id);
     assert.equal(result.recordOwnerId, assessment.owner_id);
+    assert.notEqual(result.referenceClient, result.client);
     assert.equal(calls[0].get("organization_id"), company.id);
     assert.equal((await access.getAssessmentOrganizationAccess(foreign.id)).allowed, false);
     assert.equal((await access.getAssessmentOrganizationAccess(standalone.id)).allowed, false);
@@ -100,7 +102,9 @@ test("viewers cannot write, contributors cannot verify and expired plans retain 
 test("legacy owner access remains available and an explicit selection restricts record reads", async () => {
   const owner = { ...context, user: { id: company.owner_id }, person: null, permissions: [] };
   const legacy = setup(owner, false);
-  assert.equal((await legacy.access.requireWorkspaceAssessmentWrite(assessment.id)).isOwner, true);
+  const ownerRecord = await legacy.access.requireWorkspaceAssessmentWrite(assessment.id);
+  assert.equal(ownerRecord.isOwner, true);
+  assert.equal(ownerRecord.referenceClient, ownerRecord.client);
   assert.equal(legacy.calls[0].get("owner_id"), company.owner_id);
   const selected = setup(owner);
   assert.equal((await selected.access.getAssessmentOrganizationAccess(foreign.id)).allowed, false);
