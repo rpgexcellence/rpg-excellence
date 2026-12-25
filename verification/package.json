@@ -4,7 +4,7 @@
   "scripts": {
     "test": "node incident-sql.test.mjs && node incident-dynamic.test.mjs",
     "test:integration": "node integration-sql.test.mjs && node aviation-regulatory-monitor-sql.test.mjs && node aviation-regulatory-notifications-sql.test.mjs && node aviation-exposition-release-sql.test.mjs && node document-foundation-sql.test.mjs && node aviation-delegated-access-sql.test.mjs && node capa-effectiveness-sql.test.mjs",
-    "test:inspections": "node inspection-scheduling.test.mjs && node inspection-checklist.test.mjs",
+    "test:inspections": "node inspection-scheduling.test.mjs && node inspection-checklist.test.mjs && node inspection-escalation.test.mjs",
     "test:company-setup": "node company-setup-sql.test.mjs",
     "test:owner-sites": "node owner-sites-sql.test.mjs",
     "test:documents": "node document-management-sql.test.mjs",

@@ -13,6 +13,9 @@ import s from "./workplace-findings-board.module.css";
 const charts = [
   ["trend", "Inspection findings trend", "Findings raised and actions verified effective, by month."],
   ["findingsByType", "Findings by type", "Recorded findings, including positive practice and opportunities for improvement."],
+  ["findingsBySite", "Findings by site", "All recorded inspection findings in the selected scope."],
+  ["findingsByDepartment", "Findings by department", "Department recorded on the source inspection."],
+  ["findingsByCategory", "Findings by checklist category", "Category from the source checklist question."],
   ["ageing", "Open finding ageing", "Calendar days since each unresolved finding was raised."],
   ["attention", "Management attention", "Records can appear in more than one queue."],
   ["outcomes", "Corrective action effectiveness", "Recorded verification outcomes in the last six calendar months."],
@@ -38,6 +41,10 @@ function Chart({ chart, board, onSelect }) {
   const items = board[chart];
   if (chart === "trend") return <Trend months={items} onSelect={onSelect} raisedLabel="Findings raised"
     verifiedLabel="Actions verified effective" chartLabel="Monthly findings raised and actions verified effective"/>;
+  if (["findingsBySite", "findingsByDepartment", "findingsByCategory"].includes(chart)) {
+    return <Donut items={items} onSelect={onSelect} total={board.totalFindings}
+      noun="findings" label="Inspection findings" empty="No findings in this scope." showShare/>;
+  }
   if (chart === "findingsByType") return <Donut items={items} onSelect={onSelect} total={board.totalFindings}
     noun="findings" label="Findings by type" empty="No findings in this scope." showShare/>;
   if (!items.length || (chart === "outcomes" && !board.verifiedTotal)) return <p className={s.empty}>{empty[chart]}</p>;
@@ -118,6 +125,12 @@ export default function WorkplaceFindingsBoard({ findings, actions, inspections,
         <span>{item.label}</span><strong>{item.count}</strong><small>{captions[item.key]}</small>
       </button>)}
     </div>
+    <p className={chartStyles.note}>
+      Over the last six calendar months, {board.assessmentMetrics.escalated} of {board.assessmentMetrics.assessed}
+      {" assessed findings escalated to formal CAPA and "}{board.assessmentMetrics.recurring}
+      {" were confirmed recurrences of closed findings. "}{board.assessmentMetrics.effectiveCapa}
+      {" of the escalated findings closed after CAPA effectiveness verification."}
+    </p>
     <div className={chartStyles.grid}>
       {charts.map(([key, title, subtitle]) => <section className={chartStyles.panel} key={key} aria-labelledby={`wpi-chart-${key}`}>
         <header><div><h2 id={`wpi-chart-${key}`}>{title}</h2><p>{subtitle}</p></div>

@@ -1,6 +1,6 @@
 import WorkplaceInspectionAdministration from "../../../../../components/WorkplaceInspectionAdministration";
 import { resolveInspectionAccess } from "../../../../../lib/workplace-inspection-access";
-import { canStartInspection, canEditInspectionFieldwork, inspectionStageTitle } from "../../../../../lib/workplace-inspection-policy.mjs";
+import { canStartInspection, canAssessInspectionFinding, canOverrideInspectionFinding, canEditInspectionFieldwork, inspectionStageTitle } from "../../../../../lib/workplace-inspection-policy.mjs";
 // VERIFIED_WPI_PAGE_DRAFT_20261021: explicit conditions and unique draft keys.
 import ControlledDeviceDrafts from "../../../../../components/ControlledDeviceDrafts";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import WorkplaceInspectionActionEditor from "../../../../../components/Workplace
 import WorkplaceInspectionControlWorkflow from "../../../../../components/WorkplaceInspectionControlWorkflow";
 import { requireWorkspaceInspectionAccess } from "../../../../../lib/inspection-workspace";
 import { createAdminClient } from "../../../../../lib/supabase/admin";
-import { startInspection, updateInspectionDetails, updateInspectionAction, completeInspectionAction, reviewInspection, verifyInspectionAction, createInspectionAction, createInspectionFinding, saveInspectionFieldwork, submitInspectionForReview } from "./actions";
+import { assessInspectionFinding, startInspection, updateInspectionDetails, updateInspectionAction, completeInspectionAction, reviewInspection, verifyInspectionAction, createInspectionAction, createInspectionFinding, saveInspectionFieldwork, submitInspectionForReview } from "./actions";
 import "../workplace-inspections.css";
 export const dynamic = "force-dynamic";
 const ROOT = "/portal/health-safety/workplace-inspections";
@@ -69,6 +69,12 @@ export default async function WorkplaceInspectionRecordPage({
   const stageTitle=inspectionStageTitle(inspection.status);
   const assessed = responses.filter(item => item.response !== "not_assessed").length;
   const failed = responses.filter(item => item.response === "no").length;
+  const caseResult = findings.length ? await admin.from("rca_cases")
+    .select("id,case_reference,case_type,status,workplace_inspection_finding_id")
+    .eq("organization_id", organizationId)
+    .in("workplace_inspection_finding_id", findings.map(finding => finding.id)) : { data: [] };
+  if (caseResult.error) throw new Error(caseResult.error.message);
+  const casesByFinding = Object.fromEntries(caseResult.data.map(item => [item.workplace_inspection_finding_id, item]));
   const openActions = actions.filter(item => !["closed", "cancelled"].includes(item.status));
   return <ControlledDeviceDrafts userId={access.user.id} organizationId={organizationId} recordKey={'inspection:' + inspection.id} label="Workplace inspection" baseline={{
     "inspection": inspection,
@@ -146,7 +152,8 @@ export default async function WorkplaceInspectionRecordPage({
 
     <section style={{
           "marginTop": 14
-        }}><WorkplaceInspectionFindingsPanel inspectionId={inspection.id} responses={responses} findings={findings} actions={actions} people={people.filter(person => person.account_status === "active")} createFindingAction={createInspectionFinding} createActionAction={createInspectionAction} submitAction={submitInspectionForReview} readOnly={readOnly} /></section>
+        }}><WorkplaceInspectionFindingsPanel inspectionId={inspection.id} responses={responses} findings={findings} actions={actions} people={people.filter(person => person.account_status === "active")} createFindingAction={createInspectionFinding} createActionAction={createInspectionAction} submitAction={submitInspectionForReview} assessFindingAction={assessInspectionFinding}
+          canAssessFindings={canAssessInspectionFinding(access, inspection)} canOverrideFindings={canOverrideInspectionFinding(access)} casesByFinding={casesByFinding} readOnly={readOnly} /></section>
 
     <section className="wpiPanel" style={{
           "marginTop": 14
@@ -156,6 +163,6 @@ export default async function WorkplaceInspectionRecordPage({
             }
             return <div className="wpiEmpty">No supporting evidence has yet been added.</div>;
           })()}</section>
-    <section className="wpiPanel" style={{marginTop:14}}><h2>Inspection history</h2><p className="wpiLead">Latest 30 scheduling, appointment, status and fieldwork events. History starts when the scheduling upgrade is applied.</p>{(historyResult.data || []).length ? <div className="wpiList">{historyResult.data.map(event=><details className="wpiGuidance" key={event.id}><summary style={{cursor:'pointer'}}><strong>{event.event_type.replaceAll('_',' ')}</strong> · {displayDate(event.created_at,true)} · {personLabel(people.find(p=>p.user_id===event.actor_user_id))}</summary>{event.reason ? <p>{event.reason}</p> : null}<div className="wpiFormGrid">{['accountable_person_id','lead_inspector_person_id','reviewer_person_id','planned_start_at','planned_end_at','title','scope','status'].filter(key=>event.after_values && event.before_values?.[key] !== event.after_values[key]).map(key=>{ const label=value=>key.endsWith('_person_id') ? personLabel(peopleById.get(value)) : value || 'Not recorded';return <div key={key}><strong>{key.replaceAll('_',' ')}</strong><p>{label(event.before_values?.[key])} → {label(event.after_values[key])}</p></div>;})}</div></details>)}</div> : <div className="wpiEmpty">No changes have been recorded since this upgrade.</div>}</section>
+    <section className="wpiPanel" style={{marginTop:14}}><h2>Inspection history</h2><p className="wpiLead">Latest 30 inspection, finding assessment and closure events.</p>{(historyResult.data || []).length ? <div className="wpiList">{historyResult.data.map(event=><details className="wpiGuidance" key={event.id}><summary style={{cursor:'pointer'}}><strong>{event.event_type.replaceAll('_',' ')}</strong> · {displayDate(event.created_at,true)} · {personLabel(people.find(p=>p.user_id===event.actor_user_id))}</summary>{event.after_values?.finding_reference && <p>{event.after_values.finding_reference}{event.after_values.action_reference && " · " + event.after_values.action_reference}</p>}{event.reason ? <p>{event.reason}</p> : null}<div className="wpiFormGrid">{['accountable_person_id','lead_inspector_person_id','reviewer_person_id','planned_start_at','planned_end_at','title','scope','status'].filter(key=>event.after_values && event.before_values?.[key] !== event.after_values[key]).map(key=>{ const label=value=>key.endsWith('_person_id') ? personLabel(peopleById.get(value)) : value || 'Not recorded';return <div key={key}><strong>{key.replaceAll('_',' ')}</strong><p>{label(event.before_values?.[key])} → {label(event.after_values[key])}</p></div>;})}</div></details>)}</div> : <div className="wpiEmpty">No changes have been recorded since this upgrade.</div>}</section>
   </div></main></ControlledDeviceDrafts>;
 }

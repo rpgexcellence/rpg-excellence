@@ -1,7 +1,7 @@
 "use server";
 
 import { resolveInspectionAccess } from "../../../../../lib/workplace-inspection-access";
-import { assertInspectionFieldwork, canStartInspection, EDITABLE_APPOINTMENTS, inspectionTimestamp, validateAppointmentIndependence } from "../../../../../lib/workplace-inspection-policy.mjs";
+import { assertInspectionFieldwork, canAssessInspectionFinding, canOverrideInspectionFinding, canStartInspection, EDITABLE_APPOINTMENTS, inspectionTimestamp, validateAppointmentIndependence } from "../../../../../lib/workplace-inspection-policy.mjs";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -233,7 +233,8 @@ export async function createInspectionAction(previousState, formData) {
     await validateCompanyPeople(organizationId, [responsiblePersonId, verifierPersonId]);
 
     const admin = createAdminClient();
-    await loadInspection(admin, organizationId, inspectionId);
+    const inspection = await loadInspection(admin, organizationId, inspectionId);
+    assertInspectionFieldwork(access, inspection);
     const { data: finding, error: findingError } = await admin.from("hs_workplace_inspection_findings")
       .select("id").eq("id", findingId).eq("inspection_id", inspectionId).eq("organization_id", organizationId).maybeSingle();
     if (findingError) throw new Error(findingError.message);
@@ -256,7 +257,6 @@ export async function createInspectionAction(previousState, formData) {
       updated_by_user_id: access.user.id,
     });
     if (error) throw new Error(error.message);
-    await admin.from("hs_workplace_inspection_findings").update({ status: "assigned", updated_at: new Date().toISOString() }).eq("id", findingId);
 
     revalidatePath(ROOT + "/" + inspectionId);
     revalidatePath(ROOT);
@@ -359,7 +359,7 @@ export async function reviewInspection(previousState, formData) {
         .neq("status", "cancelled"),
       admin
         .from("hs_workplace_inspection_findings")
-        .select("id,finding_type,status")
+        .select("id,finding_type,status,disposition_required,disposition,updated_at")
         .eq("organization_id", organizationId)
         .eq("inspection_id", inspectionId)
         .neq("status", "cancelled"),
@@ -367,10 +367,16 @@ export async function reviewInspection(previousState, formData) {
     if (actionResult.error) throw new Error(actionResult.error.message);
     if (findingResult.error) throw new Error(findingResult.error.message);
     const actions = actionResult.data || [];
+    const findings = findingResult.data || [];
+    if (decision === "approved" && findings.some(finding => finding.disposition_required && !finding.disposition)) {
+      throw new Error("Assess each finding before approving the inspection.");
+    }
     const assignedFindingIds = new Set(actions.map((item) => item.finding_id));
-    const findingsWithoutAction = (findingResult.data || []).filter(
+    const findingsWithoutAction = findings.filter(
       (finding) =>
         finding.finding_type !== "positive_practice" &&
+        !["record_only", "formal_capa"].includes(finding.disposition) &&
+        finding.status !== "closed" &&
         !assignedFindingIds.has(finding.id),
     );
     if (decision === "approved" && findingsWithoutAction.length) {
@@ -380,7 +386,8 @@ export async function reviewInspection(previousState, formData) {
     }
 
     const now = new Date().toISOString();
-    const hasActions = actions.length > 0;
+    const hasActions = actions.some(action => action.status !== "closed") ||
+      findings.some(finding => finding.disposition === "formal_capa" && finding.status !== "closed");
     const nextStatus =
       decision === "returned"
         ? "in_progress"
@@ -422,193 +429,96 @@ export async function reviewInspection(previousState, formData) {
   }
 }
 
-export async function completeInspectionAction(previousState, formData) {
+export async function assessInspectionFinding(_previousState, formData) {
   try {
     const access = await context("contribute");
     const organizationId = access.organization.id;
     const inspectionId = required(formData, "inspection_id", "Inspection", 80);
-    const actionId = required(formData, "action_id", "Action", 80);
-    const completionEvidence = required(
-      formData,
-      "completion_evidence",
-      "Completion evidence",
-      3000,
-    );
-    const completionComment = text(formData, "completion_comment", 3000);
     const admin = createAdminClient();
     const inspection = await loadInspection(admin, organizationId, inspectionId);
-    if (!["actions_open", "awaiting_verification"].includes(inspection.status)) {
-      throw new Error("The inspection actions are not open for completion.");
+    if (!canAssessInspectionFinding(access, inspection)) {
+      throw new Error("Only the assigned reviewer or authorised management can assess findings.");
     }
 
-    const { data: action, error: actionError } = await admin
-      .from("hs_workplace_inspection_actions")
-      .select("*")
-      .eq("id", actionId)
-      .eq("inspection_id", inspectionId)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-    if (actionError) throw new Error(actionError.message);
-    if (!action) throw new Error("The assigned action was not found.");
-    assignedPerson(access, action.responsible_person_id, "action owner");
-    if (["closed", "cancelled"].includes(action.status)) {
-      throw new Error("This action is already closed or cancelled.");
+    const override = text(formData, "management_override", 30) || null;
+    if (override && !canOverrideInspectionFinding(access)) {
+      throw new Error("A management or review role is required for a discretionary escalation.");
     }
-
-    const now = new Date().toISOString();
-    const { error } = await admin
-      .from("hs_workplace_inspection_actions")
-      .update({
-        status: "awaiting_verification",
-        completion_evidence: completionEvidence,
-        completion_comment: completionComment || null,
-        completed_at: now,
-        completed_by_user_id: access.user.id,
-        effectiveness_result: null,
-        verification_comment: null,
-        verified_at: null,
-        verified_by_user_id: null,
-        updated_by_user_id: access.user.id,
-        updated_at: now,
-      })
-      .eq("id", actionId)
-      .eq("organization_id", organizationId);
+    const { data: disposition, error } = await admin.rpc("assess_workplace_finding", {
+      p_org: organizationId,
+      p_inspection: inspectionId,
+      p_finding: required(formData, "finding_id", "Finding", 80),
+      p_actor: access.user.id,
+      p_expected_updated_at: required(formData, "expected_updated_at", "Finding revision", 80),
+      p_classification: required(formData, "classification", "Classification", 40),
+      p_signals: formData.getAll("escalation_signal").map(String),
+      p_reason: required(formData, "disposition_reason", "Decision rationale", 3000),
+      p_cause: text(formData, "cause_evaluation", 3000) || null,
+      p_override: override,
+      p_case_type: text(formData, "case_type", 10) || null,
+      p_owner: text(formData, "capa_owner", 80) || null,
+      p_verifier: text(formData, "capa_verifier", 80) || null,
+      p_due: text(formData, "capa_due", 10) || null,
+    });
     if (error) throw new Error(error.message);
 
-    await admin
-      .from("hs_workplace_inspections")
-      .update({
-        status: "awaiting_verification",
-        closure_requested_at: now,
-        updated_by_user_id: access.user.id,
-        updated_at: now,
-      })
-      .eq("id", inspectionId)
-      .eq("organization_id", organizationId);
+    refreshControlledViews(inspectionId);
+    revalidatePath("/portal/rca");
+    revalidatePath("/portal/internal-audit-actions");
+    return { success: disposition === "formal_capa" ? "Assessment saved and linked to the formal CAPA." : "Finding assessment saved." };
+  } catch (error) {
+    if (error?.digest?.startsWith("NEXT_REDIRECT")) throw error;
+    return { error: error.message || "The finding assessment could not be saved." };
+  }
+}
+
+export async function completeInspectionAction(_previousState, formData) {
+  try {
+    const access = await context("contribute");
+    const inspectionId = required(formData, "inspection_id", "Inspection", 80);
+    const admin = createAdminClient();
+    await loadInspection(admin, access.organization.id, inspectionId);
+    const { error } = await admin.rpc("submit_workplace_inspection_action", {
+      p_org: access.organization.id,
+      p_inspection: inspectionId,
+      p_action: required(formData, "action_id", "Action", 80),
+      p_actor: access.user.id,
+      p_evidence: required(formData, "completion_evidence", "Completion evidence", 3000),
+      p_comment: text(formData, "completion_comment", 3000) || null,
+    });
+    if (error) throw new Error(error.message);
 
     refreshControlledViews(inspectionId);
-    return {
-      success: "Action submitted to the assigned independent verifier.",
-    };
+    return { success: "Action submitted to the assigned independent verifier." };
   } catch (error) {
     if (error?.digest?.startsWith("NEXT_REDIRECT")) throw error;
     return { error: error.message || "The action could not be completed." };
   }
 }
 
-export async function verifyInspectionAction(previousState, formData) {
+export async function verifyInspectionAction(_previousState, formData) {
   try {
     const access = await context("contribute");
-    const organizationId = access.organization.id;
     const inspectionId = required(formData, "inspection_id", "Inspection", 80);
-    const actionId = required(formData, "action_id", "Action", 80);
-    const result = required(
-      formData,
-      "effectiveness_result",
-      "Effectiveness result",
-      30,
-    );
-    const verificationComment = required(
-      formData,
-      "verification_comment",
-      "Verification comment",
-      3000,
-    );
-    if (!["effective", "not_effective"].includes(result)) {
-      throw new Error("Select effective or not effective.");
-    }
-
+    const result = required(formData, "effectiveness_result", "Effectiveness result", 30);
     const admin = createAdminClient();
-    const inspection = await loadInspection(admin, organizationId, inspectionId);
-    const { data: action, error: actionError } = await admin
-      .from("hs_workplace_inspection_actions")
-      .select("*")
-      .eq("id", actionId)
-      .eq("inspection_id", inspectionId)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-    if (actionError) throw new Error(actionError.message);
-    if (!action) throw new Error("The action awaiting verification was not found.");
-    assignedPerson(access, action.verifier_person_id, "independent verifier");
-    if (action.responsible_person_id === action.verifier_person_id) {
-      throw new Error("The action owner cannot verify their own action.");
-    }
-    if (action.status !== "awaiting_verification") {
-      throw new Error("This action is not awaiting effectiveness verification.");
-    }
-
-    const now = new Date().toISOString();
-    const actionStatus = result === "effective" ? "closed" : "open";
-    const { error } = await admin
-      .from("hs_workplace_inspection_actions")
-      .update({
-        status: actionStatus,
-        effectiveness_result: result,
-        verification_comment: verificationComment,
-        verified_at: now,
-        verified_by_user_id: access.user.id,
-        updated_by_user_id: access.user.id,
-        updated_at: now,
-      })
-      .eq("id", actionId)
-      .eq("organization_id", organizationId);
+    await loadInspection(admin, access.organization.id, inspectionId);
+    const { data: status, error } = await admin.rpc("verify_workplace_inspection_action", {
+      p_org: access.organization.id,
+      p_inspection: inspectionId,
+      p_action: required(formData, "action_id", "Action", 80),
+      p_actor: access.user.id,
+      p_result: result,
+      p_comment: required(formData, "verification_comment", "Verification comment", 3000),
+    });
     if (error) throw new Error(error.message);
 
-    if (result === "effective") {
-      await admin
-        .from("hs_workplace_inspection_findings")
-        .update({ status: "closed", updated_at: now })
-        .eq("id", action.finding_id)
-        .eq("organization_id", organizationId);
-    } else {
-      await admin
-        .from("hs_workplace_inspection_findings")
-        .update({ status: "assigned", updated_at: now })
-        .eq("id", action.finding_id)
-        .eq("organization_id", organizationId);
-    }
-
-    const { data: remaining, error: remainingError } = await admin
-      .from("hs_workplace_inspection_actions")
-      .select("id,status")
-      .eq("inspection_id", inspectionId)
-      .eq("organization_id", organizationId)
-      .neq("status", "cancelled")
-      .neq("status", "closed");
-    if (remainingError) throw new Error(remainingError.message);
-    const allEffective = result === "effective" && !(remaining || []).length;
-    const hasOpenAction = (remaining || []).some((item) => item.status === "open");
-    const nextInspectionStatus = allEffective
-      ? "completed"
-      : result === "not_effective" || hasOpenAction
-        ? "actions_open"
-        : "awaiting_verification";
-    const { error: inspectionError } = await admin
-      .from("hs_workplace_inspections")
-      .update({
-        status: nextInspectionStatus,
-        closed_at: allEffective ? now : null,
-        closed_by_user_id: allEffective ? access.user.id : null,
-        updated_by_user_id: access.user.id,
-        updated_at: now,
-      })
-      .eq("id", inspection.id)
-      .eq("organization_id", organizationId);
-    if (inspectionError) throw new Error(inspectionError.message);
-
     refreshControlledViews(inspectionId);
-    return {
-      success: allEffective
-        ? "Action verified effective. All actions are closed and the inspection is complete."
-        : result === "effective"
-          ? "Action verified effective. Other actions still require completion or verification."
-          : "Action assessed as not effective and returned to its assigned owner.",
-    };
+    if (status === "completed") return { success: "Action verified effective. The inspection is complete." };
+    return { success: result === "effective" ? "Action verified effective." : "Action assessed as ineffective. Review the finding before continuing." };
   } catch (error) {
     if (error?.digest?.startsWith("NEXT_REDIRECT")) throw error;
-    return {
-      error: error.message || "The effectiveness decision could not be saved.",
-    };
+    return { error: error.message || "The effectiveness decision could not be saved." };
   }
 }
 
