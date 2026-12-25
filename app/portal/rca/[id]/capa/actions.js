@@ -25,7 +25,7 @@ export async function saveCapaStage(formData) {
   }
 
   const isReview = stage === "effectiveness_review";
-  const { admin, user, ownerId, rcaCase } = await rcaReviewAccess(caseId, isReview ? "approve" : "contribute");
+  const { admin, user, ownerId, rcaCase, access } = await rcaReviewAccess(caseId, isReview ? "approve" : "contribute");
   if (rcaCase.case_type !== "capa") throw new Error("CAPA case not found.");
   const narrative = clean(formData.get("narrative"));
   const evidence = clean(formData.get("evidence_reference"));
@@ -33,6 +33,9 @@ export async function saveCapaStage(formData) {
   const decision = clean(formData.get("decision"));
   const closureSummary = clean(formData.get("closure_summary"));
   if (isReview) {
+    if (rcaCase.workplace_inspection_finding_id && rcaCase.effectiveness_verifier_person_id !== access.person?.id) {
+      throw new Error("Only the assigned independent verifier can review this workplace CAPA.");
+    }
     const expectedUpdatedAt = clean(formData.get("expected_updated_at"));
     if (!expectedUpdatedAt || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
       throw new Error("Refresh the case before recording the effectiveness decision.");
@@ -56,6 +59,12 @@ export async function saveCapaStage(formData) {
       p_due_date: dueDate,
     });
     if (error) throw new Error(error.message);
+    if (intent === "complete" && rcaCase.workplace_inspection_finding_id) {
+      revalidatePath("/portal/health-safety/workplace-inspections");
+      revalidatePath("/portal/health-safety/workplace-inspections/[id]", "page");
+      revalidatePath("/portal/internal-audit-actions");
+      revalidatePath("/portal/health-safety");
+    }
     if (intent === "complete" && rcaCase.assessment_finding_id && rcaCase.assessment_id) {
       for (const view of ["findings", "actions-plan", "summary", "readiness", "executive-report"]) {
         revalidatePath(`/portal/assessments/${rcaCase.assessment_id}/${view}`);
@@ -67,7 +76,9 @@ export async function saveCapaStage(formData) {
   if (rcaCase.status === "closed" || rcaCase.closed_at != null || rcaCase.capa_current_stage === "closed") {
     throw new Error("This CAPA case is closed and cannot be changed through the stage form. Use controlled reopening.");
   }
-  if (ownerId !== user.id) {
+  const appointedOwner = rcaCase.workplace_inspection_finding_id && access.person?.id &&
+    access.person.id === rcaCase.accountable_person_id && access.person.user_id === user.id;
+  if (rcaCase.workplace_inspection_finding_id ? !appointedOwner : ownerId !== user.id) {
     throw new Error("Investigation changes must be made through the case owner workspace.");
   }
   const { data: stages, error: stageError } = await admin.from("rca_capa_stages")

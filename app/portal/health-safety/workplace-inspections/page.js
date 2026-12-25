@@ -94,7 +94,7 @@ export default async function WorkplaceInspectionsPage({searchParams, central = 
       .select("id,programme_id,template_id,inspection_reference,title,administration_location_id,administration_location_label,area_department,zone_id,planned_start_at,planned_end_at,completed_at,status,lead_inspector_person_id")
       .eq("organization_id",org).order("planned_start_at").order("id")),
     allRows(()=>admin.from("hs_workplace_inspection_findings")
-      .select("id,inspection_id,finding_reference,title,finding_type,priority,severity,status,created_at,response:hs_workplace_inspection_responses(question_code,question_text)")
+      .select("id,inspection_id,finding_reference,title,finding_type,priority,severity,status,created_at,disposition,disposition_at,disposition_signals,response:hs_workplace_inspection_responses(question_code,question_text,section_title)")
       .eq("organization_id",org).order("created_at",{ascending:false}).order("id")),
     allRows(()=>admin.from("hs_workplace_inspection_actions")
       .select("id,inspection_id,finding_id,action_reference,action_text,priority,responsible_person_id,verifier_person_id,target_date,status,verification_result,effectiveness_result,verified_at,verified_by_user_id")
@@ -262,7 +262,9 @@ export default async function WorkplaceInspectionsPage({searchParams, central = 
     </nav>
     {management ? <WorkplaceFindingsBoard today={today} asOf={now}
       findings={findings.map(row => ({ ...project(row, row.finding_reference, row.title, findingLink(row)),
-        finding_type: row.finding_type, created_at: row.created_at, response: row.response }))}
+        finding_type: row.finding_type, created_at: row.created_at, response: row.response,
+        disposition: row.disposition, disposition_at: row.disposition_at, disposition_signals: row.disposition_signals,
+        department: inspectionById.get(row.inspection_id)?.area_department }))}
       actions={actions.map(row => ({ ...project(row, row.action_reference, row.action_text, actionLink(row)),
         finding_id: row.finding_id, target_date: row.target_date, owner: person(row.responsible_person_id),
         verifier: person(row.verifier_person_id), verification_result: row.verification_result,

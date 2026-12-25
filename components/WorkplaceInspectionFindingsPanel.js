@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import WorkplaceFindingAssessment from "./WorkplaceFindingAssessment";
 
 export default function WorkplaceInspectionFindingsPanel({
   inspectionId,
@@ -11,18 +12,31 @@ export default function WorkplaceInspectionFindingsPanel({
   createFindingAction,
   createActionAction,
   submitAction,
+  assessFindingAction,
+  casesByFinding = {},
+  canAssessFindings = false,
+  canOverrideFindings = false,
   readOnly = false,
 }) {
   const [findingState, findingFormAction, findingPending] = useActionState(createFindingAction, null);
   const [actionState, actionFormAction, actionPending] = useActionState(createActionAction, null);
   const [submitState, submitFormAction, submitPending] = useActionState(submitAction, null);
-  const actionByFinding = new Map(actions.map((item) => [item.finding_id, item]));
+  const actionsByFinding = new Map();
+  for (const action of actions) {
+    const group = actionsByFinding.get(action.finding_id) || [];
+    group.push(action);
+    actionsByFinding.set(action.finding_id, group);
+  }
+  const localFindings = findings.filter(finding =>
+    !["closed", "cancelled"].includes(finding.status) &&
+    !["record_only", "formal_capa"].includes(finding.disposition) &&
+    !actionsByFinding.get(finding.id)?.some(action => action.status !== "cancelled"));
   const findingResponseIds = new Set(findings.map((item) => item.response_id).filter(Boolean));
   const pendingFindingResponses = responses.filter((item) => item.finding_required && !findingResponseIds.has(item.id));
-  const unassignedFindings = findings.filter((item) => !actionByFinding.has(item.id) && !["positive_practice", "opportunity_for_improvement"].includes(item.finding_type));
+  const unassignedFindings = localFindings.filter(finding => finding.finding_type !== "positive_practice");
 
   return <div className="wpiFindingWorkspace">
-    {!readOnly ? <section className="wpiPanel"><div className="wpiSectionHead"><div><small>FINDINGS</small><h2>Record an inspection finding</h2><p>Describe the objective evidence and assess actual or potential consequence and likelihood.</p></div><span>{pendingFindingResponses.length} required</span></div>
+    {!readOnly ? <section className="wpiPanel"><div className="wpiSectionHead"><div><small>FINDINGS</small><h2>Record an inspection finding</h2><p>Describe the evidence and assess the consequence and likelihood. Record any immediate intervention or stop-work decision here as soon as it is taken.</p></div><span>{pendingFindingResponses.length} required</span></div>
       {findingState?.error ? <Message tone="error" title="Finding was not saved" text={findingState.error} /> : null}
       {findingState?.success ? <Message tone="success" title="Finding saved" text={findingState.success} /> : null}
       <form action={findingFormAction} className="wpiProgrammeForm"><input type="hidden" name="inspection_id" value={inspectionId} />
@@ -42,14 +56,18 @@ export default function WorkplaceInspectionFindingsPanel({
     </section> : null}
 
     <section className="wpiPanel"><div className="wpiSectionHead"><div><small>ACTION CONTROL</small><h2>Findings and assigned actions</h2><p>Action owners and independent verifiers must be selected from active Company Users.</p></div><span>{findings.length} findings</span></div>
-      {findings.length ? <div className="wpiList">{findings.map((finding) => { const assigned = actionByFinding.get(finding.id); return <article id={"finding-" + finding.id} className="wpiFinding" key={finding.id} style={{scrollMarginTop:80}}><header><div><strong>{finding.title}</strong><small>{finding.finding_reference} · {finding.finding_type.replaceAll("_", " ")}</small></div><span className={"wpiTag " + (finding.priority === "critical" ? "red" : finding.priority === "high" ? "amber" : "green")}>{finding.priority} · {finding.risk_score}</span></header><p>{finding.description}</p>{finding.immediate_action_taken ? <p><strong>Immediate action:</strong> {finding.immediate_action_taken}</p> : null}{assigned ? <div className="wpiGuidance"><strong>{assigned.action_reference} · {assigned.status.replaceAll("_", " ")}</strong><p>{assigned.action_text}</p><small>Owner: {personName(people, assigned.responsible_person_id)} · Verifier: {personName(people, assigned.verifier_person_id)} · Due: {assigned.target_date}</small></div> : <div className="wpiMessage error"><strong>No controlled action assigned</strong><span>Allocate an owner, verifier and due date below.</span></div>}</article>;})}</div> : <div className="wpiEmpty">No findings have been recorded.</div>}
+      {findings.length ? <div className="wpiList">{findings.map((finding) => { const assigned = actionsByFinding.get(finding.id) || []; return <article id={"finding-" + finding.id} className="wpiFinding" key={finding.id} style={{scrollMarginTop:80}}><header><div><strong>{finding.title}</strong><small>{finding.finding_reference} · {finding.finding_type.replaceAll("_", " ")}</small></div><span className={"wpiTag " + (finding.priority === "critical" ? "red" : finding.priority === "high" ? "amber" : "green")}>{finding.priority} · {finding.risk_score}</span></header><p>{finding.description}</p>{finding.immediate_action_taken ? <p><strong>Immediate action:</strong> {finding.immediate_action_taken}</p> : null}<WorkplaceFindingAssessment action={assessFindingAction} finding={finding} caseRecord={casesByFinding[finding.id]}
+      people={people.filter(person => person.user_id)} editable={canAssessFindings} canOverride={canOverrideFindings} />
+      {assigned.map(assigned => <div className="wpiGuidance" key={assigned.id}><strong>{assigned.action_reference} · {assigned.status.replaceAll("_", " ")}</strong><p>{assigned.action_text}</p><small>Owner: {personName(people, assigned.responsible_person_id)} · Verifier: {personName(people, assigned.verifier_person_id)} · Due: {assigned.target_date}</small></div>)}
+      {unassignedFindings.some(item => item.id === finding.id) && <div className="wpiMessage error"><strong>No local action assigned</strong><span>Allocate an owner, verifier and due date where the assessment requires a local action.</span></div>}
+    </article>;})}</div> : <div className="wpiEmpty">No findings have been recorded.</div>}
     </section>
 
-    {!readOnly && findings.length ? <section className="wpiPanel"><div className="wpiSectionHead"><div><small>OWNERSHIP</small><h2>Assign finding action</h2><p>The suggested due date is calculated from priority if no date is entered.</p></div><span>{unassignedFindings.length} unassigned</span></div>
+    {!readOnly && unassignedFindings.length ? <section className="wpiPanel"><div className="wpiSectionHead"><div><small>OWNERSHIP</small><h2>Assign finding action</h2><p>The suggested due date is calculated from priority if no date is entered.</p></div><span>{unassignedFindings.length} unassigned</span></div>
       {actionState?.error ? <Message tone="error" title="Action was not saved" text={actionState.error} /> : null}
       {actionState?.success ? <Message tone="success" title="Action assigned" text={actionState.success} /> : null}
       <form action={actionFormAction} className="wpiProgrammeForm"><input type="hidden" name="inspection_id" value={inspectionId} />
-        <label className="wpiField"><span>Finding *</span><select name="finding_id" required defaultValue={unassignedFindings[0]?.id || ""}><option value="">Select finding</option>{findings.filter((item) => !actionByFinding.has(item.id)).map((finding) => <option key={finding.id} value={finding.id}>{finding.finding_reference} · {finding.title}</option>)}</select></label>
+        <label className="wpiField"><span>Finding *</span><select name="finding_id" required defaultValue={unassignedFindings[0]?.id || ""}><option value="">Select finding</option>{unassignedFindings.map((finding) => <option key={finding.id} value={finding.id}>{finding.finding_reference} · {finding.title}</option>)}</select></label>
         <label className="wpiField"><span>Required action *</span><textarea name="action_text" rows="4" required maxLength="3000" placeholder="Describe the measurable action, expected output and completion evidence." /></label>
         <div className="wpiFormGrid three">
           <label className="wpiField"><span>Priority *</span><select name="priority" required defaultValue="medium"><option value="low">Low · suggested 2 months</option><option value="medium">Medium · suggested 1 month</option><option value="high">High · suggested 1 week</option><option value="critical">Critical · suggested 1 day</option></select></label>

@@ -66,6 +66,13 @@ export default async function RcaCasePage({
     if (result.error) throw new Error(result.error.message);
   }
   const rcaCase = caseResult.data;
+  const sourceFinding = rcaCase.workplace_inspection_finding_id
+    ? (await supabase.from("hs_workplace_inspection_findings").select("id,inspection_id,finding_reference")
+        .eq("organization_id", rcaCase.organization_id)
+        .eq("id", rcaCase.workplace_inspection_finding_id).maybeSingle()).data
+    : null;
+  const sourceFindingHref = sourceFinding &&
+    "/portal/health-safety/workplace-inspections/" + sourceFinding.inspection_id + "#finding-" + sourceFinding.id;
   const caseClosed = rcaCase.status === "closed" || rcaCase.closed_at != null;
   const reviewerView = ownerId !== user.id;
   const readOnly = caseClosed || reviewerView;
@@ -158,6 +165,7 @@ export default async function RcaCasePage({
       "boxSizing": "border-box"
     }}>
       <style>{`.rcaInvestigationPage *{box-sizing:border-box}.rcaInvestigationPage h1{overflow-wrap:anywhere}.rcaInvestigationPage .rcaCaseHeader>div:first-child{flex:1 1 640px;min-width:0}.rcaInvestigationPage .rcaCaseHeaderLinks{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}.rcaInvestigationPage .rcaCaseHeaderLinks a{display:inline-flex;align-items:center;justify-content:center;line-height:1.4}@media(max-width:700px){.rcaInvestigationPage .rcaCaseHeaderLinks{width:100%}.rcaInvestigationPage .rcaCaseHeaderLinks a{flex:1 1 160px}.rcaInvestigationPage nav[aria-label="8D discipline status"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}}`}</style>
+      {sourceFindingHref && <p><Link href={sourceFindingHref}>Originating workplace finding · {sourceFinding.finding_reference}</Link></p>}
       <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} data-closed-case={caseClosed ? "true" : "false"}>
       <div style={{
         "width": "100%",
