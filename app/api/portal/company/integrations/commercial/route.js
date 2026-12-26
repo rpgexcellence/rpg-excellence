@@ -2,8 +2,10 @@ import {commercialIntegrationContext} from '../../../../../../lib/commercial-int
 import {commercialIntegrationDiagnostics} from '../../../../../../lib/commercial-integration-diagnostics';
 import {portfolioMarketingEvidence} from '../../../../../../lib/commercial-portfolio-evidence';
 import {createCommercialIntegrationHandlers} from '../../../../../../lib/commercial-integration-handlers.mjs';
+import {memberConnection} from '../../../../../../lib/commercial-linkedin-store';
+import {createLinkedInProfileCheck} from '../../../../../../lib/commercial-linkedin-diagnostics.mjs';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 export const maxDuration=45;
-const handlers=createCommercialIntegrationHandlers({context:commercialIntegrationContext,diagnostics:commercialIntegrationDiagnostics,evidence:portfolioMarketingEvidence});
+const handlers=createCommercialIntegrationHandlers({context:commercialIntegrationContext,diagnostics:commercialIntegrationDiagnostics,evidence:portfolioMarketingEvidence,linkedinProfileCheck:createLinkedInProfileCheck({memberConnection})});
 export const GET=handlers.GET;
