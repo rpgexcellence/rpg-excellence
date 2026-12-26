@@ -161,3 +161,30 @@ test('central diagnostic API rejects unauthorised requests before provider acces
  assert.equal(evidenceCalls,1);assert.equal(diagnosticCalls,1);assert.equal(handlers.POST,undefined);
  assert.equal(integrationStatusOnly({stripe:{state:'raw secret'}}).stripe.state,'unavailable');
 });
+
+import {createLinkedInProfileCheck} from '../lib/commercial-linkedin-diagnostics.mjs';
+import {sealLinkedInToken} from '../lib/commercial-linkedin.mjs';
+test('LinkedIn live check uses existing encrypted current-member token and read-only identity, without mutation or returning personal data',async()=>{
+ const key=Buffer.alloc(32,1),ctx={user:{id:'owner'}};
+ const connected={member_id:'member-1',access_token:sealLinkedInToken('secret-token',key,'owner','member-1'),expires_at:'2027-01-01T00:00:00Z'};
+ let stored={data:connected,error:null},calls=0,identity='member-1',configured=true,fail=false;
+ const check=createLinkedInProfileCheck({configuration:()=>configured?{key}:null,memberConnection:async c=>{assert.equal(c,ctx);return stored;},member:async token=>{calls++;assert.equal(token,'secret-token');if(fail)throw Error('secret response');return {memberId:identity,name:'Private name'};},now:()=>Date.parse('2026-12-26T16:30:00Z')});
+ assert.deepEqual(await check(ctx),{state:'available'});assert.equal(calls,1);
+ identity='another-member';assert.deepEqual(await check(ctx),{state:'identity_mismatch'});assert.equal(calls,2);
+ fail=true;assert.deepEqual(await check(ctx),{state:'unavailable'});assert.equal(calls,3);fail=false;
+ stored={data:{...connected,expires_at:'2026-01-01T00:00:00Z'}};assert.deepEqual(await check(ctx),{state:'expired'});
+ stored={data:{...connected,expires_at:'not-date'}};assert.deepEqual(await check(ctx),{state:'expired'});
+ stored={data:{...connected,access_token:sealLinkedInToken('secret-token',key,'another-user','member-1')}};assert.deepEqual(await check(ctx),{state:'unavailable'});
+ stored={data:null};assert.deepEqual(await check(ctx),{state:'disconnected'});
+ stored={error:Error('private data')};assert.deepEqual(await check(ctx),{state:'storage_required'});
+ configured=false;assert.deepEqual(await check(ctx),{state:'configuration_required'});assert.equal(calls,3);
+});
+test('LinkedIn diagnostic route is MFA-gated with no publisher or write path; returns status only',async()=>{
+ const url='https://www.rpgexcellence.com/api/portal/company/integrations/commercial?check=linkedin';
+ let status=401,count=0;
+ const handler=createCommercialIntegrationHandlers({context:async()=>{if(status!==200)throw Object.assign(Error(),{status});return {user:{id:'owner'}};},diagnostics:async()=>{throw Error('not expected');},evidence:async()=>{throw Error('not expected');},linkedinProfileCheck:async ctx=>{count++;assert.equal(ctx.user.id,'owner');return {state:'available',access_token:'never expose',name:'never expose'};}});
+ for(const s of [401,403,404]){status=s;assert.equal((await handler.GET(new Request(url))).status,s);}
+ assert.equal(count,0);status=200;
+ const r=await handler.GET(new Request(url));assert.equal(r.status,200);assert.match(r.headers.get('Cache-Control'),/no-store/);const body=await r.json();assert.deepEqual(body.checks,{linkedin:{state:'available'}});assert.doesNotMatch(JSON.stringify(body),/never expose/);assert.equal(count,1);assert.equal(handler.POST,undefined);
+ for(const q of ['&check=read-only','&post=yes'])assert.equal((await handler.GET(new Request(url+q))).status,400);assert.equal(count,1);
+});
