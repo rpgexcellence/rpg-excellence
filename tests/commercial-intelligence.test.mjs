@@ -127,3 +127,37 @@ test('portfolio evidence route is MFA-gated, read-only, and rejects mixed public
  assert.equal((await harness(403).GET(new Request(url+'?portfolio=1'))).status,403);
  assert.equal((await harness().GET(new Request(url+'?portfolio=1&publication=example-book'))).status,400);
 });
+
+import {canManageCommercialIntegrations,showCommercialIntegrationNavigation} from '../lib/commercial-integration-access.mjs';
+import {createCommercialIntegrationHandlers,integrationStatusOnly} from '../lib/commercial-integration-handlers.mjs';
+test('commercial integration administration requires both verified RPG identity and platform entitlement; customer admin is excluded',()=>{
+ const emails=new Set(['info@rpgexcellence.com','r.pereszczako@sky.com','new-platform@example.com']);
+ const user={id:'one',email:'INFO@RPGEXCELLENCE.COM',email_confirmed_at:'2026-01-01'};
+ assert.equal(canManageCommercialIntegrations(user,emails),true);
+ assert.equal(canManageCommercialIntegrations({...user,email_confirmed_at:null},emails),false);
+ assert.equal(canManageCommercialIntegrations({...user,email:'customer@example.com',role:'company_administrator'},emails),false);
+ assert.equal(canManageCommercialIntegrations({...user,email:'new-platform@example.com'},emails),false);
+ assert.equal(canManageCommercialIntegrations(user,new Set()),false);
+ assert.equal(showCommercialIntegrationNavigation({companyAdministrator:true,enterpriseIntegration:true,groups:['administration']}),false);
+ assert.equal(showCommercialIntegrationNavigation({platformAdministrator:true,groups:['administration']}),false);
+ assert.equal(showCommercialIntegrationNavigation({platformAdministrator:true,groups:['administration','commercial']}),true);
+});
+test('central diagnostic API rejects unauthorised requests before provider access, exposes only allowlisted status, and never writes',async()=>{
+ const url='https://www.rpgexcellence.com/api/portal/company/integrations/commercial';
+ let code=401,diagnosticCalls=0,evidenceCalls=0;
+ const handlers=createCommercialIntegrationHandlers({
+  context:async()=>{if(code!==200)throw Object.assign(Error('sensitive auth details'),{status:code});return {user:{id:'owner'}};},
+  diagnostics:async()=>{diagnosticCalls++;return {microsoft:{state:'authorised_configuration_required',stored:true,configured:false,clientSecret:'DO NOT EXPOSE'},openai:{state:'disabled',key:'DO NOT EXPOSE'},extra:{state:'available',token:'DO NOT EXPOSE'}};},
+  evidence:async()=>{evidenceCalls++;return {search:{state:'available',clicks:100},analytics:{state:'limited'},checkouts:{state:'not_connected'},invoices:{state:'unavailable',error:'DO NOT EXPOSE'}};},
+ });
+ for(const status of [401,403,404]){code=status;const result=await handlers.GET(new Request(url+'?check=read-only'));assert.equal(result.status,status);assert.doesNotMatch(await result.text(),/sensitive/);}
+ assert.equal(diagnosticCalls,0);assert.equal(evidenceCalls,0);
+ code=200;
+ let r=await handlers.GET(new Request(url));assert.equal(r.status,200);assert.match(r.headers.get('Cache-Control'),/private, no-store/);const data=await r.json();
+ assert.equal(data.integrations.microsoft.stored,true);assert.equal(data.integrations.openai.state,'disabled');assert.equal(data.integrations.extra,undefined);assert.doesNotMatch(JSON.stringify(data),/DO NOT EXPOSE/);
+ for(const query of ['?check=send','?check=read-only&check=read-only','?publication=book','?check=read-only&other=1'])assert.equal((await handlers.GET(new Request(url+query))).status,400);
+ assert.equal(evidenceCalls,0);
+ r=await handlers.GET(new Request(url+'?check=read-only'));assert.equal(r.status,200);assert.deepEqual((await r.json()).checks,{search:{state:'available'},analytics:{state:'limited'},checkouts:{state:'not_connected'},invoices:{state:'unavailable'}});
+ assert.equal(evidenceCalls,1);assert.equal(diagnosticCalls,1);assert.equal(handlers.POST,undefined);
+ assert.equal(integrationStatusOnly({stripe:{state:'raw secret'}}).stripe.state,'unavailable');
+});
