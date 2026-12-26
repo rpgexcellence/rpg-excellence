@@ -15,7 +15,7 @@ function Icon({name,size=20,...props}) {
 function MicrosoftMark(){return <span className={styles.microsoft} aria-hidden="true"><i/><i/><i/><i/></span>;}
 function Badge({children,tone='neutral'}){return <span className={`${styles.badge} ${styles[tone]||''}`}>{children}</span>;}
 function Empty({title,text,action,label}){return <div className={styles.empty}><Icon name="users" size={30}/><h3>{title}</h3><p>{text}</p>{action&&<button className={styles.secondary} onClick={action}>{label}<Icon name="arrow" size={16}/></button>}</div>;}
-const NAV=[['overview','grid','Overview'],['prospects','users','Prospects'],['pipeline','chart','Pipeline'],['campaigns','flag','Campaign briefs'],['publication-discovery','book','Publication Discovery'],['studio','mail','Proposal studio'],['library','book','Brand library'],['settings','settings','Microsoft 365']];
+const NAV=[['overview','grid','Overview'],['prospects','users','Prospects'],['pipeline','chart','Pipeline'],['campaigns','flag','Campaign briefs'],['publication-discovery','book','Publication Discovery'],['intelligence','spark','Intelligence Studio'],['studio','mail','Proposal studio'],['library','book','Brand library'],['settings','settings','Microsoft 365']];
 
 export default function CommercialHub({initialProspects=[],registerError='',initialView='overview',accountId}){
  const router=useRouter();
@@ -31,6 +31,7 @@ export default function CommercialHub({initialProspects=[],registerError='',init
  useEffect(()=>{setView(current=>initialView==='publication-discovery'||current==='publication-discovery'?initialView:current);},[initialView]);
  const discovery=view==='publication-discovery';
  const navigate=next=>{
+  if(next==='intelligence'){router.push('/portal/marketing/intelligence');return;}
   const opening=next==='publication-discovery';
   if(opening!==discovery)router.push(opening?'/portal/marketing?view=publication-discovery':'/portal/marketing',{scroll:false});
   setView(next);

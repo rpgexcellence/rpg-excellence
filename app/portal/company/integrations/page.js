@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requirePeopleAdmin } from "../people/actions";
 import IntegrationKeyManager from "./IntegrationKeyManager";
+import {canManageCommercialIntegrations,COMMERCIAL_INTEGRATIONS_PATH} from "../../../../lib/commercial-integration-access.mjs";
+import {getRpgPlatformAdministratorEmails} from "../../../../lib/subscription";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +40,8 @@ function responseGuidance(status) {
 }
 
 export default async function EnterpriseIntegrationsPage({ searchParams } = {}) {
-  const { admin, organization } = await requirePeopleAdmin();
+  const { user, admin, organization } = await requirePeopleAdmin();
+  const showCommercial = canManageCommercialIntegrations(user,getRpgPlatformAdministratorEmails());
   const query = (await searchParams) || {};
   const param = name => typeof query[name] === "string" ? query[name] : "";
   const now = new Date();
@@ -117,7 +120,7 @@ export default async function EnterpriseIntegrationsPage({ searchParams } = {}) 
             <h1>Enterprise Integration</h1>
             <p>Connect approved business systems to RPG Excellence through controlled, organisation-scoped API credentials and an auditable integration trail.</p>
           </div>
-          <Link href="/portal" className="integrationBack">← Dashboard</Link>
+          <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{showCommercial&&<Link href={COMMERCIAL_INTEGRATIONS_PATH} className="integrationBack">Commercial &amp; AI Integrations</Link>}<Link href="/portal" className="integrationBack">← Dashboard</Link></div>
         </header>
 
         <section className="integrationHero">
